@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
+<<<<<<< HEAD
 // 1. Halaman Utama (Beranda)
 Route::get('/', function () {
     return view('home');
@@ -165,3 +166,9 @@ Route::get('/coach/andi-pratama', function () {
 
     return view('coaches.show', compact('coach'));
 })->name('coaches.andi-pratama');
+=======
+// The public website can replace this local landing route.
+Route::redirect('/', '/admin');
+
+require __DIR__.'/admin.php';
+>>>>>>> 5e268a71f32d47f8f012287d53158d98fc3cc133
