@@ -2,15 +2,72 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 class AdminRecord extends Model
 {
     protected $table='records';
-    public const COVER_SECTIONS = ['events', 'tournaments', 'achievements', 'articles', 'gallery', 'coaches', 'site-content'];
+    public const COVER_SECTIONS = ['schedules', 'tournaments', 'achievements', 'coaches'];
     public const REGISTRATION_STATUSES = ['waiting_payment', 'active', 'expired'];
 
     protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key'];
     protected $casts=['payload'=>'array','date'=>'date','amount'=>'decimal:2','billing_month'=>'date'];
+
+    public function scheduleHolidays(): HasMany
+    {
+        return $this->hasMany(AdminScheduleHoliday::class, 'schedule_id');
+    }
+
+    public function scheduleGroup(): ?string
+    {
+        $group = data_get($this->payload, 'group');
+        if (is_string($group) && $group !== '') return $group;
+
+        return preg_match('/\bU-?(\d+)\b/i', $this->title ?? '', $matches) ? 'U-'.$matches[1] : null;
+    }
+
+    public function achievementGroup(): ?string
+    {
+        return data_get($this->payload, 'group', data_get($this->payload, 'content.category'));
+    }
+
+    public function achievementDescription(): ?string
+    {
+        return data_get($this->payload, 'content.summary') ?: data_get($this->payload, 'notes');
+    }
+
+    public function scheduleFormValues(): array
+    {
+        $values = [
+            'date' => $this->date?->toDateString(),
+            'start_time' => data_get($this->payload, 'start_time'),
+            'end_time' => data_get($this->payload, 'end_time'),
+            'location' => data_get($this->payload, 'location'),
+        ];
+        if ($values['start_time'] !== null) return $values;
+
+        // Older schedules kept the weekly slot in one text field.
+        $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        if (!preg_match('/^(\pL+)\s+([0-2]\d[.:][0-5]\d)\s*[-–—]\s*([0-2]\d[.:][0-5]\d)(?:\s+WIT)?(?:\s*·\s*(.+))?$/u', trim($this->subtitle ?? ''), $matches)) {
+            return $values;
+        }
+
+        $weekday = array_search(ucfirst(strtolower($matches[1])), $days, true);
+        if ($weekday === false) return $values;
+
+        $today = Carbon::today('Asia/Jayapura');
+        $firstSession = $this->date?->dayOfWeekIso === $weekday + 1
+            ? $this->date
+            : $today->addDays(($weekday + 8 - $today->dayOfWeekIso) % 7);
+
+        return [
+            'date' => $firstSession->toDateString(),
+            'start_time' => str_replace('.', ':', $matches[2]),
+            'end_time' => str_replace('.', ':', $matches[3]),
+            'location' => $matches[4] ?? null,
+        ];
+    }
 
     public function scopeUpcomingEvents(Builder $query, string $today): Builder
     {
@@ -42,9 +99,9 @@ class AdminRecord extends Model
 
     public static function expireTeamRegistrations(?int $tournamentId = null): int
     {
-        return self::where('section', 'team-registrations')->whereNotNull('tournament_id')
+        return self::where('section', 'team-registrations')
             ->when($tournamentId !== null, fn ($query) => $query->where('tournament_id', $tournamentId))
-            ->whereIn('status', ['waiting_payment', 'payment_review'])
+            ->where('status', 'waiting_payment')
             ->where('created_at', '<=', now()->subDay())->update(['status' => 'expired']);
     }
 

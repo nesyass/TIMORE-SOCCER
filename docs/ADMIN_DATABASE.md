@@ -26,16 +26,14 @@ Pendaftaran, siswa, kegiatan, konten, dan keuangan saat ini disimpan di satu tab
 |---|---:|---|
 | `registrations` | 70 | Nama calon siswa, status, nominal, kelompok, kontak, waktu verifikasi, dan rujukan bukti bayar. |
 | `students` | 48 | Profil siswa, kelompok usia, status aktif, tanggal bergabung, dan rujukan pendaftaran. |
-| `coaches` | 8 | Nama, jabatan, foto, ringkasan, pengalaman, lisensi, dan tautan sosial. |
+| `coaches` | 8 | Nama, jabatan, foto, ringkasan, pengalaman, dan tautan sosial. |
 | `schedules` | 7 | Catatan jadwal latihan rutin dan informasi sesi. |
-| `schedule-changes` | 6 | Penyesuaian jadwal dan tanggal terkait. |
-| `events` | 2 | Kegiatan umum, lokasi, poster, dan status publikasi. |
+| `schedule-changes` | 6 | Arsip dari modul lama. Status libur baru disimpan di `schedule_holidays` per jadwal dan tanggal sesi WIT. |
 | `tournaments` | 8 | Turnamen TSS, tanggal, tempat, kategori, biaya, dan periode pendaftaran. |
 | `team-registrations` | 13 | Tim dari SSB eksternal, kategori, PIC, status pembayaran, dan bukti bayar jika ada. Empat baris sudah terkait langsung ke turnamen. |
 | `cashbook` | 79 | Pemasukan dan pengeluaran, termasuk posting dari pembayaran siswa, tim, dan iuran. |
 | `dues` | 42 | Tagihan dan status pembayaran iuran bulanan. Seluruh baris pada snapshot ini terkait ke siswa. |
 | `certificates` | 6 | Catatan sertifikat untuk daftar dan pratinjau admin. |
-| `articles` | 6 | Judul, isi, ringkasan, kategori, penulis, dan gambar sampul berita. |
 | `achievements` | 6 | Prestasi, peringkat, kompetisi, kelompok usia, ringkasan, dan dokumentasi. |
 | `gallery` | 5 | Kartu album, gambar sampul, keterangan, dan kredit foto. |
 | `site-content` | 6 | Draf atau catatan konten per bagian website, termasuk tujuan tombol jika diisi. |

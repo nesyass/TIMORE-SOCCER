@@ -14,14 +14,14 @@
             ? (system.matches ? 'dark' : 'light')
             : choice;
         document.documentElement.dataset.theme = theme;
-        if (toggle) {
-            const dark = theme === 'dark';
+        const dark = theme === 'dark';
+        toggles.forEach((toggle) => {
             toggle.setAttribute('aria-pressed', String(dark));
             toggle.title = dark ? 'Gunakan mode terang' : 'Gunakan mode gelap';
-        }
+        });
     }
     let choice = read();
-    let toggle;
+    let toggles = [];
     applyTheme();
     system.addEventListener('change', applyTheme);
     window.addEventListener('storage', (event) => {
@@ -31,6 +31,14 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
+        const classNav = document.querySelector('.student-class-nav');
+        const selectedClass = classNav?.querySelector('[aria-current="page"]');
+        if (selectedClass) {
+            const navBounds = classNav.getBoundingClientRect();
+            const tabBounds = selectedClass.getBoundingClientRect();
+            if (tabBounds.right > navBounds.right) classNav.scrollLeft += tabBounds.right - navBounds.right;
+        }
+
         const menus = Array.from(document.querySelectorAll('[data-admin-menu]'));
         if (menus.length) {
             let openMenu;
@@ -41,8 +49,7 @@
                 const trigger = openMenu.querySelector('summary').getBoundingClientRect();
                 const viewport = document.documentElement;
                 const table = openMenu.closest('.table-wrap')?.getBoundingClientRect();
-                const header = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
-                if (trigger.bottom <= Math.max(header, table?.top ?? 0) ||
+                if (trigger.bottom <= Math.max(0, table?.top ?? 0) ||
                     trigger.top >= Math.min(viewport.clientHeight, table?.bottom ?? Infinity) ||
                     trigger.right <= Math.max(0, table?.left ?? 0) ||
                     trigger.left >= Math.min(viewport.clientWidth, table?.right ?? Infinity)) {
@@ -50,7 +57,7 @@
                     return;
                 }
                 panel.classList.add('is-positioned');
-                const above = Math.max(0, trigger.top - header - gap * 2);
+                const above = Math.max(0, trigger.top - gap * 2);
                 const below = Math.max(0, viewport.clientHeight - trigger.bottom - gap * 2);
                 const naturalHeight = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
                 const opensUp = naturalHeight > below && above > below;
@@ -76,8 +83,9 @@
                 });
             });
             document.addEventListener('keydown', (event) => {
-                if (event.key !== 'Escape' || event.target.closest('dialog')) return;
-                const menu = event.target.closest('[data-admin-menu][open]') ?? menus.find((item) => item.open);
+                if (event.key !== 'Escape') return;
+                const dialog = event.target.closest('dialog');
+                const menu = menus.find((item) => item.open && item.closest('dialog') === dialog);
                 if (!menu) return;
                 if (menu.contains(event.target)) menu.querySelector('summary').focus();
                 menu.open = false;
@@ -255,16 +263,16 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-        toggle = document.querySelector('[data-theme-toggle]');
-        if (toggle) {
-            applyTheme();
+        toggles = Array.from(document.querySelectorAll('[data-theme-toggle]'));
+        applyTheme();
+        toggles.forEach((toggle) => {
             toggle.hidden = false;
             toggle.addEventListener('click', () => {
                 choice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
                 applyTheme();
                 try { localStorage.setItem(key, choice); } catch {}
             });
-        }
+        });
 
         const drawer = document.querySelector('#navigation-drawer');
         const launcher = document.querySelector('#navigation-launcher');

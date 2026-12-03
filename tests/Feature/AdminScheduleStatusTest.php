@@ -1,0 +1,58 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdminRecord;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminScheduleStatusTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_schedule_photo_and_holiday_are_managed_from_the_weekly_schedule(): void
+    {
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $today = today('Asia/Jayapura')->toDateString();
+        $tomorrow = today('Asia/Jayapura')->addDay()->toDateString();
+
+        $this->post('/admin/students/classes', ['age' => 17])->assertSessionHasNoErrors();
+        $this->get('/admin/schedules')->assertOk()->assertSee('U17');
+        $this->post('/admin/schedules', ['group' => 'U-99'])->assertSessionHasErrors('group');
+        $slot = ['group' => 'U-17', 'date' => $today, 'start_time' => '10:00', 'end_time' => '11:30', 'location' => 'Lapangan A'];
+        $this->post('/admin/schedules', ['end_time' => '09:00'] + $slot)->assertSessionHasErrors('end_time');
+        $this->post('/admin/schedules', $slot + [
+            'cover' => UploadedFile::fake()->image('latihan.jpg'),
+        ])->assertSessionHasNoErrors();
+        $schedule = AdminRecord::where('section', 'schedules')->sole();
+        $this->assertSame('Latihan U17', $schedule->title);
+        $this->assertSame('U-17', $schedule->payload['group']);
+        $this->assertSame($today, $schedule->date->toDateString());
+        $this->assertSame('Lapangan A', $schedule->payload['location']);
+        $this->assertSame('10:00', $schedule->payload['start_time']);
+        $this->assertStringContainsString('10.00–11.30 WIT · Lapangan A', $schedule->subtitle);
+        $this->get("/admin/schedules/{$schedule->id}/cover")->assertOk();
+        $this->get('/admin/schedule-changes')->assertNotFound();
+
+        $url = "/admin/schedules/{$schedule->id}/session-status";
+        $holiday = ['status' => 'holiday', 'session_date' => $today];
+        $this->put($url, $holiday)->assertSessionHasErrors('reason');
+        $this->put($url, $holiday + ['reason' => 'Lapangan sedang dirawat.'])->assertSessionHasNoErrors();
+        $this->put($url, $holiday + ['reason' => 'Lapangan sedang diperbaiki.'])->assertSessionHasNoErrors();
+        $this->put($url, ['status' => 'holiday', 'session_date' => $tomorrow, 'reason' => 'Penutupan lapangan.'])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('schedule_holidays', 2);
+        $this->assertSame('active', $schedule->refresh()->status);
+        $this->get('/admin/schedules?status=holiday')->assertOk()->assertSee('Lapangan sedang diperbaiki.');
+        $this->get('/admin')->assertOk()->assertSee('Lapangan sedang diperbaiki.')->assertSee('Penutupan lapangan.')
+            ->assertViewHas('routine', fn ($routine) => $routine->isEmpty());
+
+        $this->put($url, ['status' => 'regular', 'session_date' => $today])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('schedule_holidays', 1);
+        $this->get('/admin')->assertOk()->assertDontSee('Lapangan sedang diperbaiki.')->assertSee('Penutupan lapangan.')
+            ->assertViewHas('routine', fn ($routine) => $routine->first()->id === $schedule->id);
+    }
+}

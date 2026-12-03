@@ -13,9 +13,4 @@
             <div class="stat"><span class="stat-label"><span class="stat-icon"><x-admin.icon :name="$icon" /></span>{{ $label }}</span><strong>{{ $value }}</strong><small>{{ $hint }}</small></div>
         @endforeach
     </div>
-    <nav class="tabs" aria-label="Keuangan">
-        @foreach (['cashbook' => 'Buku kas', 'dues' => 'Iuran'] as $slug => $label)
-            <a href="{{ route('admin.index', ['section' => $slug, 'month' => $finance['month']]) }}" @if($section === $slug) aria-current="page" @endif>{{ $label }}</a>
-        @endforeach
-    </nav>
 </section>

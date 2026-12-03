@@ -7,14 +7,20 @@
     @php
         $groups = [
             ['Pendaftaran', 'file', ['registrations' => 'Pendaftaran siswa']],
-            ['Siswa & Akun', 'users', ['students' => 'Data siswa', 'coaches' => 'Pelatih & pengurus']],
-            ['Jadwal Latihan', 'calendar', ['schedules' => 'Jadwal rutin', 'schedule-changes' => 'Perubahan jadwal']],
-            ['Event & Turnamen', 'trophy', ['events' => 'Event umum', 'tournaments' => 'Turnamen TSS', 'team-registrations' => 'Pendaftaran tim']],
+            ['Data Siswa', 'graduation-cap', ['students' => 'Data Siswa']],
+            ['Pelatih & Pengurus', 'users', ['coaches' => 'Pelatih & Pengurus']],
+            ['Jadwal Rutin', 'calendar', ['schedules' => 'Jadwal rutin']],
+            ['Turnamen TSS', 'trophy', ['tournaments' => 'Turnamen TSS']],
             ['Sertifikat', 'award', ['certificates' => 'Daftar sertifikat']],
             ['Keuangan', 'wallet', ['cashbook' => 'Buku kas', 'dues' => 'Iuran siswa']],
-            ['Konten Website', 'file', ['articles' => 'Berita', 'achievements' => 'Prestasi', 'gallery' => 'Galeri', 'site-content' => 'Bagian website']],
+            ['Prestasi', 'award', ['achievements' => 'Prestasi']],
         ];
-        $current = request()->routeIs('admin.dues') ? 'dues' : request()->route('section');
+        $current = match (true) {
+            request()->routeIs('admin.dues') => 'dues',
+            request()->routeIs('admin.students.classes') => 'students',
+            request()->routeIs('admin.tournaments.show') => 'tournaments',
+            default => request()->route('section'),
+        };
     @endphp
     @foreach ($groups as [$group, $icon, $links])
         @if (count($links) === 1)
@@ -30,12 +36,19 @@
                 </div>
             </details>
         @endif
-        @if ($group === 'Event & Turnamen')
-            <a href="{{ route('admin.progress') }}" class="nav-item {{ request()->routeIs('admin.progress') ? 'active' : '' }}" @if(request()->routeIs('admin.progress')) aria-current="page" @endif><x-admin.icon name="chart" /> Penilaian & Progress</a>
-        @endif
     @endforeach
 </nav>
 <div class="sidebar-foot">
-    <span class="avatar" aria-hidden="true">{{ strtoupper(substr(auth('web')->user()->name, 0, 1)) }}</span>
-    <div><strong>{{ auth('web')->user()->name }}</strong><small>Administrator</small></div>
+    <details class="account" data-admin-menu>
+        <summary class="menu-trigger account-trigger" aria-label="Menu akun Administrator">
+            <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth('web')->user()->name, 0, 1)) }}</span>
+            <span class="account-identity"><strong>{{ auth('web')->user()->name }}</strong><small>Administrator</small></span>
+            <x-admin.icon name="chevron" class="menu-caret" />
+        </summary>
+        <div class="account-menu">
+            <strong>{{ auth('web')->user()->name }}</strong>
+            <form method="POST" action="{{ route('admin.logout') }}">@csrf<button class="btn" type="submit">Keluar</button></form>
+        </div>
+    </details>
+    <x-admin.theme-control />
 </div>

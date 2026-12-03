@@ -96,10 +96,14 @@ class AdminStudentAccessTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $record = AdminRecord::create([
-            'section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment',
-            'payload' => ['group' => 'U-12', 'whatsapp' => '+1 202 555 0100'],
-        ]);
+        $profile = [
+            'group' => 'U-12', 'whatsapp' => '+1 202 555 0100', 'birth_date' => '2015-08-19',
+            'guardian_name' => 'Wali QA', 'notes' => 'Hubungi wali sebelum latihan.',
+        ];
+        $this->post('/admin/registrations', ['title' => 'Siswa QA', 'birth_date' => '2027-01-01'] + $profile)
+            ->assertSessionHasErrors('birth_date');
+        $this->post('/admin/registrations', ['title' => 'Siswa QA'] + $profile)->assertSessionHasNoErrors();
+        $record = AdminRecord::where('section', 'registrations')->sole();
         $record->forceFill(['created_at' => now()->subHours(23)])->save();
         $url = "/admin/registrations/{$record->id}/verify";
         $this->from('/admin/registrations')->post($url, [
@@ -109,11 +113,20 @@ class AdminStudentAccessTest extends TestCase
         $account = AdminStudentAccount::sole();
         $this->assertTrue(Hash::check($access['password'], $account->password));
         $this->assertSame('active', $record->refresh()->status);
-        $this->assertSame('U-12', AdminRecord::findOrFail($account->student_id)->payload['group']);
+        $student = AdminRecord::findOrFail($account->student_id);
+        foreach ($profile as $key => $value) $this->assertSame($value, $student->payload[$key]);
 
         $this->get('/admin/registrations')->assertSee($access['username'])->assertSee($access['password']);
         $this->get('/admin/registrations')->assertDontSee($access['password']);
-        $this->get('/admin/students?account=issued&q='.$account->username)->assertSee($account->username)->assertDontSee($access['password']);
+        $this->get('/admin/students?account=issued&q='.$account->username)->assertSee($account->username)
+            ->assertSee('19 Agustus 2015')->assertSee('Wali QA')->assertSee('Hubungi wali sebelum latihan.')
+            ->assertDontSee($access['password']);
+        $this->put("/admin/students/{$student->id}", [
+            'title' => $student->title, 'status' => 'active', 'guardian_name' => 'Wali QA diperbarui', 'whatsapp' => '+1 202 555 0101',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Wali QA diperbarui', $student->refresh()->payload['guardian_name']);
+        $this->assertSame('+1 202 555 0101', $student->payload['whatsapp']);
+        $this->assertSame('2015-08-19', $student->payload['birth_date']);
 
         $this->from('/admin/students')->post("/admin/students/{$account->student_id}/account/reset")
             ->assertRedirect('/admin/students')->assertSessionHas('student_access');

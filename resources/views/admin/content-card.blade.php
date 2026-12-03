@@ -1,8 +1,9 @@
 @php
     $info = data_get($record->payload, 'content', []);
-    $label = match ($record->section) { 'events' => 'Event umum', 'tournaments' => 'Turnamen TSS', 'coaches' => 'Pelatih', 'achievements' => 'Prestasi', 'articles' => 'Berita', 'gallery' => 'Galeri', 'site-content' => 'Bagian website', default => 'Konten' };
-    $icon = match ($record->section) { 'events' => 'calendar', 'coaches' => 'users', 'achievements' => 'award', default => 'trophy' };
-    $summary = $info['summary'] ?? null;
+    $isAchievement = $record->section === 'achievements';
+    $label = match ($record->section) { 'tournaments' => 'Turnamen TSS', 'coaches' => 'Pelatih', default => 'Konten' };
+    $icon = match ($record->section) { 'coaches' => 'users', 'achievements' => 'award', default => 'trophy' };
+    $summary = $isAchievement ? $record->achievementDescription() : ($info['summary'] ?? null);
     $cover = data_get($record->payload, 'cover');
     $previewId = ($overview ?? false ? 'spotlight-' : 'poster-').$record->id;
 @endphp
@@ -13,21 +14,19 @@
         @else
             <span class="poster-glyph"><x-admin.icon :name="$icon" /></span>
         @endif
-        <span class="poster-tag">{{ $label }}</span>
+        @unless($isAchievement)<span class="poster-tag">{{ $label }}</span>@endunless
     </div>
     <header class="poster-heading">
-        @if(in_array($record->section, ['events', 'tournaments'], true) && $record->date)
-            <small class="poster-date">{{ $record->date->locale('id')->translatedFormat('d M Y') }}{{ isset($info['start_time']) ? ' · '.str_replace(':', '.', $info['start_time']).' WIT' : '' }}</small>
-        @elseif($record->section === 'achievements' && !empty($info['ranking']))
-            <small class="poster-date">{{ $info['ranking'] }}</small>
+        @if(($isAchievement || $record->section === 'tournaments') && $record->date)
+            <small class="poster-date">{{ $record->date->locale('id')->translatedFormat('d M Y') }}</small>
         @endif
         <h3>{{ $record->title }}</h3>
         @if($record->subtitle)<p>{{ $record->subtitle }}</p>@endif
+        @if($isAchievement && ($group = $record->achievementGroup()))<p>{{ preg_replace('/^U-(\d+)$/', 'U$1', $group) }}</p>@endif
     </header>
-    @if($summary)<p class="poster-summary">{{ $summary }}</p>@endif
-    @if($record->section === 'coaches' && (!empty($info['specialties']) || !empty($info['groups'])))
+    @if($summary)<p class="poster-summary">{{ $isAchievement ? \Illuminate\Support\Str::limit($summary, 180) : $summary }}</p>@endif
+    @if($record->section === 'coaches' && !empty($info['groups']))
         <div class="coach-card-tags">
-            @if(!empty($info['specialties']))<span>{{ $info['specialties'] }}</span>@endif
             @if(!empty($info['groups']))<span>{{ $info['groups'] }}</span>@endif
         </div>
     @endif
@@ -42,6 +41,6 @@
         @elseif($record->section !== 'tournaments')
             <a class="btn mini ghost" href="{{ route('admin.index', ['section' => $record->section, 'q' => $record->title]) }}">Kelola</a>
         @endif
-        <x-admin.status-badge :status="$record->status" />
+        @unless($isAchievement)<x-admin.status-badge :status="$record->status" />@endunless
     </footer>
 </article>

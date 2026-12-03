@@ -17,22 +17,38 @@ class AdminWorkflowTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $date = now('Asia/Jayapura')->addDays(10)->toDateString();
-        $event = ['title' => 'Klinik TSS', 'subtitle' => 'Lapangan A', 'status' => 'published', 'date' => $date];
-        $this->post('/admin/events', $event + ['content' => ['end_date' => '2000-01-01']])->assertSessionHasErrors('content.end_date');
-        $this->post('/admin/events', $event + ['content' => [
-            'event_type' => 'workshop', 'start_time' => '08:30', 'summary' => 'Latihan teknik dasar.',
+        $tournament = ['title' => 'Piala TSS', 'subtitle' => 'Lapangan A', 'status' => 'published', 'date' => $date];
+        $this->post('/admin/tournaments', $tournament + ['content' => [
+            'summary' => 'Turnamen sepak bola kelompok usia.',
         ]])->assertSessionHasNoErrors();
         $this->post('/admin/coaches', ['title' => 'Pelatih QA', 'status' => 'active', 'content' => [
             'visibility' => 'published', 'career' => [['role' => 'Asisten pelatih', 'organization' => 'Klub QA', 'period' => '2026']],
         ]])->assertSessionHasNoErrors();
-        $this->post('/admin/achievements', ['title' => 'Prestasi QA', 'status' => 'published', 'content' => [
-            'ranking' => 'Juara II', 'category' => 'U-12',
-        ]])->assertSessionHasNoErrors();
+        $this->post('/admin/achievements', [
+            'title' => 'Prestasi QA', 'subtitle' => 'Kompetisi QA', 'date' => $date,
+            'group' => 'U-12', 'notes' => 'Penghargaan sportivitas.',
+        ])->assertSessionHasNoErrors();
+        $this->get('/admin/achievements?view=table')->assertOk()->assertSee('content-card-achievements')
+            ->assertSee('Kompetisi QA')->assertSee('Penghargaan sportivitas.')->assertSee('U12')
+            ->assertDontSee('Daftar Prestasi')->assertDontSee('Tampilan daftar')->assertDontSee('Peringkat atau penghargaan');
         $this->post('/admin/tournaments', ['title' => 'Turnamen QA', 'status' => 'draft', 'date' => $date,
             'content' => ['opens_on' => $date, 'closes_on' => '2000-01-01']])->assertSessionHasErrors('content.closes_on');
-        $this->get('/admin/events')->assertOk()->assertSee('Latihan teknik dasar.')->assertSee('08.30 WIT');
-        $this->get('/admin/events?view=table')->assertOk()->assertSee('Klinik TSS');
-        $this->get('/admin')->assertOk()->assertSee('Sorotan Timore')->assertSee('Klinik TSS')->assertSee('Pelatih QA')->assertSee('Prestasi QA');
+        $this->get('/admin/tournaments')->assertOk()->assertSee('Turnamen sepak bola kelompok usia.')
+            ->assertSee('Tanggal turnamen')->assertDontSee('Jam mulai')->assertDontSee('Tanggal selesai');
+        $this->get('/admin/tournaments?view=table')->assertOk()->assertSee('Piala TSS');
+        $this->get('/admin')->assertOk()->assertSee('Sorotan Timore')->assertSee('Piala TSS')->assertSee('Pelatih QA')->assertSee('Prestasi QA');
+    }
+
+    public function test_removed_content_routes_return_not_found(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        foreach (['events', 'articles', 'gallery', 'site-content'] as $section) {
+            $this->get("/admin/{$section}")->assertNotFound();
+            $this->post("/admin/{$section}")->assertNotFound();
+            $this->put("/admin/{$section}/1")->assertNotFound();
+            $this->delete("/admin/{$section}/1")->assertNotFound();
+            $this->get("/admin/{$section}/1/cover")->assertNotFound();
+        }
     }
 
     public function test_coach_poster_supports_multiple_experiences_and_safe_social_links(): void
@@ -88,7 +104,7 @@ class AdminWorkflowTest extends TestCase
     public function test_monthly_dues_are_unique_and_payment_posts_to_the_ledger_once(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $active = AdminRecord::create(['section' => 'students', 'title' => 'Siswa QA', 'status' => 'active']);
+        $active = AdminRecord::create(['section' => 'students', 'title' => 'Siswa QA', 'status' => 'active', 'payload' => ['group' => 'U-12']]);
         AdminRecord::create(['section' => 'students', 'title' => 'Siswa tidak aktif', 'status' => 'inactive']);
 
         $request = ['month' => '2026-11', 'amount' => '150000.50'];
@@ -98,9 +114,12 @@ class AdminWorkflowTest extends TestCase
         $this->assertSame($active->id, $due->student_id);
         $this->assertSame('150000.50', $due->amount);
         $this->get('/admin/dues?month=2026-11&status=unpaid&q=Siswa')->assertOk()->assertSee('Siswa QA');
+        $this->get('/admin/dues?month=2026-11&class=U-12')->assertOk()->assertSee('Siswa QA')->assertSee('U12');
+        $this->get('/admin/dues?month=2026-11&class=U-10')->assertOk()->assertDontSee('Siswa QA')->assertSee('Tidak ada tagihan yang cocok');
 
         $paidOn = now('Asia/Jayapura')->toDateString();
-        $this->post("/admin/dues/{$due->id}/pay", ['paid_on' => $paidOn])->assertSessionHasNoErrors();
+        $this->post("/admin/dues/{$due->id}/pay", ['paid_on' => $paidOn, 'class' => 'U-12'])
+            ->assertRedirect(route('admin.dues', ['month' => '2026-11', 'class' => 'U-12']))->assertSessionHasNoErrors();
         $this->post("/admin/dues/{$due->id}/pay", ['paid_on' => $paidOn])->assertSessionHasNoErrors();
         $ledger = AdminRecord::where('section', 'cashbook')->sole();
         $this->assertSame('paid', $due->refresh()->status);

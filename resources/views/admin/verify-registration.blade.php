@@ -10,15 +10,14 @@
 <dialog class="modal" id="{{ $formId }}" aria-labelledby="{{ $formId }}-heading" @if($retry) data-restore-form @endif>
     <div class="modal-content">
         <h2 id="{{ $formId }}-heading">Verifikasi pembayaran</h2>
-        <p><strong>{{ $record->title }}</strong> · {{ $isTeam ? 'Batas pembayaran' : 'Batas konfirmasi admin' }} {{ $deadline->locale('id')->translatedFormat('d M Y, H.i') }} WIT.</p>
-        @if($record->status === 'expired')<p>Pendaftaran ini masih bisa diverifikasi jika dana diterima sebelum batas pembayaran.</p>@endif
+        <p><strong>{{ $record->title }}</strong> · Batas konfirmasi admin {{ $deadline->locale('id')->translatedFormat('d M Y, H.i') }} WIT.</p>
         <form method="POST" action="{{ $verifyUrl }}" enctype="multipart/form-data" class="data-form" aria-labelledby="{{ $formId }}-heading">
             @csrf
             <input type="hidden" name="_form" value="{{ $formId }}">
             <div class="field">
                 <label for="{{ $formId }}-paid">Waktu dana diterima (WIT)</label>
                 <input id="{{ $formId }}-paid" type="datetime-local" name="paid_at" required
-                    value="{{ $retry ? old('paid_at') : ($record->status === 'expired' ? '' : now('Asia/Jayapura')->format('Y-m-d\TH:i')) }}"
+                    value="{{ $retry ? old('paid_at') : now('Asia/Jayapura')->format('Y-m-d\TH:i') }}"
                     @if($retry && $errors->has('paid_at')) aria-invalid="true" aria-describedby="{{ $formId }}-paid-error" @endif>
                 @if($retry) @error('paid_at')<small id="{{ $formId }}-paid-error" class="field-error">{{ $message }}</small>@enderror @endif
             </div>

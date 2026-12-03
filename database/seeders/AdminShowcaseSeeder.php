@@ -139,19 +139,12 @@ class AdminShowcaseSeeder extends Seeder
     private function seedActivities(Carbon $now, int $adminId, string $receipt): void
     {
         $saturday = $now->copy()->next('Saturday');
-        $this->saveFixture('schedules', 'Latihan teknik U-12', 'Sabtu 10.00–11.30 WIT · Lapangan A', 'active',
+        $schedule = $this->saveFixture('schedules', 'Latihan teknik U-12', 'Sabtu 10.00–11.30 WIT · Lapangan A', 'active',
             notes: 'Jadwal mingguan tetap untuk kelompok U-12.');
-        $this->saveFixture('schedule-changes', 'Pemindahan latihan U-12', 'Sabtu 10.00–11.30 WIT · Lapangan B', 'scheduled',
-            $saturday->toDateString(), notes: 'Lapangan A sedang dirawat. Sesi berikutnya kembali ke jadwal rutin.');
-        $this->saveFixture('schedule-changes', 'Latihan U-8 dibatalkan', 'Lapangan B', 'cancelled',
-            $now->copy()->subDays(4)->toDateString(), notes: 'Pembatalan satu sesi karena hujan lebat.');
-        $this->saveFixture('schedule-changes', 'Sesi pengganti U-10 selesai', 'Lapangan A', 'completed',
-            $now->copy()->subDays(6)->toDateString(), notes: 'Sesi pengganti telah dilaksanakan.');
-
-        $this->saveFixture('events', 'Klinik Teknik Dasar', 'Lapangan A', 'published', $now->copy()->addDays(4)->toDateString(), [
-            'event_type' => 'workshop', 'event_status' => 'upcoming', 'start_time' => '08:00',
-            'organizer' => 'Timore Soccer School', 'summary' => 'Klinik pengenalan kontrol bola dan koordinasi pemain usia dini.',
+        $schedule->scheduleHolidays()->firstOrCreate(['session_date' => $saturday->toDateString()], [
+            'reason' => 'Lapangan A sedang dirawat. Latihan kembali mengikuti jadwal rutin pekan depan.',
         ]);
+
         $this->saveFixture('tournaments', 'Timore Festival Bola U-10', 'Lapangan B', 'draft',
             $now->copy()->addDays(45)->toDateString(), [
                 'event_status' => 'upcoming', 'categories' => 'U-10', 'organizer' => 'Timore Soccer School',
@@ -160,18 +153,18 @@ class AdminShowcaseSeeder extends Seeder
         $tournament = $this->saveFixture('tournaments', 'Piala Tunas Timore', 'Lapangan A', 'published',
             $now->copy()->addDays(15)->toDateString(), [
                 'summary' => 'Turnamen antarsekolah sepak bola kategori U-10 dan U-12.',
-                'event_status' => 'upcoming', 'start_time' => '08:00', 'organizer' => 'Timore Soccer School',
+                'event_status' => 'upcoming', 'organizer' => 'Timore Soccer School',
                 'opens_on' => $now->copy()->subDays(5)->toDateString(), 'closes_on' => $now->copy()->addDays(9)->toDateString(),
                 'categories' => 'U-10, U-12', 'entry_fee' => 250000, 'registration_open' => true,
                 'rules' => 'Satu pendaftaran untuk setiap tim dan kategori. Pembayaran dikonfirmasi panitia.',
             ]);
 
         foreach ([
-            ['Garuda Muda A', 'SSB Garuda Muda', 'U-12', 'payment_review', 45],
+            ['Garuda Muda A', 'SSB Garuda Muda', 'U-12', 'waiting_payment', 45],
             ['Ombak Timur U-10', 'SSB Ombak Timur', 'U-10', 'waiting_payment', 90],
             ['Garuda Muda B', 'SSB Garuda Muda', 'U-12', 'active', 360],
             ['Tunas Bukit U-10', 'SSB Tunas Bukit', 'U-10', 'expired', 1800],
-            ['Arunika U-12', 'SSB Arunika', 'U-12', 'cancelled', 2400],
+            ['Arunika U-12', 'SSB Arunika', 'U-12', 'expired', 2400],
         ] as $index => [$team, $club, $category, $status, $minutes]) {
             $submitted = $now->copy()->subMinutes($minutes);
             $key = $tournament->teamEntryKey($club, $team, $category);
@@ -204,29 +197,13 @@ class AdminShowcaseSeeder extends Seeder
     {
         $this->saveFixture('coaches', 'Ari Samudranta', 'Pelatih teknik usia dini', 'active', content: [
             'summary' => 'Mendampingi latihan teknik dasar dan koordinasi pemain muda.',
-            'specialties' => 'Kontrol bola dan koordinasi', 'groups' => 'U-8, U-10', 'visibility' => 'published',
+            'groups' => 'U-8, U-10', 'visibility' => 'published',
             'career' => [['role' => 'Asisten pelatih', 'organization' => 'Akademi Nusantara (fiktif)', 'period' => '2023–2025']],
             'social_links' => [['platform' => 'website', 'handle' => 'Profil demo', 'url' => 'https://example.com/ari']],
-            'licenses' => 'Lisensi pelatih tingkat dasar (contoh data)',
         ]);
         $this->saveFixture('achievements', 'Penghargaan Tim Paling Sportif', 'Festival Bola Pesisir', 'published', content: [
-            'ranking' => 'Fair Play', 'category' => 'U-12', 'location' => 'Lapangan Pesisir',
-            'coach' => 'Ari Samudranta', 'summary' => 'Apresiasi untuk sportivitas dan kerja sama tim selama festival.',
-        ]);
-        $this->saveFixture('articles', 'Pendaftaran Piala Tunas Timore', 'Informasi untuk SSB eksternal', 'published', content: [
-            'summary' => 'Informasi kategori dan proses pendaftaran tim untuk Piala Tunas Timore.',
-            'category' => 'turnamen', 'author' => 'Tim Publikasi TSS',
-        ], notes: 'Perwakilan SSB dapat mendaftarkan tim U-10 dan U-12. Panitia memeriksa pembayaran sebelum mengaktifkan pendaftaran.');
-        $this->saveFixture('articles', 'Liputan klinik teknik dasar', 'Bahan publikasi tim media', 'draft', content: [
-            'summary' => 'Catatan persiapan liputan kegiatan kelompok usia dini.', 'category' => 'kegiatan',
-        ]);
-        $this->saveFixture('gallery', 'Latihan teknik kelompok U-10', 'Dokumentasi latihan rutin', 'published', content: [
-            'summary' => 'Album contoh sesi kontrol bola dan koordinasi.', 'photographer' => 'Tim Media TSS',
-        ]);
-        $this->saveFixture('site-content', 'Program latihan kelompok usia', 'Beranda', 'published', content: [
-            'page' => 'home', 'summary' => 'Latihan mingguan untuk kelompok U-8 hingga U-16.',
-            'link_label' => 'Lihat jadwal latihan', 'link_url' => '/jadwal',
-        ]);
+            'category' => 'U-12',
+        ], notes: 'Apresiasi untuk sportivitas dan kerja sama tim selama festival.');
         $this->saveFixture('certificates', 'Laras Amartya', 'Penyelesaian program U-16 · TSS-DEMO-101', 'published');
         $this->saveFixture('certificates', 'Tania Pranala', 'Partisipasi klinik U-12 · TSS-DEMO-102', 'draft');
     }

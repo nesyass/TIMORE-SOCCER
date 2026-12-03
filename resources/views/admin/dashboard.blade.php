@@ -1,6 +1,5 @@
 @extends('admin.layouts.admin')
 @section('title', 'Dashboard Overview')
-@section('breadcrumb', 'Dashboard')
 @section('description', 'Selamat datang, Administrator. Berikut ringkasan operasional Timore Soccer School.')
 @push('page-scripts')
     @if(is_file(public_path('assets/admin/js/enhancements/registration-chart.js')))
@@ -24,7 +23,7 @@
             ['users', 'Siswa aktif', $counts['students'], 'Siswa dengan status aktif', 'students', ['status' => 'active']],
             ['file', 'Menunggu pembayaran', $counts['registrations'], 'Pendaftaran belum dikonfirmasi', 'registrations', ['status' => 'waiting_payment', 'period' => $period]],
             ['clock', 'Kedaluwarsa', $counts['expired'], 'Pendaftaran melewati batas 24 jam', 'registrations', ['status' => 'expired', 'period' => $period]],
-            ['trophy', 'Event', $counts['events'], 'Turnamen terbit yang mendatang', 'tournaments', ['status' => 'upcoming']],
+            ['trophy', 'Turnamen', $counts['tournaments'], 'Turnamen terbit yang mendatang', 'tournaments', ['status' => 'upcoming']],
         ];
     @endphp
     <section class="stats" aria-label="Ringkasan operasional">
@@ -61,28 +60,33 @@
 
         <section class="panel" aria-labelledby="schedule-title">
             <div class="panel-head">
-                <h2 id="schedule-title">Latihan Berikutnya</h2>
+                <h2 id="schedule-title">Jadwal Latihan</h2>
                 <a class="text-link" href="{{ route('admin.index', 'schedules') }}">Lihat jadwal <x-admin.icon name="chevron" /></a>
             </div>
-            @if ($nextChange)
+            @foreach ($holidays as $holiday)
                 <div class="schedule-feature">
                     <span class="activity-icon tone-info"><x-admin.icon name="calendar" /></span>
-                    <div><small>{{ $nextChange->date->locale('id')->translatedFormat('l, d M Y') }} · WIT</small>
-                        <h3>{{ $nextChange->title }}</h3><p>{{ $nextChange->subtitle }}</p>
-                        <a class="text-link" href="{{ route('admin.index', ['section' => 'schedule-changes', 'q' => $nextChange->title]) }}">Lihat perubahan <x-admin.icon name="chevron" /></a>
+                    <div>
+                        <small>{{ $holiday->session_date->locale('id')->translatedFormat('l, d M Y') }} · WIT</small>
+                        <h3>{{ $holiday->schedule->title }} <x-admin.status-badge status="holiday" /></h3>
+                        <p>{{ $holiday->reason }}</p>
                     </div>
                 </div>
-            @endif
+            @endforeach
             @if ($routine->isNotEmpty())
                 <p class="section-caption schedule-caption">Jadwal mingguan</p>
             @endif
             @forelse ($routine as $slot)
                 <div class="activity">
-                    <span class="activity-icon"><x-admin.icon name="calendar" /></span>
-                    <div class="activity-copy"><strong>{{ $slot->title }}</strong><small>{{ $slot->subtitle }} · WIT</small></div>
+                    @if(data_get($slot->payload, 'cover'))
+                        <img class="record-thumbnail" src="{{ route('admin.cover', ['schedules', $slot]) }}" alt="" loading="lazy" width="48" height="40">
+                    @else
+                        <span class="activity-icon"><x-admin.icon name="calendar" /></span>
+                    @endif
+                    <div class="activity-copy"><strong>{{ $slot->title }}</strong><small>{{ $slot->subtitle }}</small></div>
                 </div>
             @empty
-                @unless($nextChange)<div class="empty compact"><h3>Jadwal latihan belum tersedia</h3><p>Tambahkan jadwal rutin agar dapat ditampilkan di website.</p></div>@endunless
+                @if($holidays->isEmpty())<div class="empty compact"><h3>Jadwal latihan belum tersedia</h3></div>@endif
             @endforelse
         </section>
 

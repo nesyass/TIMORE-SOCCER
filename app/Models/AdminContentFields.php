@@ -9,18 +9,12 @@ class AdminContentFields
         $event = [
             'summary' => ['Ringkasan untuk kartu', 'textarea', 180],
             'event_status' => ['Status kegiatan', 'select', ['upcoming' => 'Akan datang', 'ongoing' => 'Berlangsung', 'finished' => 'Selesai', 'cancelled' => 'Dibatalkan']],
-            'start_time' => ['Jam mulai (WIT)', 'time'],
-            'end_date' => ['Tanggal selesai', 'date'],
             'address' => ['Alamat lengkap', 'textarea', 300],
             'maps_url' => ['Tautan peta', 'url', 500],
             'organizer' => ['Penyelenggara', 'text', 120],
         ];
 
         $fields = match ($section) {
-            'events' => [
-                'event_type' => ['Jenis kegiatan', 'select', ['festival' => 'Festival', 'friendly' => 'Laga persahabatan', 'workshop' => 'Klinik sepak bola', 'community' => 'Kegiatan komunitas']],
-                ...$event,
-            ],
             'tournaments' => [
                 ...$event,
                 'opens_on' => ['Pendaftaran tim dibuka', 'date'],
@@ -32,7 +26,6 @@ class AdminContentFields
             ],
             'coaches' => [
                 'summary' => ['Bio singkat untuk kartu', 'textarea', 180],
-                'specialties' => ['Spesialisasi latihan', 'text', 160],
                 'groups' => ['Kelompok usia binaan', 'text', 120],
                 'career' => ['Pengalaman melatih', 'repeat', [
                     'role' => ['Jabatan atau peran', 'text', 180, true],
@@ -45,30 +38,7 @@ class AdminContentFields
                     'handle' => ['Nama akun', 'text', 100, false],
                     'url' => ['Tautan profil', 'url', 500, true],
                 ], 'Tambah akun'],
-                'licenses' => ['Lisensi dan sertifikasi', 'textarea', 2000, 'Satu lisensi per baris. Cantumkan nama, penerbit, dan tahun.'],
                 'visibility' => ['Publikasi profil', 'select', ['draft' => 'Draf', 'published' => 'Siap tampil', 'archived' => 'Arsip']],
-            ],
-            'achievements' => [
-                'ranking' => ['Peringkat atau penghargaan', 'text', 100],
-                'category' => ['Kategori / kelompok usia', 'text', 120],
-                'location' => ['Lokasi kompetisi', 'text', 160],
-                'coach' => ['Pelatih pendamping', 'text', 160],
-                'summary' => ['Ringkasan pencapaian untuk kartu', 'textarea', 180],
-            ],
-            'articles' => [
-                'summary' => ['Ringkasan berita', 'textarea', 180, 'Tampil pada kartu dan daftar berita.'],
-                'category' => ['Kategori berita', 'select', ['pengumuman' => 'Pengumuman', 'kegiatan' => 'Kegiatan', 'turnamen' => 'Turnamen']],
-                'author' => ['Nama penulis', 'text', 120],
-            ],
-            'gallery' => [
-                'summary' => ['Keterangan album', 'textarea', 180],
-                'photographer' => ['Kredit foto', 'text', 120],
-            ],
-            'site-content' => [
-                'page' => ['Bagian yang disiapkan', 'select', ['home' => 'Beranda', 'about' => 'Tentang TSS', 'contact' => 'Kontak', 'footer' => 'Footer']],
-                'summary' => ['Ringkasan bagian', 'textarea', 180],
-                'link_label' => ['Teks tombol (jika ada)', 'text', 80],
-                'link_url' => ['Alamat tujuan tombol', 'url', 500],
             ],
             default => [],
         };

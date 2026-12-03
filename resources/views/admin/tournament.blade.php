@@ -4,15 +4,13 @@
     $state = $tournament->teamRegistrationState();
     $configuredOpen = (bool) data_get($tournament->payload, 'content.registration_open');
     $info = data_get($tournament->payload, 'content', []);
-    $teamStatuses = ['waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu verifikasi', 'active' => 'Terkonfirmasi', 'expired' => 'Kedaluwarsa', 'cancelled' => 'Dibatalkan'];
+    $teamStatuses = ['waiting_payment' => 'Menunggu pembayaran', 'active' => 'Aktif', 'expired' => 'Kedaluwarsa'];
     $rupiah = fn ($amount) => 'Rp '.\Illuminate\Support\Number::format((float) $amount, maxPrecision: 2, locale: 'id');
     $date = fn ($day) => $day ? \Illuminate\Support\Carbon::parse($day)->locale('id')->translatedFormat('d M Y') : '—';
 @endphp
 @section('title', $tournament->title)
-@section('breadcrumb', 'Turnamen TSS')
-@section('description', 'Atur publikasi, periode pendaftaran, dan pembayaran tim dari satu halaman.')
-@section('header-action')
-    <a class="btn" href="{{ route('admin.index', 'tournaments') }}">Semua turnamen</a>
+@section('header-return')
+    <a class="btn page-return-button" href="{{ route('admin.index', 'tournaments') }}" aria-label="Kembali ke Turnamen TSS" title="Kembali ke Turnamen TSS"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
     <div class="dashboard-grid tournament-overview">
@@ -51,8 +49,8 @@
             <dl class="student-details">
                 <div><dt>Total pendaftar</dt><dd>{{ $counts->sum() }}</dd></div>
                 <div><dt>Menunggu pembayaran</dt><dd>{{ $counts->get('waiting_payment', 0) }}</dd></div>
-                <div><dt>Perlu verifikasi</dt><dd>{{ $counts->get('payment_review', 0) }}</dd></div>
-                <div><dt>Tim terkonfirmasi</dt><dd>{{ $counts->get('active', 0) }}</dd></div>
+                <div><dt>Aktif</dt><dd>{{ $counts->get('active', 0) }}</dd></div>
+                <div><dt>Kedaluwarsa</dt><dd>{{ $counts->get('expired', 0) }}</dd></div>
             </dl>
         </section>
     </div>
@@ -76,31 +74,22 @@
         @else
             <div class="table-wrap">
                 <table class="records-table" aria-labelledby="team-list-heading">
-                    <thead><tr><th scope="col">Tim dan SSB</th><th scope="col">Kategori</th><th scope="col">Kontak PIC</th><th scope="col">Status</th><th scope="col">Batas bayar (WIT)</th><th scope="col" class="money">Biaya</th><th scope="col">Tindakan</th></tr></thead>
+                    <thead><tr><th scope="col">Tim dan SSB</th><th scope="col">Kategori</th><th scope="col">Kontak PIC</th><th scope="col">Status</th><th scope="col">Batas konfirmasi (WIT)</th><th scope="col" class="money">Biaya</th><th scope="col">Tindakan</th></tr></thead>
                     <tbody>
                         @foreach($teams as $entry)
                             <tr>
                                 <td class="record-name"><strong>{{ $entry->title }}</strong><small class="subtitle">{{ $entry->subtitle }}</small></td>
                                 <td data-label="Kategori">{{ data_get($entry->payload, 'category') ?: '—' }}</td>
                                 <td data-label="Kontak PIC"><span>{{ data_get($entry->payload, 'contact_name') ?: '—' }}<small class="subtitle">{{ data_get($entry->payload, 'whatsapp') }}</small></span></td>
-                                <td data-label="Status">@if($entry->status === 'active')<span class="pill pill-success">Terkonfirmasi</span>@else<x-admin.status-badge :status="$entry->status" />@endif</td>
-                                <td data-label="Batas bayar">{{ $entry->created_at->copy()->addDay()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M Y, H.i') }}</td>
+                                <td data-label="Status"><x-admin.status-badge :status="$entry->status" /></td>
+                                <td data-label="Batas konfirmasi">{{ $entry->created_at->copy()->addDay()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M Y, H.i') }}</td>
                                 <td data-label="Biaya" class="money">{{ $entry->amount !== null ? $rupiah($entry->amount) : '—' }}</td>
                                 <td class="record-actions"><div class="actions">
-                                    @if(in_array($entry->status, ['waiting_payment', 'payment_review', 'expired'], true))
-                                        <button class="btn mini primary" type="button" data-open-dialog="verify-{{ $entry->id }}">{{ $entry->status === 'expired' ? 'Cek pembayaran' : 'Verifikasi' }}</button>
+                                    @if($entry->status === 'waiting_payment')
+                                        <button class="btn mini primary" type="button" data-open-dialog="verify-{{ $entry->id }}">Konfirmasi bayar</button>
                                     @endif
-                                    @if($entry->status === 'waiting_payment' || data_get($entry->payload, 'payment_receipt'))
-                                        <x-admin.action-menu :label="'Aksi untuk '.$entry->title">
-                                            @if($entry->status === 'waiting_payment')
-                                                <form class="data-form" method="POST" action="{{ route('admin.tournaments.teams.review', [$tournament, $entry]) }}">
-                                                    @csrf <button class="btn mini" type="submit">Tandai perlu cek</button>
-                                                </form>
-                                            @endif
-                                            @if(data_get($entry->payload, 'payment_receipt'))
-                                                <a class="btn mini" href="{{ route('admin.tournaments.teams.receipt', [$tournament, $entry]) }}">Unduh bukti</a>
-                                            @endif
-                                        </x-admin.action-menu>
+                                    @if(data_get($entry->payload, 'payment_receipt'))
+                                        <a class="btn mini" href="{{ route('admin.tournaments.teams.receipt', [$tournament, $entry]) }}">Unduh bukti</a>
                                     @endif
                                 </div></td>
                             </tr>
@@ -113,7 +102,7 @@
     </section>
 
     @foreach($teams as $entry)
-        @if(in_array($entry->status, ['waiting_payment', 'payment_review', 'expired'], true))
+        @if($entry->status === 'waiting_payment')
             @include('admin.verify-registration', ['record' => $entry])
         @endif
     @endforeach
