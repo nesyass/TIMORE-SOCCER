@@ -7,6 +7,7 @@
         'completed' => 'Selesai', 'income' => 'Pemasukan', 'expense' => 'Pengeluaran',
         'paid' => 'Lunas', 'unpaid' => 'Belum lunas',
         'expired' => 'Kedaluwarsa', 'posted' => 'Tercatat', 'archived' => 'Arsip',
+        'regular' => 'Sesuai jadwal', 'holiday' => 'Libur',
     ];
     $filterStatuses = array_intersect_key($statuses, array_flip($allowedStatuses));
     $filterStatuses += array_intersect_key($statuses, array_flip(array_keys($statusTabs)));
@@ -14,43 +15,48 @@
     if ($section === 'tournaments') $filterStatuses['upcoming'] = 'Akan datang';
     $addLabel = match ($section) {
         'registrations' => 'Tambah pendaftaran', 'students' => 'Tambah siswa', 'coaches' => 'Tambah pelatih',
-        'schedules' => 'Tambah jadwal', 'schedule-changes' => 'Buat perubahan', 'tournaments' => 'Buat turnamen',
+        'schedules' => 'Tambah jadwal', 'tournaments' => 'Buat turnamen',
         'team-registrations' => 'Tambah tim', 'cashbook' => 'Tambah transaksi', 'dues' => 'Tambah iuran',
-        'events' => 'Tambah event',
-        'certificates' => 'Tambah sertifikat', 'articles' => 'Tambah berita', 'achievements' => 'Tambah prestasi',
-        'gallery' => 'Tambah album', default => 'Tambah bagian',
+        'certificates' => 'Tambah sertifikat', 'achievements' => 'Tambah prestasi',
+        default => 'Tambah bagian',
     };
     [$emptyTitle, $emptyDescription] = match ($section) {
         'registrations' => ['Belum ada pendaftaran', 'Pendaftaran yang masuk melalui website akan tampil di sini.'],
         'students' => ['Belum ada siswa', 'Siswa yang diverifikasi akan muncul secara otomatis.'],
         'schedules' => ['Jadwal latihan belum tersedia', 'Tambahkan jadwal rutin agar dapat ditampilkan di website.'],
-        'schedule-changes' => ['Tidak ada perubahan jadwal', 'Seluruh latihan mengikuti jadwal rutin.'],
-        'tournaments' => ['Belum ada event', 'Buat turnamen atau kegiatan untuk ditampilkan di website.'],
+        'tournaments' => ['Belum ada turnamen', 'Buat turnamen untuk ditampilkan di website.'],
         'team-registrations' => ['Belum ada tim mendaftar', 'Tim dari SSB lain akan muncul setelah mengirim formulir.'],
         'certificates' => ['Belum ada sertifikat diterbitkan', 'Sertifikat terbit akan tersedia bagi siswa/wali terkait.'],
         'cashbook' => ['Belum ada transaksi', 'Catat penerimaan atau pengeluaran yang sudah terjadi.'],
-        'articles' => ['Belum ada berita', 'Publikasikan kegiatan Timore Soccer School.'],
         default => ['Belum ada data', 'Tambahkan data untuk mengisi daftar ini.'],
     };
-    $filtering = request()->anyFilled(['q', 'status', 'period', 'account']);
-    $reset = route('admin.index', ['section' => $section, ...($finance ? ['month' => $finance['month']] : [])]);
+    $hasFilters = request()->anyFilled(['q', 'status', 'period', 'account']);
+    $filtering = $hasFilters || $studentClass !== null;
+    $classLabels = ['' => 'Semua kelas', ...$studentClasses];
+    $isStudents = $section === 'students';
+    $cardsOnly = $section === 'achievements';
+    $compactFilters = $cardsOnly || in_array($section, ['schedules', 'tournaments', 'team-registrations', 'cashbook'], true);
+    $showListHeading = !$compactFilters && !in_array($section, ['registrations', 'certificates'], true);
+    $compactSearch = $compactFilters || $section === 'certificates';
+    $listHeadingId = $showListHeading ? 'list-heading' : 'page-title';
+    $searchLabel = match ($section) {
+        'students' => 'Cari siswa',
+        'achievements' => 'Cari prestasi atau kompetisi',
+        'tournaments' => 'Cari turnamen',
+        'team-registrations' => 'Cari nama tim atau SSB',
+        default => 'Cari nama atau keterangan',
+    };
+    $reset = route('admin.index', ['section' => $section, 'class' => $studentClass, ...($finance ? ['month' => $finance['month']] : [])]);
 @endphp
-@section('title', match ($section) { 'cashbook' => 'Keuangan Sekolah', 'students' => 'Siswa & Akun', default => $meta[0] })
-@section('description', match ($section) {
-    'registrations' => 'Konfirmasi pembayaran yang diterima melalui WhatsApp dalam 24 jam sejak pendaftaran masuk.',
-    'students' => 'Cari profil siswa, periksa username, dan kelola akses siswa.',
-    'cashbook' => 'Pantau saldo dan catat penerimaan serta pengeluaran sekolah.',
-    'schedules' => 'Kelola jadwal mingguan tetap untuk setiap kelompok latihan.',
-    'schedule-changes' => 'Kelola penyesuaian sesi tanpa mengubah jadwal mingguan.',
-    'team-registrations' => 'Tinjau pendaftaran tim dari luar Timore Soccer School.',
-    'articles' => 'Siapkan judul, ringkasan, artikel lengkap, dan foto sampul.',
-    'gallery' => 'Siapkan kartu album dengan foto sampul dan keterangan kegiatan.',
-    'site-content' => 'Simpan naskah, gambar, dan tujuan tombol untuk bagian website yang disiapkan.',
-    default => 'Cari, tinjau, dan perbarui catatan pada modul ini.',
-})
+@if($isStudents)
+    @push('page-styles')
+        <link rel="stylesheet" href="{{ asset('assets/admin/css/bootstrap-grid-5.3.9.min.css') }}">
+    @endpush
+@endif
+@section('title', $section === 'cashbook' ? 'Keuangan Sekolah' : $meta[0])
 @section('header-action')
     @if($section === 'students')
-        <a class="btn" href="{{ route('admin.index', 'registrations') }}">Lihat pendaftaran</a>
+        <a class="btn primary" href="{{ route('admin.students.classes') }}">Kelola kelas</a>
     @elseif($section === 'team-registrations')
         <a class="btn primary" href="{{ route('admin.index', 'tournaments') }}">Pilih turnamen</a>
     @else
@@ -60,26 +66,13 @@
 @section('content')
     @if ($finance) @include('admin.finance-summary') @endif
     @if ($studentStats) @include('admin.student-summary') @endif
-    @php
-        $related = match ($section) {
-            'schedules', 'schedule-changes' => ['schedules' => 'Jadwal Rutin', 'schedule-changes' => 'Perubahan Jadwal'],
-            'events', 'tournaments', 'team-registrations' => ['events' => 'Event Umum', 'tournaments' => 'Turnamen TSS', 'team-registrations' => 'Pendaftaran Tim'],
-            default => [],
-        };
-    @endphp
-    @if ($related)
-        <nav class="tabs" aria-label="Halaman terkait">
-            @foreach ($related as $slug => $label)
-                <a href="{{ route('admin.index', $slug) }}" @if($slug === $section) aria-current="page" @endif>{{ $label }}</a>
-            @endforeach
-        </nav>
-    @endif
-
-    <section class="panel" aria-labelledby="list-heading">
-        <div class="panel-head">
-            <h2 id="list-heading">{{ $section === 'cashbook' ? 'Daftar Transaksi' : 'Daftar '.$meta[0] }}</h2>
-            <span class="meta-count">{{ $records->total() }} data</span>
-        </div>
+    <section class="panel" aria-labelledby="{{ $listHeadingId }}">
+        @if($showListHeading)
+            <div class="panel-head">
+                <h2 id="list-heading">{{ $isStudents ? ($studentClass === null ? 'Daftar siswa' : 'Daftar siswa · '.$classLabels[$studentClass]) : 'Daftar '.$meta[0] }}</h2>
+                <span class="meta-count">{{ $records->total() }} {{ $isStudents ? 'siswa' : 'data' }}</span>
+            </div>
+        @endif
         @if($contentFields)
             <nav class="tabs" aria-label="Tampilan daftar">
                 <a href="{{ route('admin.index', ['section' => $section, ...request()->only(['q', 'status'])]) }}" @if(request('view') !== 'table') aria-current="page" @endif>Kartu</a>
@@ -87,34 +80,54 @@
             </nav>
         @endif
 
+        @if ($isStudents)
+            <nav class="student-class-nav" aria-label="Kelas usia">
+                @foreach ($classLabels as $class => $label)
+                    <a href="{{ route('admin.index', ['section' => $section, ...request()->only(['q', 'status', 'account']), ...($class === '' ? [] : ['class' => $class])]) }}" @if(($studentClass ?? '') === $class) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+        @endif
         @if ($statusTabs)
             <nav class="tabs status-tabs" aria-label="Filter status">
                 @foreach ($statusTabs as $state => $count)
-                    <a href="{{ route('admin.index', ['section' => $section, ...request()->only(['q', 'period', 'account']), ...($state === '' ? [] : ['status' => $state])]) }}" @if(request('status', '') === $state) aria-current="page" @endif>{{ $state === '' ? 'Semua' : $filterStatuses[$state] }} <span>{{ $count }}</span></a>
+                    <a href="{{ route('admin.index', ['section' => $section, ...request()->only(['q', 'period', 'account']), 'class' => $studentClass, ...($state === '' ? [] : ['status' => $state])]) }}" @if(request('status', '') === $state) aria-current="page" @endif>{{ $state === '' ? 'Semua' : $filterStatuses[$state] }} <span>{{ $count }}</span></a>
                 @endforeach
             </nav>
         @endif
 
-        <form method="GET" action="{{ route('admin.index', $section) }}" class="filters">
+        <form method="GET" action="{{ route('admin.index', $section) }}" class="{{ $isStudents ? 'row g-2 align-items-end student-filters' : 'filters' }}" @if($isStudents) aria-label="Filter daftar siswa" @endif>
+            @if ($studentClass)<input type="hidden" name="class" value="{{ $studentClass }}">@endif
             @if (in_array(request('period'), ['current', 'previous'], true))<input type="hidden" name="period" value="{{ request('period') }}">@endif
             @if ($finance)<input type="hidden" name="month" value="{{ $finance['month'] }}">@endif
             @if ($contentFields && request('view') === 'table')<input type="hidden" name="view" value="table">@endif
-            <div class="field"><label for="record-query">{{ $section === 'students' ? 'Cari nama, kelompok, atau username' : 'Cari nama atau keterangan' }}</label><input id="record-query" type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="{{ $section === 'students' ? 'Nama siswa atau username' : 'Contoh: nama atau referensi' }}"></div>
-            <div class="field"><label for="record-status">Status</label><select id="record-status" name="status">
-                <option value="">Semua status</option>
+            <div class="field {{ $isStudents ? 'col-12 col-xl' : '' }}">
+                <label for="record-query" @class(['sr-only' => $compactSearch])>{{ $searchLabel }}</label>
+                <input id="record-query" type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="{{ $compactSearch ? $searchLabel : ($isStudents ? 'Nama siswa atau username' : 'Contoh: nama atau referensi') }}">
+            </div>
+            <div class="field {{ $isStudents ? 'col-6 col-xl-auto' : '' }}">
+                <label for="record-status" @class(['sr-only' => $compactFilters])>{{ match ($section) { 'students' => 'Status siswa', 'schedules' => 'Status hari ini', default => 'Status' } }}</label>
+                <select id="record-status" name="status">
+                <option value="">{{ $scheduleDate ? 'Semua status hari ini' : 'Semua status' }}</option>
                 @foreach ($filterStatuses as $state => $name)
                     <option value="{{ $state }}" @selected(request('status') === $state)>{{ $name }}</option>
                 @endforeach
             </select></div>
-            @if($section === 'students')
-                <div class="field"><label for="record-account">Akses siswa</label><select id="record-account" name="account">
+            @if($isStudents)
+                <div class="field col-6 col-xl-auto"><label for="record-account">Akses akun</label><select id="record-account" name="account">
                     <option value="">Semua akun</option>
                     <option value="issued" @selected(request('account') === 'issued')>Akun tersedia</option>
                     <option value="awaiting" @selected(request('account') === 'awaiting')>Belum punya akun</option>
                 </select></div>
             @endif
-            <button class="btn" type="submit">Cari</button>
-            @if ($filtering)<a class="btn ghost" href="{{ $reset }}">Reset filter</a>@endif
+            @if($isStudents)
+                <div class="col-12 col-xl-auto student-filter-actions">
+                    <button class="btn" type="submit">Terapkan filter</button>
+                    @if($hasFilters)<a class="btn ghost" href="{{ $reset }}">Reset filter</a>@endif
+                </div>
+            @else
+                <button class="btn" type="submit">Cari</button>
+                @if($filtering)<a class="btn ghost" href="{{ $reset }}">Reset filter</a>@endif
+            @endif
         </form>
 
         @if ($records->isEmpty())
@@ -126,17 +139,19 @@
                     <a class="btn" href="{{ route('admin.index', 'registrations') }}">Lihat Pendaftaran</a>
                 @endif
             </div>
-        @elseif($contentFields && request('view') !== 'table')
+        @elseif($cardsOnly || ($contentFields && request('view') !== 'table'))
             <div class="content-card-grid">
                 @foreach($records as $record) @include('admin.content-card') @endforeach
             </div>
             @include('admin.pagination', ['items' => $records])
         @else
             <div class="table-wrap">
-                <table class="records-table" aria-labelledby="list-heading">
+                <table class="records-table" aria-labelledby="{{ $listHeadingId }}">
                     <thead><tr><th scope="col">ID</th><th scope="col">{{ $meta[2] }}</th><th scope="col">Status</th>
-                        <th scope="col">{{ match ($section) { 'registrations' => 'Batas bayar (WIT)', 'students' => 'Tanggal bergabung', default => 'Tanggal' } }}</th>
-                        @if($section === 'students')<th scope="col">Username</th>@else<th scope="col" class="money">Nominal</th>@endif
+                        @unless($scheduleDate)
+                            <th scope="col">{{ match ($section) { 'registrations' => 'Batas bayar (WIT)', 'students' => 'Tanggal bergabung', default => 'Tanggal' } }}</th>
+                            @if($section === 'students')<th scope="col">Username</th>@else<th scope="col" class="money">Nominal</th>@endif
+                        @endunless
                         <th scope="col">Tindakan</th></tr></thead>
                     <tbody>
                         @foreach ($records as $record)
@@ -144,8 +159,20 @@
                                 <td class="record-id" data-label="ID">#{{ $record->id }}</td>
                                 <td class="record-name"><div class="record-identity">
                                     @if($covers && data_get($record->payload, 'cover'))<img class="record-thumbnail" src="{{ route('admin.cover', [$section, $record]) }}" alt="" width="48" height="40" loading="lazy">@endif
-                                    <div><strong>{{ $record->title }}</strong>@if($groupLabel = data_get($record->payload, 'group') ?: $record->subtitle)<small class="subtitle">{{ $groupLabel }}</small>@endif</div>
+                                    <div><strong>{{ $record->title }}</strong>@if($groupLabel = data_get($record->payload, 'group') ?: ($isStudents ? null : $record->subtitle))<small class="subtitle">{{ $isStudents ? ($studentClasses[$groupLabel] ?? $groupLabel) : $groupLabel }}</small>@endif</div>
                                 </div></td>
+                                @if($scheduleDate)
+                                    @php($nextHoliday = $record->scheduleHolidays->first())
+                                    @php($onHoliday = $nextHoliday?->session_date->toDateString() === $scheduleDate)
+                                    <td data-label="Status">
+                                        <div>
+                                            <x-admin.status-badge :status="$record->status === 'active' ? ($onHoliday ? 'holiday' : 'regular') : $record->status" />
+                                            @if($nextHoliday)
+                                                <small class="subtitle">{{ $onHoliday ? $nextHoliday->reason : 'Libur '. $nextHoliday->session_date->locale('id')->translatedFormat('d M Y') }}</small>
+                                            @endif
+                                        </div>
+                                    </td>
+                                @else
                                 <td data-label="Status"><x-admin.status-badge :status="$record->status" /></td>
                                 @if($section === 'registrations')
                                     <td data-label="Batas bayar">{{ $record->created_at->copy()->addDay()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M Y, H.i') }}</td>
@@ -157,8 +184,12 @@
                                 @else
                                     <td class="money" data-label="Nominal">{{ $record->amount !== null ? 'Rp '.\Illuminate\Support\Number::format((float)$record->amount, maxPrecision: 2, locale: 'id') : '—' }}</td>
                                 @endif
+                                @endif
                                 <td class="record-actions">
                                     <div class="actions">
+                                        @if($scheduleDate)
+                                            <button class="btn mini" type="button" data-open-dialog="schedule-status-{{ $record->id }}">Atur status</button>
+                                        @endif
                                         @if ($section === 'registrations' && $record->status === 'waiting_payment')
                                             <button class="btn mini primary" type="button" data-open-dialog="verify-{{ $record->id }}">Konfirmasi bayar</button>
                                         @endif
@@ -176,6 +207,9 @@
                                         @endif
                                         @if($section === 'students')
                                             <button class="btn mini" type="button" data-open-dialog="student-{{ $record->id }}">Profil</button>
+                                            @if($studentClasses)
+                                                <button class="btn mini" type="button" data-open-dialog="move-class-{{ $record->id }}">Pindah kelas</button>
+                                            @endif
                                             @if(($record->account || data_get($record->payload, 'registration_id')) && $record->status === 'active')
                                                 <form method="POST" action="{{ route('admin.students.account.reset', $record) }}"
                                                     data-confirm-title="{{ $record->account ? 'Buat ulang kata sandi?' : 'Terbitkan akses siswa?' }}"
@@ -237,11 +271,15 @@
 
     @foreach ($records as $record)
         @continue($section === 'team-registrations')
-        @if($contentFields) @include('admin.content-preview') @endif
+        @if($cardsOnly || $contentFields) @include('admin.content-preview') @endif
         @if($section === 'registrations' && $record->status === 'waiting_payment')
             @include('admin.verify-registration')
         @endif
-        @if($section === 'students') @include('admin.student-profile') @endif
+        @if($scheduleDate) @include('admin.schedule-status') @endif
+        @if($section === 'students')
+            @include('admin.student-profile')
+            @if($studentClasses) @include('admin.move-student-class') @endif
+        @endif
         @continue($section === 'cashbook' && $record->isLinkedPayment())
         @if ($section === 'certificates')
             <dialog class="modal certificate-modal" id="certificate-{{ $record->id }}" aria-labelledby="certificate-heading-{{ $record->id }}">

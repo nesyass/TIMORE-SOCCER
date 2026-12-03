@@ -1,14 +1,15 @@
 @props(['status'])
 @php
     $tone = match ($status) {
-        'active', 'published', 'paid', 'completed', 'income' => 'success',
-        'pending', 'waiting_payment', 'unpaid', 'postponed' => 'warning',
+        'active', 'published', 'paid', 'completed', 'income', 'regular' => 'success',
+        'pending', 'waiting_payment', 'unpaid', 'postponed', 'holiday' => 'warning',
         'cancelled', 'expired', 'rejected', 'expense' => 'danger',
         'payment_review', 'scheduled' => 'info',
         default => 'neutral',
     };
     $label = match ($status) {
         'active' => 'Aktif', 'inactive' => 'Nonaktif', 'published' => 'Terbit', 'draft' => 'Draf',
+        'regular' => 'Sesuai jadwal', 'holiday' => 'Libur',
         'paid' => 'Lunas', 'unpaid' => 'Belum lunas', 'completed' => 'Selesai',
         'income' => 'Pemasukan', 'expense' => 'Pengeluaran', 'pending' => 'Menunggu',
         'waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu verifikasi',

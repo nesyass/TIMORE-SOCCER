@@ -1,6 +1,5 @@
 @php
     $career = \App\Models\AdminContentFields::coachCareer($info);
-    $licenses = preg_split('/\R/u', trim((string) ($info['licenses'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
     $platforms = \App\Models\AdminContentFields::for('coaches')['social_links'][2]['platform'][2];
     $socials = $info['social_links'] ?? [];
 @endphp
@@ -18,9 +17,8 @@
             <h2 id="{{ $previewId }}-heading">{{ $record->title }}</h2>
             @if($record->subtitle)<p class="coach-role">{{ $record->subtitle }}</p>@endif
             @if(!empty($info['summary']))<p class="coach-summary">{{ $info['summary'] }}</p>@endif
-            @if(!empty($info['groups']) || !empty($info['specialties']))
+            @if(!empty($info['groups']))
                 <dl class="coach-facts">
-                    @if(!empty($info['specialties']))<div><dt>Spesialisasi</dt><dd>{{ $info['specialties'] }}</dd></div>@endif
                     @if(!empty($info['groups']))<div><dt>Kelompok binaan</dt><dd>{{ $info['groups'] }}</dd></div>@endif
                 </dl>
             @endif
@@ -40,12 +38,6 @@
                     </li>
                 @endforeach
             </ol>
-        </section>
-    @endif
-    @if($licenses)
-        <section class="coach-section" aria-labelledby="{{ $previewId }}-licenses">
-            <h3 id="{{ $previewId }}-licenses">Lisensi dan sertifikasi</h3>
-            <ul class="coach-licenses">@foreach($licenses as $license)<li><x-admin.icon name="award" /> <span>{{ $license }}</span></li>@endforeach</ul>
         </section>
     @endif
     @if($socials)

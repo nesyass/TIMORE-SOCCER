@@ -33,19 +33,14 @@ class AdminDemoSeeder extends Seeder
                 ['Latihan teknik U-12', 'Sabtu 10.00–11.30 · Lapangan A', 'active'],
                 ['Latihan taktik U-14', 'Minggu 08.00–10.00 · Lapangan B', 'active'],
             ],
-            'schedule-changes' => [
-                ['Pemindahan latihan U-12', 'Sesi Sabtu pindah ke Lapangan B', 'scheduled', 5, null, 'Lapangan A dipakai untuk perawatan rumput. Jadwal rutin tetap berlaku pada pekan berikutnya.'],
-                ['Latihan tambahan U-14', 'Persiapan Timore Junior Cup', 'scheduled', 12],
-                ['Penundaan latihan U-10', 'Sesi Minggu · cuaca buruk', 'postponed', -7],
-            ],
             'tournaments' => [
                 ['Timore Junior Cup U-12', 'Turnamen antarsekolah bola · penyelenggara TSS', 'published', 28],
                 ['Timore Festival Bola U-10', 'Festival mini soccer · penyelenggara TSS', 'draft', 56],
                 ['Timore Friendly Series U-14', 'Turnamen persahabatan · penyelenggara TSS', 'completed', -21],
             ],
             'team-registrations' => [
-                ['SSB Garuda Muda U-12', 'Timore Junior Cup U-12 · tim eksternal', 'pending', -1],
-                ['SSB Cakrawala U-12', 'Timore Junior Cup U-12 · tim eksternal', 'payment_review', -3],
+                ['SSB Garuda Muda U-12', 'Timore Junior Cup U-12 · tim eksternal', 'waiting_payment', -1],
+                ['SSB Cakrawala U-12', 'Timore Junior Cup U-12 · tim eksternal', 'expired', -3],
                 ['SSB Bintang Selatan U-12', 'Timore Junior Cup U-12 · tim eksternal', 'active', -5],
             ],
             'cashbook' => [
@@ -63,22 +58,9 @@ class AdminDemoSeeder extends Seeder
                 ['Bima Adikara', 'Partisipasi Timore Friendly Series · TSS-DEMO-001', 'published', -18],
                 ['Sena Wicaksana', 'Partisipasi Timore Friendly Series · TSS-DEMO-002', 'draft', -17],
             ],
-            'articles' => [
-                ['Pendaftaran Timore Junior Cup dibuka', 'Informasi untuk SSB dan tim eksternal', 'published', -2],
-                ['Kegiatan latihan teknik U-12', 'Liputan kegiatan akhir pekan', 'draft', 3],
-            ],
             'achievements' => [
                 ['Juara II Festival Sepak Bola Usia Dini', 'Skuad U-12 · Festival Lapangan Merdeka', 'published', -28],
                 ['Penghargaan Fair Play', 'Skuad U-14 · Timore Friendly Series', 'published', -21],
-            ],
-            'gallery' => [
-                ['Latihan teknik kelompok U-10', 'Album dokumentasi latihan rutin', 'published', -6],
-                ['Persiapan Timore Junior Cup', 'Album dokumentasi panitia', 'draft', -1],
-            ],
-            'site-content' => [
-                ['Beranda · pengumuman pendaftaran', 'Ajakan mendaftar kelas usia U-10 dan U-12', 'published', -9],
-                ['Tentang sekolah · program latihan', 'Ringkasan kelompok usia dan fokus program', 'published', -11],
-                ['Kontak · informasi lapangan', 'Draf informasi lokasi sesi latihan', 'draft', -2],
             ],
             'registrations' => [
                 ['Aksa Mandala', 'U-10 · formulir masuk', 'waiting_payment', -6, 250000],

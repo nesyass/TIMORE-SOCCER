@@ -23,7 +23,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
         $status = $request->query('status');
         $filters = [
             'q' => is_string($term) ? mb_substr(trim($term), 0, 160) : null,
-            'status' => in_array($status, ['waiting_payment', 'payment_review', 'active', 'expired', 'cancelled'], true) ? $status : null,
+            'status' => in_array($status, AdminRecord::REGISTRATION_STATUSES, true) ? $status : null,
         ];
         if (filled($filters['q'] ?? null)) {
             $term = $filters['q'];
@@ -87,15 +87,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             ]);
         });
 
-        return redirect()->route('admin.tournaments.show', $id)->with('success', 'Pendaftaran tim dicatat. Pembayaran menunggu konfirmasi.');
-    }
-
-    public function review(int $id, int $team)
-    {
-        AdminRecord::expireTeamRegistrations($id);
-        $entry = $this->team($id, $team);
-        $changed = AdminRecord::whereKey($entry->id)->where('status', 'waiting_payment')->update(['status' => 'payment_review']);
-        return back()->with('success', $changed ? 'Pembayaran ditandai perlu diperiksa.' : 'Status pembayaran sudah berubah.');
+        return redirect()->route('admin.tournaments.show', $id)->with('success', 'Pendaftaran tim dicatat dengan status Menunggu pembayaran.');
     }
 
     public function verify(Request $request, int $id, int $team)
@@ -105,7 +97,11 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             $created = DB::transaction(function () use ($request, $id, $team, &$receiptPath) {
                 $entry = $this->team($id, $team, true);
                 if ($entry->status === 'active') return false;
-                abort_unless(in_array($entry->status, ['waiting_payment', 'payment_review', 'expired'], true), 409);
+                if ($entry->status !== 'waiting_payment') return null;
+                if ($entry->created_at->lte(now()->subDay())) {
+                    $entry->update(['status' => 'expired']);
+                    return null;
+                }
                 $payment = AdminManualPayment::confirm($request, $entry, $receiptPath);
                 $entry->update(['status' => 'active', 'amount' => $payment['amount'], 'payload' => $payment['payload']]);
                 AdminManualPayment::postIncome($entry, $payment);
@@ -115,7 +111,8 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             if ($receiptPath) Storage::disk('local')->delete($receiptPath);
             throw $error;
         }
-        return back()->with('success', $created ? 'Pembayaran terverifikasi. Tim dikonfirmasi dan pemasukan tercatat di Buku Kas.' : 'Tim ini sudah terverifikasi.');
+        abort_if($created === null, 409, 'Batas 24 jam untuk konfirmasi pendaftaran tim sudah habis.');
+        return back()->with('success', $created ? 'Pembayaran dikonfirmasi. Tim aktif dan pemasukan tercatat di Buku Kas.' : 'Pembayaran tim ini sudah dikonfirmasi.');
     }
 
     public function receipt(int $id, int $team)

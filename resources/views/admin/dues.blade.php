@@ -1,15 +1,12 @@
 @extends('admin.layouts.admin')
 @section('title', 'Iuran Siswa')
-@section('description', 'Buat tagihan bulanan sekaligus dan catat pembayaran dari satu daftar.')
 @section('header-action')
     <button type="button" class="btn primary" data-open-dialog="generate-dues" @disabled(!$unbilledCount)>Buat tagihan</button>
 @endsection
 @section('content')
     @php($rupiah = fn ($amount) => 'Rp '.\Illuminate\Support\Number::format((float)$amount, maxPrecision: 2, locale: 'id'))
-    <nav class="tabs" aria-label="Keuangan">
-        <a href="{{ route('admin.index', ['section' => 'cashbook', 'month' => $month]) }}">Buku kas</a>
-        <a href="{{ route('admin.dues', ['month' => $month]) }}" aria-current="page">Iuran</a>
-    </nav>
+    @php($hasFilters = $selectedClass !== null || request()->anyFilled(['q', 'status']))
+    @php($classLabel = fn ($student) => $studentClasses[data_get($student->payload, 'group')] ?? data_get($student->payload, 'group'))
     <section class="stats dues-stats" aria-label="Ringkasan iuran bulan terpilih">
         @foreach ([
             ['file', 'Tagihan terbit', $stats['issued'], 'Bulan terpilih'],
@@ -21,30 +18,41 @@
         @endforeach
     </section>
 
-    <section class="panel" aria-labelledby="dues-heading">
-        <div class="panel-head"><h2 id="dues-heading">Pembayaran Bulanan</h2><span class="meta-count">{{ $dues->total() }} tagihan</span></div>
-        <form method="GET" action="{{ route('admin.dues') }}" class="filters dues-filters" aria-labelledby="dues-heading">
-            <div class="field"><label for="dues-q">Cari siswa</label><input id="dues-q" type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="Nama siswa"></div>
-            <div class="field"><label for="dues-month">Bulan tagihan</label><input id="dues-month" type="month" name="month" value="{{ $month }}" required></div>
-            <div class="field"><label for="dues-status">Status pembayaran</label><select id="dues-status" name="status">
+    <section class="panel" aria-labelledby="page-title">
+        <form method="GET" action="{{ route('admin.dues') }}" class="filters dues-filters" aria-label="Filter iuran siswa">
+            <div class="field"><label for="dues-q" class="sr-only">Cari siswa</label><input id="dues-q" type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="Cari siswa"></div>
+            <label class="field dues-month-field" for="dues-month">
+                <span>Bulan tagihan</span>
+                <input id="dues-month" type="month" name="month" value="{{ $month }}" required>
+            </label>
+            <div class="field">
+                <label for="dues-class" class="sr-only">Kelas usia</label>
+                <select id="dues-class" name="class">
+                    <option value="">Semua kelas</option>
+                    @foreach($studentClasses as $code => $label)
+                        <option value="{{ $code }}" @selected($selectedClass === $code)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field"><label for="dues-status" class="sr-only">Status pembayaran</label><select id="dues-status" name="status">
                 <option value="">Semua status</option><option value="unpaid" @selected(request('status') === 'unpaid')>Belum lunas</option><option value="paid" @selected(request('status') === 'paid')>Lunas</option>
             </select></div>
             <button class="btn" type="submit">Terapkan</button>
-            @if(request()->anyFilled(['q', 'status']))<a class="btn ghost" href="{{ route('admin.dues', ['month' => $month]) }}">Reset filter</a>@endif
+            @if($hasFilters)<a class="btn ghost" href="{{ route('admin.dues', ['month' => $month]) }}">Reset filter</a>@endif
         </form>
 
         @if($dues->isEmpty())
             <div class="empty compact"><x-admin.icon name="file" class="empty-icon" />
-                <h3>{{ request()->anyFilled(['q', 'status']) ? 'Tidak ada tagihan yang cocok' : 'Belum ada tagihan bulan ini' }}</h3>
+                <h3>{{ $hasFilters ? 'Tidak ada tagihan yang cocok' : 'Belum ada tagihan bulan ini' }}</h3>
             </div>
         @else
             <div class="table-wrap">
-                <table class="records-table dues-table" aria-labelledby="dues-heading">
+                <table class="records-table dues-table" aria-labelledby="page-title">
                     <thead><tr><th scope="col">Siswa</th><th scope="col">Status</th><th scope="col" class="money">Tagihan</th><th scope="col">Tanggal bayar</th><th scope="col">Tindakan</th></tr></thead>
                     <tbody>
                         @foreach($dues as $due)
                             <tr>
-                                <td class="record-name"><strong>{{ $due->student->title }}</strong><small class="subtitle">{{ $due->student->subtitle }}</small></td>
+                                <td class="record-name"><strong>{{ $due->student->title }}</strong>@if($class = $classLabel($due->student))<small class="subtitle">{{ $class }}</small>@endif</td>
                                 <td data-label="Status"><x-admin.status-badge :status="$due->status" /></td>
                                 <td class="money" data-label="Tagihan">{{ $rupiah($due->amount) }}</td>
                                 <td data-label="Tanggal bayar">{{ data_get($due->payload, 'paid_on') ? \Illuminate\Support\Carbon::parse($due->payload['paid_on'])->locale('id')->translatedFormat('d M Y') : '—' }}</td>
@@ -88,7 +96,7 @@
                     <select id="dues-student" name="student_id">
                         <option value="">Semua {{ $unbilledCount }} siswa yang belum ditagih</option>
                         @foreach($unbilled as $student)
-                            <option value="{{ $student->id }}" @selected(old('_form') === 'generate-dues' && (string)old('student_id') === (string)$student->id)>{{ $student->title }}{{ $student->subtitle ? ' · '.$student->subtitle : '' }}</option>
+                            <option value="{{ $student->id }}" @selected(old('_form') === 'generate-dues' && (string)old('student_id') === (string)$student->id)>{{ $student->title }}{{ ($class = $classLabel($student)) ? ' · '.$class : '' }}</option>
                         @endforeach
                     </select>
                     @if(old('_form') === 'generate-dues') @error('student_id')<small class="field-error">{{ $message }}</small>@enderror @endif
@@ -110,7 +118,7 @@
                 <form class="data-form" method="POST" action="{{ route('admin.dues.pay', $due) }}" aria-labelledby="pay-heading-{{ $due->id }}">
                     @csrf
                     <input type="hidden" name="_form" value="pay-{{ $due->id }}">
-                    @foreach(request()->only(['q', 'status']) as $key => $value)
+                    @foreach(request()->only(['q', 'status', 'class']) as $key => $value)
                         @if(is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
                     @endforeach
                     <div class="field wide"><label for="paid-on-{{ $due->id }}">Tanggal pembayaran</label>

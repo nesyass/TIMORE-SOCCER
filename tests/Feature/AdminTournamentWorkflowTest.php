@@ -33,8 +33,8 @@ class AdminTournamentWorkflowTest extends TestCase
         $entry = $tournament->teamEntries()->where('title', 'Garuda A')->sole();
         $this->get($url)->assertOk()->assertSee('Garuda A')->assertSee('Garuda B');
         $this->get("/admin/tournaments/{$other->id}")->assertOk()->assertDontSee('Garuda A');
-        $this->post($url."/teams/{$entry->id}/review")->assertSessionHasNoErrors();
-        $this->assertSame('payment_review', $entry->refresh()->status);
+        $this->post($url."/teams/{$entry->id}/review")->assertNotFound();
+        $this->assertSame('waiting_payment', $entry->refresh()->status);
         $this->post($url.'/state', ['action' => 'close'])->assertSessionHasNoErrors();
         $this->post($url.'/teams', ['team' => 'Garuda C'] + $fields)->assertSessionHasErrors('tournament');
 
@@ -58,5 +58,24 @@ class AdminTournamentWorkflowTest extends TestCase
         $this->assertSame('draft', $tournament->refresh()->status);
         $this->assertSame('closed', $tournament->teamRegistrationState());
         $this->assertSame(2, $tournament->teamEntries()->count());
+    }
+
+    public function test_team_confirmation_expires_after_24_hours_even_if_payment_arrived_earlier(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
+        $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Piala QA', 'status' => 'published']);
+        $entry = $tournament->teamEntries()->create([
+            'section' => 'team-registrations', 'title' => 'Tim QA', 'status' => 'waiting_payment', 'amount' => 250000,
+        ]);
+        $entry->forceFill(['created_at' => now()->subDay()])->save();
+        $url = "/admin/tournaments/{$tournament->id}";
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post($url."/teams/{$entry->id}/verify", ['paid_at' => '2026-11-23T19:00', 'amount' => '250000', 'confirmed' => '1'])
+            ->assertConflict();
+
+        $this->assertSame('expired', $entry->refresh()->status);
+        $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
+        $this->get($url.'?status=expired')->assertOk()->assertSee('Tim QA')->assertSee('Kedaluwarsa')
+            ->assertDontSee('id="verify-'.$entry->id.'"', false)->assertDontSee('Perlu verifikasi');
     }
 }

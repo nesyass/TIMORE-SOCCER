@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
+use App\Models\AdminStudentClass;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,12 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         ];
         $status = $request->query('status');
         $term = $request->query('q');
+        $studentClasses = AdminStudentClass::activeOptions();
+        $class = $request->query('class');
+        $selectedClass = is_string($class) && isset($studentClasses[$class]) ? $class : null;
+        if ($selectedClass !== null) {
+            $query->whereHas('student', fn ($students) => $students->whereIn('payload->group', [$selectedClass, $studentClasses[$selectedClass]]));
+        }
         if (in_array($status, ['paid', 'unpaid'], true)) {
             $query->where('status', $status);
         }
@@ -33,10 +40,10 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         $legacy = AdminRecord::where('section', 'dues')->whereNull('student_id')->orderByDesc('id')->paginate(12, ['*'], 'legacy_page')->withQueryString();
         $unbilled = AdminRecord::where('section', 'students')->where('status', 'active')
             ->whereNotIn('id', AdminRecord::where('section', 'dues')->where('billing_month', $month.'-01')->whereNotNull('student_id')->select('student_id'))
-            ->orderBy('title')->get(['id', 'title', 'subtitle']);
+            ->orderBy('title')->get(['id', 'title', 'payload']);
         $unbilledCount = $unbilled->count();
 
-        return view('admin.dues', compact('month', 'dues', 'stats', 'legacy', 'unbilled', 'unbilledCount'));
+        return view('admin.dues', compact('month', 'dues', 'stats', 'legacy', 'unbilled', 'unbilledCount', 'studentClasses', 'selectedClass'));
     }
 
     public function generate(Request $request)
@@ -88,7 +95,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
             return $due->billing_month->format('Y-m');
         });
 
-        $returnFilters = array_filter($request->only(['q', 'status']), 'is_string');
+        $returnFilters = array_filter($request->only(['q', 'status', 'class']), 'is_string');
         return redirect()->route('admin.dues', ['month' => $month, ...$returnFilters])
             ->with('success', $changed ? 'Pembayaran iuran tercatat di Buku Kas.' : 'Pembayaran ini sudah tercatat.');
     }

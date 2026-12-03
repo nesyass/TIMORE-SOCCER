@@ -11,6 +11,7 @@
         @case('chart') <path d="M3 3v18h18M7 15l4-5 4 2 5-6"/> @break
         @case('menu') <path d="M4 6h16M4 12h16M4 18h16"/> @break
         @case('chevron') <path d="m9 18 6-6-6-6"/> @break
+        @case('arrow-left') <path d="m11 5-7 7 7 7M4 12h16"/> @break
         @case('bell') <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/> @break
         @case('moon') <path d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/> @break
         @case('sun') <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/> @break

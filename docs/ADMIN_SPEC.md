@@ -1,5 +1,7 @@
 # TIMORE SOCCER SCHOOL — ADMIN DASHBOARD & INTEGRATED OPERATIONS SPECIFICATION
 
+> **Pembaruan scope admin (3 Desember 2026).** Pengelolaan kegiatan di dashboard mencakup Turnamen TSS dan pendaftaran tim. Event Umum dan Berita dikeluarkan dari dashboard, termasuk data, rute, dan fixture. Bagian dokumen yang masih menyebut kedua modul tersebut merekam rancangan awal.
+
 > **Dokumen:** Product requirements + functional specification + engineering handoff  
 > **Proyek:** Pengembangan Website Profil dan Informasi Timore Soccer School sebagai Media Promosi dan Pendaftaran  
 > **Tim:** Kelompok 100/100 — Proyek Teknologi Informasi, Telkom University  

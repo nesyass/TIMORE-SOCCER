@@ -25,13 +25,13 @@ class AdminReleaseRegressionTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment', 'amount' => 250000]);
         $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen QA', 'status' => 'published']);
-        $team = $tournament->teamEntries()->create(['section' => 'team-registrations', 'title' => 'Tim QA', 'status' => 'payment_review', 'amount' => 250000]);
+        $team = $tournament->teamEntries()->create(['section' => 'team-registrations', 'title' => 'Tim QA', 'status' => 'waiting_payment', 'amount' => 250000]);
         $partial = ['paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => '249999.99', 'confirmed' => '1'];
 
         $this->post("/admin/registrations/{$registration->id}/verify", $partial)->assertSessionHasErrors('amount');
         $this->post("/admin/tournaments/{$tournament->id}/teams/{$team->id}/verify", $partial)->assertSessionHasErrors('amount');
         $this->assertSame('waiting_payment', $registration->refresh()->status);
-        $this->assertSame('payment_review', $team->refresh()->status);
+        $this->assertSame('waiting_payment', $team->refresh()->status);
         $this->assertDatabaseCount('student_accounts', 0);
         $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
     }
@@ -99,7 +99,7 @@ class AdminReleaseRegressionTest extends TestCase
             AdminRecord::create($record + ['title' => 'Turnamen '.$status, 'payload' => ['content' => ['event_status' => $status]]]);
         }
 
-        $this->get('/admin')->assertOk()->assertViewHas('counts', fn ($counts) => $counts['events'] === 1);
+        $this->get('/admin')->assertOk()->assertViewHas('counts', fn ($counts) => $counts['tournaments'] === 1);
         $this->get('/admin/tournaments?status=upcoming')->assertOk()
             ->assertSee('Turnamen Berikutnya')->assertDontSee('Turnamen cancelled')->assertDontSee('Turnamen finished');
     }

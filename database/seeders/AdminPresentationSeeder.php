@@ -82,21 +82,16 @@ class AdminPresentationSeeder extends Seeder
             $fixtures = [
                 'coaches' => ['Satria Pelangi', 'Reni Lazuardi', 'Fikri Angkasa', 'Vina Aditya'],
                 'schedules' => ['Latihan koordinasi U-8', 'Latihan penyelesaian U-10', 'Latihan bertahan U-14', 'Latihan teknik U-16'],
-                'schedule-changes' => ['Penyesuaian lapangan U-8', 'Latihan gabungan U-16', 'Pergantian jam U-12'],
                 'tournaments' => ['Liga Mini Timore U-10', 'Piala Lapangan Utara U-14', 'Timore Development Cup U-16', 'Festival Sepak Bola U-8'],
                 'team-registrations' => ['SSB Ombak Timur', 'SSB Nusa Kecil', 'SSB Tunas Bukit', 'SSB Sinar Selatan', 'SSB Mutiara Muda', 'SSB Arunika'],
                 'certificates' => ['Naufal Pranaya', 'Kania Sagara', 'Sasmi Nuraga', 'Jihan Wibawa'],
-                'articles' => ['Jadwal kegiatan Timore bulan depan', 'Cerita dari latihan akhir pekan', 'Kenali program U-8', 'Panduan persiapan turnamen'],
                 'achievements' => ['Fair Play Piala Lapangan Utara', 'Finalis Liga Mini Timore', 'Juara III Festival Bola Anak'],
-                'gallery' => ['Pembukaan Liga Mini', 'Sesi koordinasi U-8', 'Latihan gabungan U-16'],
-                'site-content' => ['Beranda · program kelompok usia', 'Kontak · jam layanan admin', 'Tentang · kegiatan akhir pekan'],
             ];
             foreach ($fixtures as $section => $titles) {
                 foreach ($titles as $index => $title) {
                     $status = match ($section) {
                         'coaches', 'schedules' => 'active',
-                        'schedule-changes' => 'scheduled',
-                        'team-registrations' => $index % 2 === 0 ? 'pending' : 'active',
+                        'team-registrations' => $index % 2 === 0 ? 'waiting_payment' : 'active',
                         default => $index % 3 === 2 ? 'draft' : 'published',
                     };
                     $subtitle = $section === 'schedules'
