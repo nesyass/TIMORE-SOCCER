@@ -31,16 +31,60 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-        const account = document.querySelector('.account');
-        if (account) {
+        const menus = Array.from(document.querySelectorAll('[data-admin-menu]'));
+        if (menus.length) {
+            let openMenu;
+            const gap = 8;
+            function positionMenu() {
+                const panel = openMenu?.querySelector('.action-menu-panel');
+                if (!panel) return;
+                const trigger = openMenu.querySelector('summary').getBoundingClientRect();
+                const viewport = document.documentElement;
+                const table = openMenu.closest('.table-wrap')?.getBoundingClientRect();
+                const header = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+                if (trigger.bottom <= Math.max(header, table?.top ?? 0) ||
+                    trigger.top >= Math.min(viewport.clientHeight, table?.bottom ?? Infinity) ||
+                    trigger.right <= Math.max(0, table?.left ?? 0) ||
+                    trigger.left >= Math.min(viewport.clientWidth, table?.right ?? Infinity)) {
+                    openMenu.open = false;
+                    return;
+                }
+                panel.classList.add('is-positioned');
+                const above = Math.max(0, trigger.top - header - gap * 2);
+                const below = Math.max(0, viewport.clientHeight - trigger.bottom - gap * 2);
+                const naturalHeight = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
+                const opensUp = naturalHeight > below && above > below;
+                const height = opensUp ? above : below;
+                const left = Math.max(gap, Math.min(trigger.right - panel.offsetWidth, viewport.clientWidth - panel.offsetWidth - gap));
+                panel.style.setProperty('--menu-height', `${height}px`);
+                panel.style.setProperty('--menu-left', `${left}px`);
+                panel.style.setProperty('--menu-top', `${opensUp ? trigger.top - gap - panel.offsetHeight : trigger.bottom + gap}px`);
+            }
+
+            menus.forEach((menu) => menu.addEventListener('toggle', () => {
+                if (menu.open) {
+                    if (openMenu && openMenu !== menu) openMenu.open = false;
+                    openMenu = menu;
+                    positionMenu();
+                } else if (openMenu === menu) {
+                    openMenu = undefined;
+                }
+            }));
             document.addEventListener('click', (event) => {
-                if (account.open && !account.contains(event.target)) account.open = false;
+                menus.forEach((menu) => {
+                    if (menu.open && !menu.contains(event.target)) menu.open = false;
+                });
             });
-            account.addEventListener('keydown', (event) => {
-                if (event.key !== 'Escape' || !account.open) return;
-                account.open = false;
-                account.querySelector('summary').focus();
+            document.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape' || event.target.closest('dialog')) return;
+                const menu = event.target.closest('[data-admin-menu][open]') ?? menus.find((item) => item.open);
+                if (!menu) return;
+                if (menu.contains(event.target)) menu.querySelector('summary').focus();
+                menu.open = false;
+                event.preventDefault();
             });
+            window.addEventListener('resize', positionMenu);
+            document.addEventListener('scroll', positionMenu, { capture: true, passive: true });
         }
 
         document.querySelectorAll('[data-upload]').forEach((area) => {

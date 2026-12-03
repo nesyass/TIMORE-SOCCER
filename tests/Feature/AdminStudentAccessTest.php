@@ -49,7 +49,7 @@ class AdminStudentAccessTest extends TestCase
         Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
-        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa Bukti Bayar', 'status' => 'payment_review', 'amount' => 250000]);
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa Bukti Bayar', 'status' => 'waiting_payment', 'amount' => 250000]);
         $verify = "/admin/registrations/{$registration->id}/verify";
         $download = "/admin/registrations/{$registration->id}/receipt";
         $payment = ['paid_at' => '2026-11-23T21:00', 'amount' => '275000', 'confirmed' => '1'];
@@ -73,7 +73,7 @@ class AdminStudentAccessTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => false]))->get($download)->assertForbidden();
     }
 
-    public function test_expiry_preserves_registration_and_allows_a_late_review_of_timely_payment(): void
+    public function test_expiry_blocks_late_confirmation_and_preserves_the_registration(): void
     {
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
@@ -81,15 +81,27 @@ class AdminStudentAccessTest extends TestCase
             'section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment',
             'payload' => ['group' => 'U-12', 'whatsapp' => '+1 202 555 0100'],
         ]);
-        $record->forceFill(['created_at' => now()->subHours(25)])->save();
+        $record->forceFill(['created_at' => now()->subDay()])->save();
 
+        $this->actingAs($admin)->post("/admin/registrations/{$record->id}/verify", [
+            'paid_at' => now('Asia/Jayapura')->subHours(2)->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1',
+        ])->assertConflict();
         $this->actingAs($admin)->get('/admin/registrations?status=expired')->assertOk()->assertSee('Siswa QA');
         $this->assertSame('expired', $record->refresh()->status);
         $this->assertDatabaseCount('student_accounts', 0);
+        $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
+    }
+
+    public function test_timely_confirmation_issues_access_that_can_be_reset(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $record = AdminRecord::create([
+            'section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment',
+            'payload' => ['group' => 'U-12', 'whatsapp' => '+1 202 555 0100'],
+        ]);
+        $record->forceFill(['created_at' => now()->subHours(23)])->save();
         $url = "/admin/registrations/{$record->id}/verify";
-        $this->post($url, ['paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1'])
-            ->assertSessionHasErrors('paid_at');
-        $this->assertDatabaseCount('student_accounts', 0);
         $this->from('/admin/registrations')->post($url, [
             'paid_at' => now('Asia/Jayapura')->subHours(2)->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1',
         ])->assertRedirect('/admin/registrations')->assertSessionHas('student_access');

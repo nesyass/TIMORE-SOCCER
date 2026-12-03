@@ -67,18 +67,17 @@ class AdminDashboardTest extends TestCase
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
-        AdminRecord::create(['section' => 'registrations', 'title' => 'Perlu dicek', 'status' => 'payment_review']);
-        AdminRecord::create(['section' => 'registrations', 'title' => 'Menunggu', 'status' => 'pending']);
+        $this->actingAs($admin)->post('/admin/registrations', ['title' => 'Pendaftar baru'])->assertRedirect();
+        $this->post('/admin/registrations', ['title' => 'Pendaftar kedua', 'status' => 'active'])->assertRedirect();
+        $this->assertDatabaseHas('records', ['title' => 'Pendaftar kedua', 'status' => 'waiting_payment']);
         AdminRecord::create(['section' => 'registrations', 'title' => 'Sudah aktif', 'status' => 'active']);
 
         $this->actingAs($admin)->get('/admin?months=6')
             ->assertOk()
-            ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 2 && (int) $counts['payments'] === 1)
+            ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 2 && $counts['expired'] === 0)
             ->assertViewHas('trend', fn ($points) => $points->count() === 6 && $points->sum('total') === 3);
-        $this->get('/admin/registrations?status=attention&period=current')
+        $this->get('/admin/registrations?status=waiting_payment&period=current')
             ->assertViewHas('records', fn ($records) => $records->total() === 2);
-        $this->get('/admin/registrations?status=pending&period=current')
-            ->assertViewHas('records', fn ($records) => $records->total() === 1);
         $this->get('/admin?period=previous')
             ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 0);
     }

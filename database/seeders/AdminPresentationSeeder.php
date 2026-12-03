@@ -31,13 +31,11 @@ class AdminPresentationSeeder extends Seeder
                     $name = $firstName.' '.$familyName;
                     $group = $groups[$index % count($groups)];
                     $status = match (true) {
-                        $index < 6 => 'payment_review',
                         $index < 13 => 'waiting_payment',
-                        $index < 19 => 'expired',
-                        $index === 19 || $index === 20 => 'cancelled',
+                        $index < 21 => 'expired',
                         default => 'active',
                     };
-                    $submitted = $status === 'payment_review' || $status === 'waiting_payment'
+                    $submitted = $status === 'waiting_payment'
                         ? $now->copy()->subMinutes(20 + $index * 29)
                         : $now->copy()->subMonths(intdiv($index, 20))->subDays(2 + $index % 10);
                     $received = $submitted->copy()->addHours(3);

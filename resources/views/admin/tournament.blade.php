@@ -87,16 +87,20 @@
                                 <td data-label="Batas bayar">{{ $entry->created_at->copy()->addDay()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M Y, H.i') }}</td>
                                 <td data-label="Biaya" class="money">{{ $entry->amount !== null ? $rupiah($entry->amount) : '—' }}</td>
                                 <td class="record-actions"><div class="actions">
-                                    @if($entry->status === 'waiting_payment')
-                                        <form class="data-form" method="POST" action="{{ route('admin.tournaments.teams.review', [$tournament, $entry]) }}">
-                                            @csrf <button class="btn mini" type="submit">Tandai perlu cek</button>
-                                        </form>
-                                    @endif
                                     @if(in_array($entry->status, ['waiting_payment', 'payment_review', 'expired'], true))
                                         <button class="btn mini primary" type="button" data-open-dialog="verify-{{ $entry->id }}">{{ $entry->status === 'expired' ? 'Cek pembayaran' : 'Verifikasi' }}</button>
                                     @endif
-                                    @if(data_get($entry->payload, 'payment_receipt'))
-                                        <a class="btn mini" href="{{ route('admin.tournaments.teams.receipt', [$tournament, $entry]) }}">Unduh bukti</a>
+                                    @if($entry->status === 'waiting_payment' || data_get($entry->payload, 'payment_receipt'))
+                                        <x-admin.action-menu :label="'Aksi untuk '.$entry->title">
+                                            @if($entry->status === 'waiting_payment')
+                                                <form class="data-form" method="POST" action="{{ route('admin.tournaments.teams.review', [$tournament, $entry]) }}">
+                                                    @csrf <button class="btn mini" type="submit">Tandai perlu cek</button>
+                                                </form>
+                                            @endif
+                                            @if(data_get($entry->payload, 'payment_receipt'))
+                                                <a class="btn mini" href="{{ route('admin.tournaments.teams.receipt', [$tournament, $entry]) }}">Unduh bukti</a>
+                                            @endif
+                                        </x-admin.action-menu>
                                     @endif
                                 </div></td>
                             </tr>

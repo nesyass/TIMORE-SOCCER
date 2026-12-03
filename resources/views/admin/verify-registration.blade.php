@@ -10,7 +10,7 @@
 <dialog class="modal" id="{{ $formId }}" aria-labelledby="{{ $formId }}-heading" @if($retry) data-restore-form @endif>
     <div class="modal-content">
         <h2 id="{{ $formId }}-heading">Verifikasi pembayaran</h2>
-        <p><strong>{{ $record->title }}</strong> · Batas pembayaran {{ $deadline->locale('id')->translatedFormat('d M Y, H.i') }} WIT.</p>
+        <p><strong>{{ $record->title }}</strong> · {{ $isTeam ? 'Batas pembayaran' : 'Batas konfirmasi admin' }} {{ $deadline->locale('id')->translatedFormat('d M Y, H.i') }} WIT.</p>
         @if($record->status === 'expired')<p>Pendaftaran ini masih bisa diverifikasi jika dana diterima sebelum batas pembayaran.</p>@endif
         <form method="POST" action="{{ $verifyUrl }}" enctype="multipart/form-data" class="data-form" aria-labelledby="{{ $formId }}-heading">
             @csrf

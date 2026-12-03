@@ -7,7 +7,7 @@ class AdminRecord extends Model
 {
     protected $table='records';
     public const COVER_SECTIONS = ['events', 'tournaments', 'achievements', 'articles', 'gallery', 'coaches', 'site-content'];
-    public const REGISTRATIONS_AWAITING_ACTION = ['pending', 'waiting_payment', 'payment_review'];
+    public const REGISTRATION_STATUSES = ['waiting_payment', 'active', 'expired'];
 
     protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key'];
     protected $casts=['payload'=>'array','date'=>'date','amount'=>'decimal:2','billing_month'=>'date'];
@@ -36,7 +36,7 @@ class AdminRecord extends Model
 
     public static function expireRegistrations(): int
     {
-        return self::where('section', 'registrations')->whereIn('status', self::REGISTRATIONS_AWAITING_ACTION)
+        return self::where('section', 'registrations')->where('status', 'waiting_payment')
             ->where('created_at', '<=', now()->subDay())->update(['status' => 'expired']);
     }
 

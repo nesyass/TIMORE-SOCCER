@@ -12,10 +12,10 @@
     </nav>
     <section class="stats dues-stats" aria-label="Ringkasan iuran bulan terpilih">
         @foreach ([
-            ['users', 'Siswa aktif', $activeCount, $unbilledCount.' belum dibuatkan tagihan'],
             ['file', 'Tagihan terbit', $stats['issued'], 'Bulan terpilih'],
-            ['check', 'Sudah lunas', $stats['paid'], ($stats['issued'] - $stats['paid']).' belum lunas'],
-            ['wallet', 'Belum diterima', $rupiah($stats['outstanding']), 'Total tagihan belum lunas'],
+            ['check', 'Sudah lunas', $stats['paid'], 'Jumlah tagihan lunas'],
+            ['clock', 'Belum lunas', $stats['issued'] - $stats['paid'], 'Jumlah tagihan terbuka'],
+            ['wallet', 'Nominal belum lunas', $rupiah($stats['outstanding']), 'Total yang belum diterima'],
         ] as [$icon, $label, $value, $hint])
             <div class="stat"><span class="stat-label"><span class="stat-icon"><x-admin.icon :name="$icon" /></span>{{ $label }}</span><strong>{{ $value }}</strong><small>{{ $hint }}</small></div>
         @endforeach

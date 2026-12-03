@@ -31,13 +31,12 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         }
         $dues = $query->with('student')->orderBy('status', 'desc')->orderBy('title')->paginate(20)->withQueryString();
         $legacy = AdminRecord::where('section', 'dues')->whereNull('student_id')->orderByDesc('id')->paginate(12, ['*'], 'legacy_page')->withQueryString();
-        $activeCount = AdminRecord::where('section', 'students')->where('status', 'active')->count();
         $unbilled = AdminRecord::where('section', 'students')->where('status', 'active')
             ->whereNotIn('id', AdminRecord::where('section', 'dues')->where('billing_month', $month.'-01')->whereNotNull('student_id')->select('student_id'))
             ->orderBy('title')->get(['id', 'title', 'subtitle']);
         $unbilledCount = $unbilled->count();
 
-        return view('admin.dues', compact('month', 'dues', 'stats', 'legacy', 'activeCount', 'unbilled', 'unbilledCount'));
+        return view('admin.dues', compact('month', 'dues', 'stats', 'legacy', 'unbilled', 'unbilledCount'));
     }
 
     public function generate(Request $request)
