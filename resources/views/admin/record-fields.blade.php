@@ -4,8 +4,7 @@
     $recover = $errors->any() && old('_form') === $prefix;
     $value = fn ($key, $default = '') => $recover ? old($key, $default) : $default;
     $defaultStatus = $isEditing ? $record->status : $meta[3];
-    $options = $section === 'registrations' && $defaultStatus === 'active'
-        ? ['active'] : array_unique([$defaultStatus, ...$allowedStatuses]);
+    $options = array_unique([$defaultStatus, ...$allowedStatuses]);
     if ($section === 'students' && $defaultStatus === 'inactive' && !$record?->account) $options = ['inactive'];
     $hasAmount = in_array($section, ['registrations', 'cashbook', 'team-registrations'], true) || ($record->amount ?? null) !== null;
     $existingCover = data_get($record ?? null, 'payload.cover');
@@ -46,6 +45,7 @@
         @if($recover) @error('whatsapp')<small class="field-error">{{ $message }}</small>@enderror @endif
     </div>
 @endif
+@unless($section === 'registrations')
 <div class="field">
     <label for="{{ $prefix }}-status">{{ in_array($section, ['events', 'tournaments', 'achievements'], true) ? 'Status publikasi' : 'Status' }}</label>
     <select id="{{ $prefix }}-status" name="status" required @if($recover && $errors->has('status')) aria-invalid="true" aria-describedby="{{ $prefix }}-status-error" @endif>
@@ -55,6 +55,7 @@
     </select>
     @if($recover && $errors->has('status'))<small class="field-error" id="{{ $prefix }}-status-error">{{ $errors->first('status') }}</small>@endif
 </div>
+@endunless
 @unless($section === 'coaches')
 <div class="field">
     <label for="{{ $prefix }}-date">{{ match ($section) { 'events', 'tournaments' => 'Tanggal mulai', 'achievements' => 'Tanggal pencapaian', 'cashbook' => 'Tanggal transaksi', default => 'Tanggal' } }} @unless($section === 'cashbook')<span>(opsional)</span>@endunless</label>

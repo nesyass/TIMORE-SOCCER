@@ -11,10 +11,6 @@
     $filterStatuses = array_intersect_key($statuses, array_flip($allowedStatuses));
     $filterStatuses += array_intersect_key($statuses, array_flip(array_keys($statusTabs)));
     if ($section === 'cashbook') $filterStatuses['posted'] = $statuses['posted'];
-    if ($section === 'registrations') {
-        $filterStatuses['attention'] = 'Semua yang menunggu';
-        $filterStatuses['expired'] = 'Kedaluwarsa';
-    }
     if ($section === 'tournaments') $filterStatuses['upcoming'] = 'Akan datang';
     $addLabel = match ($section) {
         'registrations' => 'Tambah pendaftaran', 'students' => 'Tambah siswa', 'coaches' => 'Tambah pelatih',
@@ -41,7 +37,7 @@
 @endphp
 @section('title', match ($section) { 'cashbook' => 'Keuangan Sekolah', 'students' => 'Siswa & Akun', default => $meta[0] })
 @section('description', match ($section) {
-    'registrations' => 'Tinjau pembayaran dalam 24 jam dan terbitkan akses siswa setelah verifikasi.',
+    'registrations' => 'Konfirmasi pembayaran yang diterima melalui WhatsApp dalam 24 jam sejak pendaftaran masuk.',
     'students' => 'Cari profil siswa, periksa username, dan kelola akses siswa.',
     'cashbook' => 'Pantau saldo dan catat penerimaan serta pengeluaran sekolah.',
     'schedules' => 'Kelola jadwal mingguan tetap untuk setiap kelompok latihan.',
@@ -163,9 +159,18 @@
                                 @endif
                                 <td class="record-actions">
                                     <div class="actions">
-                                        @if ($section === 'registrations' && in_array($record->status, ['waiting_payment', 'payment_review', 'expired'], true))
-                                            <button class="btn mini {{ $record->status === 'expired' ? '' : 'primary' }}" type="button" data-open-dialog="verify-{{ $record->id }}">{{ $record->status === 'expired' ? 'Cek pembayaran' : 'Verifikasi' }}</button>
+                                        @if ($section === 'registrations' && $record->status === 'waiting_payment')
+                                            <button class="btn mini primary" type="button" data-open-dialog="verify-{{ $record->id }}">Konfirmasi bayar</button>
                                         @endif
+                                        @if($section === 'tournaments')
+                                            <a class="btn mini primary" href="{{ route('admin.tournaments.show', $record) }}">Kelola tim</a>
+                                        @endif
+                                        @if($section === 'cashbook' && $record->isLinkedPayment())
+                                            <span class="meta-count">Pencatatan otomatis</span>
+                                        @elseif($section === 'team-registrations' && !$record->tournament)
+                                            <span class="meta-count">Catatan lama tanpa turnamen</span>
+                                        @else
+                                        <x-admin.action-menu :label="'Aksi untuk '.$record->title">
                                         @if($section === 'registrations' && data_get($record->payload, 'payment_receipt'))
                                             <a class="btn mini" href="{{ route('admin.registrations.receipt', $record) }}">Unduh bukti bayar</a>
                                         @endif
@@ -186,17 +191,8 @@
                                         @if($contentFields)
                                             <button type="button" class="btn mini" data-open-dialog="poster-{{ $record->id }}">Pratinjau</button>
                                         @endif
-                                        @if($section === 'tournaments')
-                                            <a class="btn mini primary" href="{{ route('admin.tournaments.show', $record) }}">Kelola tim</a>
-                                        @endif
                                         @if($section === 'team-registrations')
-                                            @if($record->tournament)
-                                                <a class="btn mini" href="{{ route('admin.tournaments.show', $record->tournament) }}">Buka turnamen</a>
-                                            @else
-                                                <span class="meta-count">Catatan lama tanpa turnamen</span>
-                                            @endif
-                                        @elseif($section === 'cashbook' && $record->isLinkedPayment())
-                                            <span class="meta-count">Pencatatan otomatis</span>
+                                            <a class="btn mini" href="{{ route('admin.tournaments.show', $record->tournament) }}">Buka turnamen</a>
                                         @else
                                             <button class="btn mini" type="button" data-open-dialog="edit-{{ $record->id }}">Edit</button>
                                         @endif
@@ -205,6 +201,8 @@
                                                 @csrf @method('DELETE')<button class="btn mini danger" type="submit">Hapus</button>
                                             </form>
                                         @endunless
+                                        </x-admin.action-menu>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -240,7 +238,7 @@
     @foreach ($records as $record)
         @continue($section === 'team-registrations')
         @if($contentFields) @include('admin.content-preview') @endif
-        @if($section === 'registrations' && in_array($record->status, ['waiting_payment', 'payment_review', 'expired'], true))
+        @if($section === 'registrations' && $record->status === 'waiting_payment')
             @include('admin.verify-registration')
         @endif
         @if($section === 'students') @include('admin.student-profile') @endif

@@ -82,10 +82,10 @@ class AdminDemoSeeder extends Seeder
             ],
             'registrations' => [
                 ['Aksa Mandala', 'U-10 · formulir masuk', 'waiting_payment', -6, 250000],
-                ['Kirana Aulia', 'U-12 · pembayaran dalam pemeriksaan', 'payment_review', -4, 250000],
-                ['Galih Samudra', 'U-14 · pendaftaran dibatalkan', 'cancelled', -3, 250000],
+                ['Kirana Aulia', 'U-12 · menunggu konfirmasi pembayaran', 'waiting_payment', -4, 250000],
+                ['Galih Samudra', 'U-14 · melewati batas konfirmasi', 'expired', -3, 250000],
                 ['Tara Ambar', 'U-10 · menunggu pembayaran', 'waiting_payment', -2, 250000],
-                ['Rafi Dananjaya', 'U-12 · siap untuk simulasi verifikasi', 'payment_review', -1, 250000, 'Simulasi presentasi. Klik Verifikasi untuk menambahkan satu siswa dan satu transaksi pemasukan.'],
+                ['Rafi Dananjaya', 'U-12 · siap untuk simulasi verifikasi', 'waiting_payment', 0, 250000, 'Simulasi presentasi. Konfirmasi pembayaran untuk menambahkan satu siswa dan satu transaksi pemasukan.'],
             ],
         ];
 

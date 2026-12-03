@@ -22,8 +22,8 @@
     @php
         $cards = [
             ['users', 'Siswa aktif', $counts['students'], 'Siswa dengan status aktif', 'students', ['status' => 'active']],
-            ['file', 'Pendaftaran', $counts['registrations'], 'Pendaftaran menunggu tindak lanjut', 'registrations', ['status' => 'attention', 'period' => $period]],
-            ['wallet', 'Pembayaran', $counts['payments'], 'Menunggu verifikasi manual', 'registrations', ['status' => 'payment_review', 'period' => $period]],
+            ['file', 'Menunggu pembayaran', $counts['registrations'], 'Pendaftaran belum dikonfirmasi', 'registrations', ['status' => 'waiting_payment', 'period' => $period]],
+            ['clock', 'Kedaluwarsa', $counts['expired'], 'Pendaftaran melewati batas 24 jam', 'registrations', ['status' => 'expired', 'period' => $period]],
             ['trophy', 'Event', $counts['events'], 'Turnamen terbit yang mendatang', 'tournaments', ['status' => 'upcoming']],
         ];
     @endphp
@@ -41,12 +41,12 @@
         <section class="panel" aria-labelledby="actions-title">
             <div class="panel-head">
                 <h2 id="actions-title">Perlu Tindakan</h2>
-                <a class="text-link" href="{{ route('admin.index', ['section' => 'registrations', 'status' => 'attention']) }}">Lihat semua <x-admin.icon name="chevron" /></a>
+                <a class="text-link" href="{{ route('admin.index', ['section' => 'registrations', 'status' => 'waiting_payment']) }}">Lihat semua <x-admin.icon name="chevron" /></a>
             </div>
             @forelse ($pending as $registration)
                 <div class="activity">
-                    <span class="activity-icon {{ $registration->status === 'payment_review' ? 'tone-info' : 'tone-warning' }}">
-                        <x-admin.icon :name="$registration->status === 'payment_review' ? 'alert' : 'clock'" />
+                    <span class="activity-icon tone-warning">
+                        <x-admin.icon name="clock" />
                     </span>
                     <div class="activity-copy">
                         <strong>{{ $registration->title }}</strong>

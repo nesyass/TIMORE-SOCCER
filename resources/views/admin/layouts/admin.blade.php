@@ -29,10 +29,12 @@
                 </nav>
             </div>
             <div class="topbar-end">
-                @if(app()->environment('local'))<span class="demo-badge" title="Lingkungan presentasi lokal">Demo</span>@endif
                 <x-admin.theme-control />
-                <details class="account">
-                    <summary class="avatar" aria-label="Menu akun">{{ strtoupper(substr(auth('web')->user()->name, 0, 1)) }}</summary>
+                <details class="account" data-admin-menu>
+                    <summary class="btn menu-trigger account-trigger" aria-label="Menu akun">
+                        <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr(auth('web')->user()->name, 0, 1)) }}</span>
+                        <x-admin.icon name="chevron" class="menu-caret" />
+                    </summary>
                     <div class="account-menu">
                         <strong>{{ auth('web')->user()->name }}</strong>
                         <form method="POST" action="{{ route('admin.logout') }}">@csrf<button class="btn" type="submit">Keluar</button></form>
