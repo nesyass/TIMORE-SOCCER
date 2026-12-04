@@ -17,8 +17,15 @@
             <h2 id="{{ $previewId }}-heading">{{ $record->title }}</h2>
             @if($record->subtitle)<p class="coach-role">{{ $record->subtitle }}</p>@endif
             @if(!empty($info['summary']))<p class="coach-summary">{{ $info['summary'] }}</p>@endif
-            @if(!empty($info['groups']))
+            @if(!empty($info['groups']) || !empty($info['specialties']) || !empty($info['birth_place']) || !empty($info['birth_date']))
                 <dl class="coach-facts">
+                    @if(!empty($info['birth_place']) || !empty($info['birth_date']))
+                        <div>
+                            <dt>Tempat, tanggal lahir</dt>
+                            <dd>{{ trim(($info['birth_place'] ?? '').(!empty($info['birth_place']) && !empty($info['birth_date']) ? ', ' : '').(!empty($info['birth_date']) ? \Illuminate\Support\Carbon::parse($info['birth_date'])->locale('id')->translatedFormat('d F Y') : '')) }}</dd>
+                        </div>
+                    @endif
+                    @if(!empty($info['specialties']))<div><dt>Spesialisasi</dt><dd>{{ $info['specialties'] }}</dd></div>@endif
                     @if(!empty($info['groups']))<div><dt>Kelompok binaan</dt><dd>{{ $info['groups'] }}</dd></div>@endif
                 </dl>
             @endif
@@ -27,7 +34,7 @@
 
     @if($career)
         <section class="coach-section" aria-labelledby="{{ $previewId }}-career">
-            <h3 id="{{ $previewId }}-career">Pengalaman melatih</h3>
+            <h3 id="{{ $previewId }}-career">Pengalaman bermain / melatih</h3>
             <ol class="coach-timeline">
                 @foreach($career as $experience)
                     <li>

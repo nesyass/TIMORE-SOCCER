@@ -1,0 +1,84 @@
+{{--
+    Auto-update: checks the data fingerprint every few seconds. When admin data
+    changes, the page is fetched again in the background and only elements marked
+    data-live="..." are replaced. A section the visitor is typing in is skipped
+    until they are done, so form input is never lost.
+--}}
+<script>
+    (function () {
+        const versionUrl = @js(route('public.live-version'));
+        const interval = {{ (int) ($liveInterval ?? 15) }} * 1000;
+        let currentVersion = null;
+        let pending = false;
+        let timer = null;
+
+        function isBusy(element) {
+            if (element.contains(document.activeElement) && document.activeElement !== document.body) return true;
+            const fields = element.matches('input, textarea, select')
+                ? [element]
+                : Array.from(element.querySelectorAll('input, textarea, select'));
+            return fields.some(function (field) {
+                if (field.type === 'file') return field.files && field.files.length > 0;
+                if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
+                if (field.tagName === 'SELECT') return Array.from(field.options).some(function (option) { return option.selected !== option.defaultSelected; });
+                return field.value !== field.defaultValue;
+            });
+        }
+
+        function swapSections(freshDocument) {
+            let skipped = false;
+            document.querySelectorAll('[data-live]').forEach(function (element) {
+                const fresh = freshDocument.querySelector('[data-live="' + element.dataset.live + '"]');
+                if (!fresh || fresh.innerHTML === element.innerHTML) return;
+                if (isBusy(element)) { skipped = true; return; }
+                element.innerHTML = fresh.innerHTML;
+            });
+            document.dispatchEvent(new CustomEvent('live:updated'));
+            return !skipped;
+        }
+
+        async function refreshPage() {
+            const response = await fetch(window.location.href, { headers: { 'X-Live-Refresh': '1' }, credentials: 'same-origin', cache: 'no-store' });
+            if (!response.ok) return false;
+            const html = await response.text();
+            const freshDocument = new DOMParser().parseFromString(html, 'text/html');
+            if (!freshDocument.querySelector('[data-live]')) {
+                // Session ended or account deactivated: let the server decide where to go.
+                window.location.reload();
+                return true;
+            }
+            return swapSections(freshDocument);
+        }
+
+        async function check() {
+            if (pending || document.hidden) return;
+            pending = true;
+            try {
+                const response = await fetch(versionUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (response.ok) {
+                    const { version } = await response.json();
+                    if (currentVersion === null) {
+                        currentVersion = version;
+                    } else if (version !== currentVersion && await refreshPage()) {
+                        currentVersion = version;
+                    }
+                }
+            } catch (error) {
+                // Offline or server busy: try again on the next tick.
+            } finally {
+                pending = false;
+            }
+        }
+
+        function start() {
+            clearInterval(timer);
+            check();
+            timer = setInterval(check, interval);
+        }
+
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) start();
+        });
+        start();
+    })();
+</script>

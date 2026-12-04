@@ -28,6 +28,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'whatsapp' => [
+        // Official admin number that receives Click-to-Chat registration messages, e.g. 6281234567890.
+        'admin_number' => env('TIMORE_WHATSAPP_ADMIN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

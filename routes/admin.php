@@ -21,6 +21,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/dues', [AdminDuesController::class, 'index'])->name('dues');
         Route::post('/dues/generate', [AdminDuesController::class, 'generate'])->name('dues.generate');
         Route::post('/dues/{id}/pay', [AdminDuesController::class, 'pay'])->whereNumber('id')->name('dues.pay');
+        Route::get('/dues/{id}/receipt', [AdminDuesController::class, 'receipt'])->whereNumber('id')->name('dues.receipt');
         Route::put('/schedules/{id}/session-status', [AdminScheduleStatusController::class, 'update'])->whereNumber('id')->name('schedules.session-status');
         Route::post('/students/{id}/account/reset', [AdminStudentAccountController::class, 'reset'])->whereNumber('id')->name('students.account.reset');
         Route::get('/students/classes', [AdminStudentClassController::class, 'index'])->name('students.classes');

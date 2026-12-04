@@ -2,16 +2,21 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Str;
 
-class AdminStudentAccount extends Model
+class AdminStudentAccount extends Authenticatable
 {
     protected $table = 'student_accounts';
 
     protected $fillable = ['student_id', 'username', 'password', 'must_change_password'];
     protected $hidden = ['password'];
     protected $casts = ['password' => 'hashed', 'must_change_password' => 'boolean'];
+
+    public function student()
+    {
+        return $this->belongsTo(AdminRecord::class, 'student_id');
+    }
 
     public static function issueFor(AdminRecord $student): array
     {

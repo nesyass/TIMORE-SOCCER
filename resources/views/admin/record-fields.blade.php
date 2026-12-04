@@ -48,6 +48,18 @@
     @if($recover && $errors->has('subtitle'))<small class="field-error" id="{{ $prefix }}-subtitle-error">{{ $errors->first('subtitle') }}</small>@endif
 </div>
 @endif
+@if($section === 'attendances' && isset($studentOptions))
+    <div class="field">
+        <label for="{{ $prefix }}-student-id">Siswa terkait</label>
+        <select id="{{ $prefix }}-student-id" name="student_id">
+            <option value="">Pilih siswa</option>
+            @foreach($studentOptions as $studentOption)
+                <option value="{{ $studentOption->id }}" @selected((string)$value('student_id', $record->student_id ?? '') === (string)$studentOption->id)>{{ $studentOption->title }}{{ $studentOption->subtitle ? ' · '.$studentOption->subtitle : '' }}</option>
+            @endforeach
+        </select>
+        @if($recover) @error('student_id')<small class="field-error">{{ $message }}</small>@enderror @endif
+    </div>
+@endif
 @if($hasStudentDetails)
     <div class="field">
         <label for="{{ $prefix }}-birth-date">Tanggal lahir</label>

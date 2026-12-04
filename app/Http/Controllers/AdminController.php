@@ -23,6 +23,7 @@ class AdminController extends \App\Http\Controllers\Controller
         'students'=>['Data Siswa','graduation-cap','Nama lengkap siswa','active'],
         'coaches'=>['Pelatih & Pengurus','users','Nama pelatih','active'],
         'schedules'=>['Jadwal Latihan Rutin','calendar-days','Kelas latihan','active'],
+        'attendances'=>['Absensi Latihan','calendar','Sesi latihan','present'],
         'tournaments'=>['Turnamen TSS','trophy','Nama turnamen','draft'],
         'team-registrations'=>['Pendaftaran Tim SSB','shield','Nama tim / SSB','pending'],
         'cashbook'=>['Buku Kas','wallet','Keterangan transaksi','income'],
@@ -35,6 +36,7 @@ class AdminController extends \App\Http\Controllers\Controller
         'students' => ['active', 'inactive'],
         'coaches' => ['active', 'inactive'],
         'schedules' => ['regular', 'holiday'],
+        'attendances' => ['present', 'excused', 'absent'],
         'tournaments' => ['draft', 'published', 'archived'],
         'team-registrations' => AdminRecord::REGISTRATION_STATUSES,
         'cashbook' => ['income', 'expense'],
@@ -200,7 +202,10 @@ class AdminController extends \App\Http\Controllers\Controller
         $allowedStatuses = self::SECTION_STATUSES[$section] ?? [];
         $covers = in_array($section, AdminRecord::COVER_SECTIONS, true);
         $contentFields = AdminContentFields::for($section);
-        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentStats','studentClass','studentClasses','contentFields','scheduleDate'));
+        $studentOptions = $section === 'attendances'
+            ? AdminRecord::where('section', 'students')->where('status', 'active')->orderBy('title')->get(['id', 'title', 'subtitle'])
+            : collect();
+        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentStats','studentClass','studentClasses','contentFields','scheduleDate','studentOptions'));
     }
     public function store(Request $request, string $section)
     {
@@ -285,6 +290,9 @@ class AdminController extends \App\Http\Controllers\Controller
                     'birth_date' => $hasStudentDetails ? ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()] : ['prohibited'],
                     'guardian_name' => $hasStudentDetails ? ['nullable', 'string', 'max:255'] : ['prohibited'],
                     'whatsapp' => $hasStudentDetails ? ['nullable', 'string', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'] : ['prohibited'],
+                    'student_id' => $section === 'attendances'
+                        ? ['nullable', 'integer', Rule::exists('records', 'id')->where('section', 'students')]
+                        : ['prohibited'],
                     'group' => match ($section) {
                         'registrations', 'achievements' => ['nullable', Rule::in($studentGroups)],
                         'schedules' => ['required', Rule::in($studentGroups)],
@@ -342,6 +350,9 @@ class AdminController extends \App\Http\Controllers\Controller
                     $weekday = Carbon::parse($date, 'Asia/Jayapura')->locale('id')->translatedFormat('l');
                     $hours = str_replace(':', '.', $slot['start_time'].'–'.$slot['end_time']);
                     $subtitle = $weekday.' '.$hours.' WIT'.(!empty($slot['location']) ? ' · '.$slot['location'] : '');
+                }
+                if (array_key_exists('student_id', $data)) {
+                    $record->student_id = $data['student_id'];
                 }
                 $record->fill([
                     'title' => $title,

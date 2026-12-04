@@ -1,0 +1,430 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdminRecord;
+use App\Models\AdminStudentAccount;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class PublicAndPortalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_home_displays_published_content_only_and_handles_registration(): void
+    {
+        AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Rutin U-12', 'subtitle' => 'Sabtu 08.00', 'status' => 'active']);
+        AdminRecord::create(['section' => 'events', 'title' => 'Event Tersembunyi', 'status' => 'published', 'date' => '2027-01-09']);
+        AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Terbit', 'status' => 'published', 'date' => '2027-01-10']);
+        AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Draf Rahasia', 'status' => 'draft', 'date' => '2027-01-11']);
+        AdminRecord::create([
+            'section' => 'coaches',
+            'title' => 'Coach Terbit',
+            'subtitle' => 'Pelatih Teknik',
+            'status' => 'active',
+            'payload' => [
+                'content' => [
+                    'visibility' => 'published',
+                    'birth_place' => 'Tidore',
+                    'birth_date' => '1986-01-01',
+                    'career' => [['role' => 'Persiter Ternate']],
+                ],
+            ],
+        ]);
+        AdminRecord::create(['section' => 'coaches', 'title' => 'Coach Draf', 'status' => 'active', 'payload' => ['content' => ['visibility' => 'draft']]]);
+        AdminRecord::create(['section' => 'achievements', 'title' => 'Juara 1 Nasional', 'status' => 'published']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Latihan Rutin U-12')
+            ->assertDontSee('Event Tersembunyi')
+            ->assertSee('Turnamen Terbit')
+            ->assertDontSee('Turnamen Draf Rahasia')
+            ->assertSee('Coach Terbit')
+            ->assertSee('Tidore, 01 Januari 1986')
+            ->assertSee('PENGALAMAN BERMAIN')
+            ->assertSee('Persiter Ternate')
+            ->assertDontSee('Coach Draf')
+            ->assertSee('Juara 1 Nasional')
+            ->assertSee('KANAL RESMI')
+            ->assertSee('Kode Etik Atlet')
+            ->assertDontSee('FREE TRIAL')
+            ->assertDontSee('JENIS PENDAFTARAN');
+
+        $this->post('/pendaftaran', [
+            'nama_siswa' => 'Budi Santoso Junior',
+            'tanggal_lahir' => '2015-05-10',
+            'program_usia' => 'U-12',
+            'nama_wali' => 'Budi Santoso',
+            'no_whatsapp' => '081234567890',
+            'catatan' => 'Pernah ikut SSB lokal',
+        ])->assertRedirect(url('/#daftar-online'))->assertSessionHas('success');
+
+        $registration = AdminRecord::where('section', 'registrations')->where('title', 'Budi Santoso Junior')->sole();
+        $this->assertSame('waiting_payment', $registration->status);
+        $this->assertSame('250000.00', $registration->amount);
+        $this->assertSame('U-12', $registration->payload['group']);
+        $this->assertSame('Budi Santoso', $registration->payload['guardian_name']);
+    }
+
+    public function test_public_schedule_shows_admin_slot_and_holiday(): void
+    {
+        $schedule = AdminRecord::create([
+            'section' => 'schedules', 'title' => 'Latihan U12', 'status' => 'active', 'date' => now('Asia/Jayapura')->addDay()->toDateString(),
+            'payload' => ['group' => 'U-12', 'start_time' => '15:00', 'end_time' => '17:00', 'location' => 'Lapangan Kie Raha'],
+        ]);
+        $schedule->scheduleHolidays()->create(['session_date' => now('Asia/Jayapura')->addDays(2)->toDateString(), 'reason' => 'Lapangan dipakai upacara']);
+
+        $this->get('/')->assertOk()
+            ->assertSee('15.00–17.00 WIT')
+            ->assertSee('Lapangan Kie Raha')
+            ->assertSee('Lapangan dipakai upacara')
+            ->assertDontSee('Lihat Profil Lengkap');
+        $this->get('/pelatih/1')->assertNotFound();
+    }
+
+    public function test_registration_hands_off_to_admin_whatsapp_with_fallback(): void
+    {
+        $form = [
+            'nama_siswa' => 'Raka Pratama', 'tanggal_lahir' => '2015-05-10', 'program_usia' => 'U-12',
+            'nama_wali' => 'Ibu Sari', 'no_whatsapp' => '081234567890',
+        ];
+
+        config(['services.whatsapp.admin_number' => '0812-3456-7890']);
+        $response = $this->post('/pendaftaran', $form)->assertRedirect(url('/#daftar-online'));
+        $code = 'REG-'.AdminRecord::where('section', 'registrations')->where('title', 'Raka Pratama')->sole()->id;
+        $handoff = session('registration_handoff');
+        $this->assertSame($code, $handoff['code']);
+        $this->assertStringStartsWith('https://wa.me/6281234567890?text=', $handoff['app_url']);
+        $this->assertStringContainsString(rawurlencode('Kode pendaftaran: '.$code), $handoff['app_url']);
+        $this->assertSame('+62 812-3456-7890', $handoff['admin_display']);
+
+        $this->followRedirects($response)->assertOk()
+            ->assertSee('LANJUT VIA WHATSAPP')
+            ->assertSee('WhatsApp tidak terbuka? Kirim manual')
+            ->assertSee('+62 812-3456-7890')
+            ->assertSee($code);
+
+        // No admin number configured: the registration is still saved and manual steps are shown.
+        config(['services.whatsapp.admin_number' => null]);
+        $response = $this->post('/pendaftaran', [...$form, 'nama_siswa' => 'Dimas Putra']);
+        $this->assertNull(session('registration_handoff')['app_url']);
+        $this->assertDatabaseHas('records', ['section' => 'registrations', 'title' => 'Dimas Putra', 'status' => 'waiting_payment']);
+        $this->followRedirects($response)->assertOk()
+            ->assertDontSee('LANJUT VIA WHATSAPP')
+            ->assertSee('Cara konfirmasi pendaftaran')
+            ->assertSee('Salin pesan');
+
+        $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('+62 812-3456-7890'));
+        $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('81234567890'));
+        $this->assertNull(\App\Services\WhatsAppClickToChat::normalize('12345'));
+    }
+
+    public function test_live_version_changes_when_admin_data_changes(): void
+    {
+        $version = fn () => $this->getJson('/live/version')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('version');
+
+        $first = $version();
+        $this->assertSame($first, $version());
+
+        $schedule = AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan U12', 'status' => 'active', 'payload' => ['group' => 'U-12']]);
+        $afterCreate = $version();
+        $this->assertNotSame($first, $afterCreate);
+
+        $schedule->scheduleHolidays()->create(['session_date' => now('Asia/Jayapura')->addDay()->toDateString(), 'reason' => 'Hujan']);
+        $afterHoliday = $version();
+        $this->assertNotSame($afterCreate, $afterHoliday);
+
+        $schedule->scheduleHolidays()->delete();
+        $this->assertNotSame($afterHoliday, $version());
+
+        $this->get('/')->assertOk()
+            ->assertSee('data-live="jadwal-latihan"', false)
+            ->assertSee(\Illuminate\Support\Js::from(route('public.live-version'))->toHtml(), false);
+    }
+
+    public function test_public_media_endpoint_only_serves_published_covers(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post('/admin/tournaments', [
+            'title' => 'Turnamen Terbit',
+            'status' => 'published',
+            'cover' => UploadedFile::fake()->image('event.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->post('/admin/tournaments', [
+            'title' => 'Turnamen Draf',
+            'status' => 'draft',
+            'cover' => UploadedFile::fake()->image('draft.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        auth('web')->logout();
+
+        $published = AdminRecord::where('title', 'Turnamen Terbit')->sole();
+        $draft = AdminRecord::where('title', 'Turnamen Draf')->sole();
+
+        $this->get("/media/tournaments/{$published->id}")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get("/media/tournaments/{$draft->id}")->assertNotFound();
+    }
+
+    public function test_student_portal_login_isolation_and_password_update(): void
+    {
+        $this->get('/portal')->assertRedirect('/login');
+
+        $student = AdminRecord::create([
+            'section' => 'students',
+            'title' => 'Rafi Portal',
+            'status' => 'active',
+            'payload' => ['group' => 'U-12', 'whatsapp' => '+628123456789'],
+        ]);
+        $otherStudent = AdminRecord::create([
+            'section' => 'students',
+            'title' => 'Siswa Lain',
+            'status' => 'active',
+        ]);
+
+        AdminRecord::create([
+            'section' => 'dues',
+            'student_id' => $student->id,
+            'billing_month' => '2026-12-01',
+            'title' => 'Rafi Portal',
+            'status' => 'unpaid',
+            'amount' => 150000,
+        ]);
+        AdminRecord::create([
+            'section' => 'dues',
+            'student_id' => $otherStudent->id,
+            'billing_month' => '2026-12-01',
+            'title' => 'Siswa Lain',
+            'status' => 'unpaid',
+            'amount' => 999000,
+        ]);
+
+        $issued = AdminStudentAccount::issueFor($student);
+
+        $this->post('/login', [
+            'login' => $issued['username'],
+            'password' => $issued['password'],
+        ])->assertRedirect('/portal');
+
+        $this->get('/portal')
+            ->assertOk()
+            ->assertSee('Rafi Portal')
+            ->assertSee($issued['username'])
+            ->assertSee('150.000')
+            ->assertDontSee('KANAL RESMI')
+            ->assertDontSee('999.000');
+
+        // Student session must not grant admin access.
+        $this->get('/admin')->assertRedirect('/admin/login');
+
+        // Student updates temporary password.
+        $this->post('/portal/password', [
+            'current_password' => $issued['password'],
+            'password' => 'NewStudentPass123!',
+            'password_confirmation' => 'NewStudentPass123!',
+        ])->assertSessionHasNoErrors();
+
+        $account = AdminStudentAccount::where('student_id', $student->id)->sole();
+        $this->assertFalse($account->must_change_password);
+        $this->assertTrue(Hash::check('NewStudentPass123!', $account->password));
+
+        // Inactive student cannot access portal.
+        $student->update(['status' => 'inactive']);
+        $this->get('/portal')->assertRedirect('/login');
+    }
+
+    public function test_public_tournament_detail_and_team_registration(): void
+    {
+        $draft = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Draf', 'status' => 'draft']);
+        $this->get("/turnamen/{$draft->id}")->assertNotFound();
+
+        $tournament = AdminRecord::create([
+            'section' => 'tournaments',
+            'title' => 'Timore Youth Championship 2026',
+            'subtitle' => 'Stadion Gelora Timore Mas',
+            'status' => 'published',
+            'date' => now('Asia/Jayapura')->addDays(20)->toDateString(),
+            'payload' => [
+                'content' => [
+                    'summary' => 'Kompetisi usia muda resmi Timore Soccer School.',
+                    'opens_on' => now('Asia/Jayapura')->subDay()->toDateString(),
+                    'closes_on' => now('Asia/Jayapura')->addDays(10)->toDateString(),
+                    'categories' => 'U-10, U-12',
+                    'entry_fee' => '250000',
+                    'registration_open' => true,
+                ],
+            ],
+        ]);
+
+        $tournament->teamEntries()->create([
+            'section' => 'team-registrations',
+            'team_entry_key' => $tournament->teamEntryKey('SSB Garuda', 'Garuda A', 'U-12'),
+            'title' => 'Garuda A',
+            'subtitle' => 'SSB Garuda',
+            'status' => 'active',
+            'payload' => ['category' => 'U-12', 'contact_name' => 'Rahasia PIC', 'whatsapp' => '+628111111111'],
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee(route('public.tournaments.show', $tournament));
+
+        $this->get("/turnamen/{$tournament->id}")
+            ->assertOk()
+            ->assertSee('Timore Youth')
+            ->assertSee('Championship 2026')
+            ->assertSee('TENTANG TURNAMEN')
+            ->assertSee('IKUTI TURNAMEN BERSAMA TIMORE')
+            ->assertSee('KANAL RESMI')
+            ->assertDontSee('JADWAL & AGENDA TURNAMEN')
+            ->assertDontSee('Rahasia PIC')
+            ->assertDontSee('+628111111111');
+
+        $payload = [
+            'club' => 'SSB Nusantara',
+            'team' => 'Nusantara U-10',
+            'category' => 'U-10',
+            'contact_name' => 'Budi PIC',
+            'whatsapp' => '081234567890',
+        ];
+
+        $this->post("/turnamen/{$tournament->id}/daftar", $payload)
+            ->assertRedirect(route('public.tournaments.show', $tournament).'#daftar-tim')
+            ->assertSessionHas('success');
+
+        $this->post("/turnamen/{$tournament->id}/daftar", $payload)
+            ->assertSessionHasErrors('team');
+
+        $this->assertDatabaseHas('records', [
+            'section' => 'team-registrations',
+            'tournament_id' => $tournament->id,
+            'title' => 'Nusantara U-10',
+            'subtitle' => 'SSB Nusantara',
+            'status' => 'waiting_payment',
+        ]);
+    }
+
+    public function test_student_portal_features_age_schedules_profile_receipts_and_attendance(): void
+    {
+        Storage::fake('local');
+
+        $student = AdminRecord::create([
+            'section' => 'students',
+            'title' => 'Arka Portal Uji',
+            'subtitle' => 'U-10 · Penyerang',
+            'status' => 'active',
+            'payload' => ['whatsapp' => '+628123456789'],
+        ]);
+        $otherStudent = AdminRecord::create([
+            'section' => 'students',
+            'title' => 'Siswa Lain',
+            'subtitle' => 'U-14 · Gelandang',
+            'status' => 'active',
+        ]);
+
+        AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Dasar U-10', 'subtitle' => 'Sabtu 08.00 · Lapangan A', 'status' => 'active'])
+            ->scheduleHolidays()->create(['session_date' => now('Asia/Jayapura')->addDays(3)->toDateString(), 'reason' => 'Lapangan basah setelah hujan']);
+        AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Taktik U-14', 'subtitle' => 'Minggu 10.00 · Lapangan B', 'status' => 'active']);
+
+        $myDue = AdminRecord::create([
+            'section' => 'dues',
+            'student_id' => $student->id,
+            'billing_month' => '2026-12-01',
+            'title' => 'Arka Portal Uji',
+            'status' => 'unpaid',
+            'amount' => 150000,
+        ]);
+        $otherDue = AdminRecord::create([
+            'section' => 'dues',
+            'student_id' => $otherStudent->id,
+            'billing_month' => '2026-12-01',
+            'title' => 'Siswa Lain',
+            'status' => 'unpaid',
+            'amount' => 250000,
+        ]);
+
+        AdminRecord::create([
+            'section' => 'attendances',
+            'student_id' => $student->id,
+            'title' => 'Sesi Pagi U-10',
+            'status' => 'present',
+            'date' => '2026-12-01',
+        ]);
+        AdminRecord::create([
+            'section' => 'attendances',
+            'student_id' => $otherStudent->id,
+            'title' => 'Sesi Khusus Siswa Lain',
+            'status' => 'absent',
+            'date' => '2026-12-01',
+        ]);
+
+        $issued = AdminStudentAccount::issueFor($student);
+
+        $this->post('/login', [
+            'login' => $issued['username'],
+            'password' => $issued['password'],
+        ])->assertRedirect('/portal');
+
+        $this->get('/portal')
+            ->assertOk()
+            ->assertSee('Dashboard')
+            ->assertSee('Profil Siswa')
+            ->assertSee('Jadwal Latihan')
+            ->assertSee('Pembayaran Bulanan')
+            ->assertSee('Absensi Latihan')
+            ->assertDontSee('Turnamen &amp; Event', false)
+            ->assertSee('Lapangan basah setelah hujan')
+            ->assertSee('Sertifikat')
+            ->assertSee('Latihan Dasar U-10')
+            ->assertDontSee('Info Detail Turnamen')
+            ->assertDontSee('PRESTASI AKADEMI')
+            ->assertDontSee('Latihan Taktik U-14')
+            ->assertDontSee('Jadwal kelompok usia lainnya')
+            ->assertDontSee('data-tab-panel="pengumuman"', false)
+            ->assertDontSee('PENGAJUAN IZIN LATIHAN')
+            ->assertSee('Sesi Pagi U-10')
+            ->assertDontSee('Sesi Khusus Siswa Lain');
+
+        // Profile update + photo upload
+        $this->post('/portal/profile', [
+            'birth_date' => '2016-04-12',
+            'address' => 'Jl. Merdeka No. 10 Tidore',
+            'whatsapp' => '+6281234567890',
+            'photo' => UploadedFile::fake()->image('arka.jpg'),
+        ])->assertRedirect('/portal?tab=profil')->assertSessionHas('success');
+
+        $photoPath = $student->refresh()->payload['photo'];
+        Storage::disk('local')->assertExists($photoPath);
+        $this->assertSame('Jl. Merdeka No. 10 Tidore', $student->payload['address']);
+        $this->get('/portal/photo')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // Monthly dues receipt upload (own due succeeds, other student's due returns 404)
+        $this->post("/portal/dues/{$otherDue->id}/receipt", [
+            'payment_method' => 'Transfer Bank BRI',
+            'receipt' => UploadedFile::fake()->image('proof.jpg'),
+        ])->assertNotFound();
+
+        $this->post("/portal/dues/{$myDue->id}/receipt", [
+            'payment_method' => 'Transfer Bank BRI',
+            'transfer_note' => 'Orang Tua Arka',
+            'receipt' => UploadedFile::fake()->image('proof.jpg'),
+        ])->assertRedirect('/portal?tab=pembayaran')->assertSessionHas('success');
+
+        $myDue->refresh();
+        $this->assertSame('unpaid', $myDue->status);
+        Storage::disk('local')->assertExists($myDue->payload['payment_receipt']);
+        $this->get("/portal/dues/{$myDue->id}/receipt")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // Admin can view dues receipt & attendances section
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->get("/admin/dues/{$myDue->id}/receipt")->assertOk();
+        $this->actingAs($admin)->get('/admin/attendances')->assertOk()->assertSee('Sesi Pagi U-10');
+    }
+}
