@@ -25,10 +25,12 @@ class AdminContentFields
                 'rules' => ['Ketentuan pendaftaran tim', 'textarea', 2000],
             ],
             'coaches' => [
+                'birth_place' => ['Tempat lahir', 'text', 120],
+                'birth_date' => ['Tanggal lahir', 'date'],
                 'summary' => ['Bio singkat untuk kartu', 'textarea', 180],
                 'groups' => ['Kelompok usia binaan', 'text', 120],
-                'career' => ['Pengalaman melatih', 'repeat', [
-                    'role' => ['Jabatan atau peran', 'text', 180, true],
+                'career' => ['Pengalaman bermain / melatih', 'repeat', [
+                    'role' => ['Klub / jabatan atau peran', 'text', 180, true],
                     'organization' => ['Klub atau organisasi', 'text', 150, false],
                     'period' => ['Periode', 'text', 60, false],
                     'detail' => ['Keterangan singkat', 'text', 280, false],

@@ -57,6 +57,9 @@
                                 <td class="money" data-label="Tagihan">{{ $rupiah($due->amount) }}</td>
                                 <td data-label="Tanggal bayar">{{ data_get($due->payload, 'paid_on') ? \Illuminate\Support\Carbon::parse($due->payload['paid_on'])->locale('id')->translatedFormat('d M Y') : '—' }}</td>
                                 <td class="record-actions">
+                                    @if(data_get($due->payload, 'payment_receipt'))
+                                        <a class="btn mini" href="{{ route('admin.dues.receipt', $due) }}" target="_blank" rel="noopener noreferrer">Lihat bukti</a>
+                                    @endif
                                     @if($due->status === 'unpaid')
                                         <button type="button" class="btn mini primary" data-open-dialog="pay-{{ $due->id }}">Catat pembayaran</button>
                                     @else

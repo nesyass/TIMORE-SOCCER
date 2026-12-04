@@ -69,6 +69,36 @@ class AdminRecord extends Model
         ];
     }
 
+    /**
+     * Weekly slot for public pages: day name, "15.00–17.00 WIT" and location.
+     */
+    public function scheduleSlot(): array
+    {
+        $values = $this->scheduleFormValues();
+        $date = $values['date'] ? Carbon::parse($values['date'], 'Asia/Jayapura') : $this->date;
+        $start = $values['start_time'] ? str_replace(':', '.', $values['start_time']) : null;
+        $end = $values['end_time'] ? str_replace(':', '.', $values['end_time']) : null;
+
+        return [
+            'day' => $date?->locale('id')->translatedFormat('l'),
+            'weekday' => $date?->dayOfWeekIso,
+            'time' => $start && $end ? $start.'–'.$end.' WIT' : null,
+            'location' => $values['location'] ?: null,
+        ];
+    }
+
+    /**
+     * Public photo URL. The version changes whenever a new file is uploaded,
+     * so browsers never keep showing a replaced photo from their cache.
+     */
+    public function publicCoverUrl(): ?string
+    {
+        $path = data_get($this->payload, 'cover');
+        if (!is_string($path) || $path === '') return null;
+
+        return route('public.cover', [$this->section, $this->id, 'v' => substr(hash('sha256', $path), 0, 12)]);
+    }
+
     public function scopeUpcomingEvents(Builder $query, string $today): Builder
     {
         return $query->where('status', 'published')->where('date', '>=', $today)
@@ -89,6 +119,32 @@ class AdminRecord extends Model
     public function account()
     {
         return $this->hasOne(AdminStudentAccount::class, 'student_id');
+    }
+
+    public function studentAgeGroup(): ?string
+    {
+        $group = data_get($this->payload, 'group');
+        if (is_string($group) && trim($group) !== '') {
+            return strtoupper(trim($group));
+        }
+
+        if (is_string($this->subtitle) && preg_match('/\b(U-(?:8|10|12|14|16))\b/i', $this->subtitle, $match)) {
+            return strtoupper($match[1]);
+        }
+
+        return null;
+    }
+
+    public function matchesAgeGroup(?string $ageGroup): bool
+    {
+        if (!$ageGroup) {
+            return true;
+        }
+
+        $group = data_get($this->payload, 'group') ?? data_get($this->payload, 'content.category');
+        $haystack = trim(implode(' ', array_filter([$group, $this->title, $this->subtitle])));
+
+        return preg_match('/(?<![A-Z0-9-])'.preg_quote($ageGroup, '/').'(?![A-Z0-9-])/i', $haystack) === 1;
     }
 
     public static function expireRegistrations(): int

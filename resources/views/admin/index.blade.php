@@ -6,6 +6,7 @@
         'scheduled' => 'Terjadwal', 'postponed' => 'Ditunda', 'cancelled' => 'Dibatalkan',
         'completed' => 'Selesai', 'income' => 'Pemasukan', 'expense' => 'Pengeluaran',
         'paid' => 'Lunas', 'unpaid' => 'Belum lunas',
+        'present' => 'Hadir', 'excused' => 'Izin', 'absent' => 'Tidak hadir', 'rejected' => 'Ditolak',
         'expired' => 'Kedaluwarsa', 'posted' => 'Tercatat', 'archived' => 'Arsip',
         'regular' => 'Sesuai jadwal', 'holiday' => 'Libur',
     ];
@@ -15,7 +16,7 @@
     if ($section === 'tournaments') $filterStatuses['upcoming'] = 'Akan datang';
     $addLabel = match ($section) {
         'registrations' => 'Tambah pendaftaran', 'students' => 'Tambah siswa', 'coaches' => 'Tambah pelatih',
-        'schedules' => 'Tambah jadwal', 'tournaments' => 'Buat turnamen',
+        'schedules' => 'Tambah jadwal', 'attendances' => 'Catat absensi', 'tournaments' => 'Buat turnamen',
         'team-registrations' => 'Tambah tim', 'cashbook' => 'Tambah transaksi', 'dues' => 'Tambah iuran',
         'certificates' => 'Tambah sertifikat', 'achievements' => 'Tambah prestasi',
         default => 'Tambah bagian',

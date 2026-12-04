@@ -10,6 +10,7 @@
             ['Data Siswa', 'graduation-cap', ['students' => 'Data Siswa']],
             ['Pelatih & Pengurus', 'users', ['coaches' => 'Pelatih & Pengurus']],
             ['Jadwal Rutin', 'calendar', ['schedules' => 'Jadwal rutin']],
+            ['Absensi Latihan', 'calendar', ['attendances' => 'Absensi latihan']],
             ['Turnamen TSS', 'trophy', ['tournaments' => 'Turnamen TSS']],
             ['Sertifikat', 'award', ['certificates' => 'Daftar sertifikat']],
             ['Keuangan', 'wallet', ['cashbook' => 'Buku kas', 'dues' => 'Iuran siswa']],

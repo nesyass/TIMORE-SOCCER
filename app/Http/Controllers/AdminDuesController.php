@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
+use App\Services\AdminManualPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -98,6 +99,13 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         $returnFilters = array_filter($request->only(['q', 'status', 'class']), 'is_string');
         return redirect()->route('admin.dues', ['month' => $month, ...$returnFilters])
             ->with('success', $changed ? 'Pembayaran iuran tercatat di Buku Kas.' : 'Pembayaran ini sudah tercatat.');
+    }
+
+    public function receipt(int $id)
+    {
+        $due = AdminRecord::where('section', 'dues')->findOrFail($id);
+
+        return AdminManualPayment::download($due, 'IURAN');
     }
 
     private function validMonth(mixed $month): bool
