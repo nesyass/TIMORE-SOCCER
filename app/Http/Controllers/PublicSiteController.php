@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
+use App\Models\HomeHero;
 use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -47,6 +48,7 @@ class PublicSiteController extends Controller
             ->get();
 
         $studentClasses = AdminStudentClass::activeOptions();
+        $hero = HomeHero::findOrFail(HomeHero::ID)->content($studentClasses);
         $stats = [
             'achievements' => AdminRecord::where('section', 'achievements')->where('status', 'published')->count(),
             'coaches' => AdminRecord::where('section', 'coaches')->where('status', 'active')
@@ -56,7 +58,7 @@ class PublicSiteController extends Controller
                 ->sortBy('weekday')->pluck('day')->unique()->values(),
         ];
 
-        return view('home', compact('schedules', 'tournaments', 'coaches', 'achievements', 'studentClasses', 'stats'));
+        return view('home', compact('schedules', 'tournaments', 'coaches', 'achievements', 'studentClasses', 'stats', 'hero'));
     }
 
     /**
@@ -66,8 +68,15 @@ class PublicSiteController extends Controller
     public function liveVersion()
     {
         $parts = [
-            DB::table('records')->selectRaw('COUNT(*) AS total, MAX(updated_at) AS changed')->first(),
-            DB::table('schedule_holidays')->selectRaw('COUNT(*) AS total, MAX(updated_at) AS changed')->first(),
+            DB::table('home_hero')->where('id', HomeHero::ID)->first(['title', 'description', 'photo']),
+            DB::table('records')->where(function ($records) {
+                $records->where(fn ($published) => $published->whereIn('section', ['achievements', 'tournaments'])->where('status', 'published'))
+                    ->orWhere(fn ($schedules) => $schedules->where('section', 'schedules')->where('status', 'active'))
+                    ->orWhere(fn ($coaches) => $coaches->where('section', 'coaches')->where('status', 'active')
+                        ->where('payload->content->visibility', 'published'));
+            })->selectRaw('COUNT(*) AS total, MAX(updated_at) AS changed')->first(),
+            DB::table('schedule_holidays')->whereIn('schedule_id', AdminRecord::where('section', 'schedules')->where('status', 'active')->select('id'))
+                ->selectRaw('COUNT(*) AS total, MAX(updated_at) AS changed')->first(),
             DB::table('student_classes')->selectRaw('COUNT(*) AS total, COUNT(archived_at) AS archived, MAX(archived_at) AS changed')->first(),
         ];
 
@@ -155,22 +164,28 @@ class PublicSiteController extends Controller
 
         $group = $data['program_usia'];
 
-        $record = AdminRecord::create([
-            'section' => 'registrations',
-            'title' => trim($data['nama_siswa']),
-            'subtitle' => 'Kelas '.$studentClasses[$group],
-            'status' => 'waiting_payment',
-            'amount' => 250000,
-            'date' => Carbon::today('Asia/Jayapura')->toDateString(),
-            'payload' => [
-                'group' => $group,
-                'whatsapp' => trim($data['no_whatsapp']),
-                'guardian_name' => trim($data['nama_wali']),
-                'birth_date' => $data['tanggal_lahir'],
-                'registration_type' => 'Pendaftaran Siswa Reguler',
-                'notes' => trim((string) ($data['catatan'] ?? '')),
-            ],
-        ]);
+        $record = DB::transaction(function () use ($data, $group, $studentClasses) {
+            if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
+                throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
+            }
+
+            return AdminRecord::create([
+                'section' => 'registrations',
+                'title' => trim($data['nama_siswa']),
+                'subtitle' => 'Kelas '.$studentClasses[$group],
+                'status' => 'waiting_payment',
+                'amount' => 250000,
+                'date' => Carbon::today('Asia/Jayapura')->toDateString(),
+                'payload' => [
+                    'group' => $group,
+                    'whatsapp' => trim($data['no_whatsapp']),
+                    'guardian_name' => trim($data['nama_wali']),
+                    'birth_date' => $data['tanggal_lahir'],
+                    'registration_type' => 'Pendaftaran Siswa Reguler',
+                    'notes' => trim((string) ($data['catatan'] ?? '')),
+                ],
+            ]);
+        });
 
         // The registration is already saved here. WhatsApp is only a follow-up channel,
         // so a missing admin number or a failed hand-off never loses the data.
@@ -201,7 +216,7 @@ class PublicSiteController extends Controller
         abort_unless(is_string($path) && str_starts_with($path, 'record-covers/') && Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->response($path, headers: [
-            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'Cache-Control' => 'public, no-cache',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

@@ -8,6 +8,7 @@ use App\Services\AdminManualPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AdminDuesController extends \App\Http\Controllers\Controller
@@ -17,11 +18,15 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         $default = Carbon::now('Asia/Jayapura')->format('Y-m');
         $month = $request->query('month');
         $month = $this->validMonth($month) ? $month : $default;
-        $query = AdminRecord::where('section', 'dues')->where('billing_month', $month.'-01');
+        $query = AdminRecord::where('section', 'dues')->whereNotNull('student_id')->where('billing_month', $month.'-01');
+        $totals = (clone $query)->selectRaw(
+            'COUNT(*) as issued, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as paid, SUM(CASE WHEN status = ? THEN amount ELSE 0 END) as outstanding',
+            ['paid', 'unpaid'],
+        )->toBase()->first();
         $stats = [
-            'issued' => (clone $query)->count(),
-            'paid' => (clone $query)->where('status', 'paid')->count(),
-            'outstanding' => (clone $query)->where('status', 'unpaid')->sum('amount'),
+            'issued' => (int) $totals->issued,
+            'paid' => (int) $totals->paid,
+            'outstanding' => $totals->outstanding ?? 0,
         ];
         $status = $request->query('status');
         $term = $request->query('q');
@@ -37,7 +42,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         if (is_string($term) && trim($term) !== '') {
             $query->whereHas('student', fn ($students) => $students->where('title', 'like', '%'.trim($term).'%'));
         }
-        $dues = $query->with('student')->orderBy('status', 'desc')->orderBy('title')->paginate(20)->withQueryString();
+        $dues = $query->with('student')->orderBy('status', 'desc')->orderBy('title')->orderBy('id')->paginate(20)->withQueryString();
         $legacy = AdminRecord::where('section', 'dues')->whereNull('student_id')->orderByDesc('id')->paginate(12, ['*'], 'legacy_page')->withQueryString();
         $unbilled = AdminRecord::where('section', 'students')->where('status', 'active')
             ->whereNotIn('id', AdminRecord::where('section', 'dues')->where('billing_month', $month.'-01')->whereNotNull('student_id')->select('student_id'))
@@ -81,17 +86,22 @@ class AdminDuesController extends \App\Http\Controllers\Controller
     {
         $paidOn = $request->validate(['paid_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.Carbon::today('Asia/Jayapura')->toDateString()]])['paid_on'];
         $changed = false;
-        $month = DB::transaction(function () use ($id, $paidOn, &$changed) {
+        $month = DB::transaction(function () use ($id, $paidOn, $request, &$changed) {
             $due = AdminRecord::where('section', 'dues')->whereNotNull('student_id')->whereNotNull('billing_month')->lockForUpdate()->findOrFail($id);
             if ($due->status === 'paid') {
                 return $due->billing_month->format('Y-m');
             }
             abort_unless($due->status === 'unpaid' && (float) $due->amount > 0, 409);
             AdminRecord::create([
-                'section' => 'cashbook', 'title' => 'Iuran '.$due->title, 'subtitle' => 'IURAN-'.$due->id,
+                'section' => 'cashbook', 'title' => Str::substr('Iuran '.$due->title, 0, 255), 'subtitle' => 'IURAN-'.$due->id,
                 'status' => 'income', 'amount' => $due->amount, 'date' => $paidOn, 'payload' => ['dues_id' => $due->id],
             ]);
-            $due->update(['status' => 'paid', 'payload' => [...($due->payload ?? []), 'paid_on' => $paidOn]]);
+            $due->update(['status' => 'paid', 'payload' => [
+                ...($due->payload ?? []),
+                'paid_on' => $paidOn,
+                'verified_at' => now()->toIso8601String(),
+                'verified_by' => $request->user('web')->id,
+            ]]);
             $changed = true;
             return $due->billing_month->format('Y-m');
         });

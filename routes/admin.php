@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\AdminAttendanceController;
 use App\Http\Controllers\AdminDuesController;
 use App\Http\Controllers\AdminScheduleStatusController;
 use App\Http\Controllers\AdminStudentAccountController;
 use App\Http\Controllers\AdminStudentClassController;
 use App\Http\Controllers\AdminTournamentController;
+use App\Http\Controllers\AdminTournamentCertificateController;
+use App\Http\Controllers\HomeHeroController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Middleware\EnsureAdmin;
 
@@ -18,11 +21,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard.overview');
+        Route::get('/hero-beranda', [HomeHeroController::class, 'edit'])->name('home-hero.edit');
+        Route::put('/hero-beranda', [HomeHeroController::class, 'update'])->name('home-hero.update');
+        Route::get('/attendances', [AdminAttendanceController::class, 'index'])->name('attendances.index');
+        Route::post('/attendances', [AdminAttendanceController::class, 'store'])->name('attendances.store');
         Route::get('/dues', [AdminDuesController::class, 'index'])->name('dues');
         Route::post('/dues/generate', [AdminDuesController::class, 'generate'])->name('dues.generate');
         Route::post('/dues/{id}/pay', [AdminDuesController::class, 'pay'])->whereNumber('id')->name('dues.pay');
         Route::get('/dues/{id}/receipt', [AdminDuesController::class, 'receipt'])->whereNumber('id')->name('dues.receipt');
         Route::put('/schedules/{id}/session-status', [AdminScheduleStatusController::class, 'update'])->whereNumber('id')->name('schedules.session-status');
+        Route::post('/students/direct', [AdminStudentAccountController::class, 'storeStudent'])->name('students.direct.store');
         Route::post('/students/{id}/account/reset', [AdminStudentAccountController::class, 'reset'])->whereNumber('id')->name('students.account.reset');
         Route::get('/students/classes', [AdminStudentClassController::class, 'index'])->name('students.classes');
         Route::post('/students/classes', [AdminStudentClassController::class, 'store'])->name('students.classes.store');
@@ -30,10 +38,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/students/classes/{age}/restore', [AdminStudentClassController::class, 'restore'])->whereNumber('age')->name('students.classes.restore');
         Route::post('/students/{id}/class', [AdminStudentClassController::class, 'move'])->whereNumber('id')->name('students.class.move');
         Route::get('/tournaments/{id}', [AdminTournamentController::class, 'show'])->whereNumber('id')->name('tournaments.show');
+        Route::get('/tournaments/{id}/certificates', [AdminTournamentCertificateController::class, 'index'])->whereNumber('id')->name('tournaments.certificates.index');
+        Route::post('/tournaments/{id}/certificates/preview', [AdminTournamentCertificateController::class, 'preview'])->whereNumber('id')->name('tournaments.certificates.preview');
+        Route::post('/tournaments/{id}/certificates', [AdminTournamentCertificateController::class, 'publish'])->whereNumber('id')->name('tournaments.certificates.publish');
+        Route::get('/tournaments/{id}/certificates/{certificate}/pdf', [AdminTournamentCertificateController::class, 'download'])
+            ->whereNumber(['id', 'certificate'])->name('tournaments.certificates.download');
         Route::post('/tournaments/{id}/state', [AdminTournamentController::class, 'updateState'])->whereNumber('id')->name('tournaments.state');
         Route::post('/tournaments/{id}/teams', [AdminTournamentController::class, 'storeTeam'])->whereNumber('id')->name('tournaments.teams.store');
         Route::post('/tournaments/{id}/teams/{team}/verify', [AdminTournamentController::class, 'verify'])->whereNumber(['id', 'team'])->name('tournaments.teams.verify');
         Route::get('/tournaments/{id}/teams/{team}/receipt', [AdminTournamentController::class, 'receipt'])->whereNumber(['id', 'team'])->name('tournaments.teams.receipt');
+        Route::get('/certificates', [AdminTournamentCertificateController::class, 'overview'])->name('certificates.overview');
         $sections = array_keys(AdminController::SECTIONS);
         Route::get('/{section}/{id}/cover', [AdminController::class, 'cover'])->whereIn('section', \App\Models\AdminRecord::COVER_SECTIONS)->whereNumber('id')->name('cover');
         Route::get('/{section}', [AdminController::class, 'index'])->whereIn('section', $sections)->name('index');

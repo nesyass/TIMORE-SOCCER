@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdminRecord;
+use App\Models\AdminStudentAccount;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,6 +12,41 @@ use Tests\TestCase;
 class AdminReleaseRegressionTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_registration_edit_preserves_existing_fee_and_long_names_can_be_confirmed(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $title = str_repeat('A', 255);
+        $registration = AdminRecord::create([
+            'section' => 'registrations', 'title' => $title, 'subtitle' => 'Formulir publik',
+            'status' => 'waiting_payment', 'amount' => '250000', 'payload' => ['group' => 'U-12'],
+        ]);
+        $this->put("/admin/registrations/{$registration->id}", ['title' => $title, 'notes' => 'Diperbarui'])->assertSessionHasNoErrors();
+        $this->assertSame('250000.00', $registration->refresh()->amount);
+        $this->assertSame('Formulir publik', $registration->subtitle);
+        $this->post("/admin/registrations/{$registration->id}/verify", [
+            'amount' => '250000', 'confirmed' => '1', 'paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'),
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('active', $registration->refresh()->status);
+        $this->assertSame(255, mb_strlen(AdminRecord::where('section', 'cashbook')->sole()->title));
+    }
+
+    public function test_portal_certificates_require_an_explicit_student_link(): void
+    {
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Nama Sama', 'status' => 'active']);
+        $other = AdminRecord::create(['section' => 'students', 'title' => 'Nama Sama', 'status' => 'active']);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $fields = ['title' => 'Nama Sama', 'status' => 'published'];
+        $this->post('/admin/certificates', $fields)->assertSessionHasErrors('student_id');
+        $this->post('/admin/certificates', $fields + ['student_id' => $student->id, 'subtitle' => 'Sertifikat milik sendiri'])
+            ->assertSessionHasNoErrors();
+        $this->post('/admin/certificates', $fields + ['student_id' => $other->id, 'subtitle' => 'Sertifikat siswa lain'])
+            ->assertSessionHasNoErrors();
+        AdminRecord::create($fields + ['section' => 'certificates', 'subtitle' => 'Sertifikat lama tanpa pemilik']);
+        AdminStudentAccount::issueFor($student);
+        $this->actingAs($student->account()->sole(), 'student')->get('/portal?tab=sertifikat')->assertOk()
+            ->assertSee('Sertifikat milik sendiri')->assertDontSee('Sertifikat siswa lain')->assertDontSee('Sertifikat lama tanpa pemilik');
+    }
 
     public function test_admin_login_rejects_non_admins_and_non_string_passwords(): void
     {
@@ -23,7 +59,7 @@ class AdminReleaseRegressionTest extends TestCase
     public function test_partial_payments_cannot_finalize_student_or_team_registration(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment', 'amount' => 250000]);
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment', 'amount' => 250000, 'payload' => ['group' => 'U-12']]);
         $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen QA', 'status' => 'published']);
         $team = $tournament->teamEntries()->create(['section' => 'team-registrations', 'title' => 'Tim QA', 'status' => 'waiting_payment', 'amount' => 250000]);
         $partial = ['paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => '249999.99', 'confirmed' => '1'];

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdminScheduleStatusController extends Controller
 {
@@ -19,6 +21,11 @@ class AdminScheduleStatusController extends Controller
         DB::transaction(function () use ($id, $data): void {
             $schedule = AdminRecord::where('section', 'schedules')->lockForUpdate()->findOrFail($id);
             if ($data['status'] === 'holiday') {
+                $sessionDate = Carbon::parse($data['session_date'], 'Asia/Jayapura');
+                if (data_get($schedule->payload, 'start_time') && $schedule->date
+                    && ($data['session_date'] < $schedule->date->toDateString() || $sessionDate->dayOfWeekIso !== $schedule->date->dayOfWeekIso)) {
+                    throw ValidationException::withMessages(['session_date' => 'Pilih tanggal yang mengikuti hari latihan rutin dan tidak mendahului sesi pertama.']);
+                }
                 $schedule->scheduleHolidays()->updateOrCreate(
                     ['session_date' => $data['session_date']],
                     ['reason' => $data['reason']],

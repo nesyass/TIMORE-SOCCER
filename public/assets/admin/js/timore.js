@@ -31,6 +31,30 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('[data-attendance-search]').forEach((section) => {
+            const form = section.querySelector('[data-attendance-search-form]');
+            const input = form.querySelector('input');
+            const rows = section.querySelectorAll('[data-attendance-row]');
+            form.hidden = false;
+            function filterRows() {
+                const term = input.value.trim().toLocaleLowerCase('id');
+                let count = 0;
+                rows.forEach((row) => {
+                    row.hidden = !row.querySelector('[data-attendance-name]').textContent.toLocaleLowerCase('id').includes(term);
+                    if (!row.hidden) count++;
+                });
+                section.querySelector('[data-attendance-empty]').hidden = count !== 0;
+                section.querySelector('[data-attendance-results]').textContent = count + ' siswa ditemukan.';
+            }
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                filterRows();
+            });
+            input.addEventListener('input', () => {
+                if (!input.value) filterRows();
+            });
+        });
+
         const classNav = document.querySelector('.student-class-nav');
         const selectedClass = classNav?.querySelector('[aria-current="page"]');
         if (selectedClass) {
@@ -158,9 +182,9 @@
         document.body.append(submitStatus);
 
         document.addEventListener('click', async (event) => {
+            if (event.target.closest('[data-close-dialog]')) event.target.closest('dialog')?.close();
             const opener = event.target.closest('[data-open-dialog]');
             if (opener) document.getElementById(opener.dataset.openDialog)?.showModal();
-            if (event.target.closest('[data-close-dialog]')) event.target.closest('dialog')?.close();
             const repeatButton = event.target.closest('[data-add-repeat], [data-remove-repeat]');
             if (repeatButton) {
                 const field = repeatButton.closest('[data-repeat]');
@@ -202,7 +226,7 @@
                 if (!field || !feedback) return;
                 try {
                     await navigator.clipboard.writeText(field.value);
-                    feedback.textContent = 'Akses disalin.';
+                    feedback.textContent = copy.dataset.copyFeedback || 'Akses disalin.';
                 } catch {
                     field.focus();
                     field.select();

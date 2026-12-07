@@ -406,7 +406,7 @@
                             </button>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="grid grid-cols-2 gap-2.5 text-center">
                             <div class="bg-dark-card border border-dark-border rounded-xl p-3">
                                 <span class="block text-[10px] font-bold uppercase text-gray-400">Hadir</span>
                                 <strong class="block font-display text-2xl text-emerald-400 mt-0.5">{{ $attendanceSummary['present'] }}</strong>
@@ -416,7 +416,11 @@
                                 <strong class="block font-display text-2xl text-gold mt-0.5">{{ $attendanceSummary['excused'] }}</strong>
                             </div>
                             <div class="bg-dark-card border border-dark-border rounded-xl p-3">
-                                <span class="block text-[10px] font-bold uppercase text-gray-400">Alfa</span>
+                                <span class="block text-[10px] font-bold uppercase text-gray-400">Sakit</span>
+                                <strong class="block font-display text-2xl text-sky-300 mt-0.5">{{ $attendanceSummary['sick'] }}</strong>
+                            </div>
+                            <div class="bg-dark-card border border-dark-border rounded-xl p-3">
+                                <span class="block text-[10px] font-bold uppercase text-gray-400">Alpa</span>
                                 <strong class="block font-display text-2xl text-red-400 mt-0.5">{{ $attendanceSummary['absent'] }}</strong>
                             </div>
                         </div>
@@ -906,7 +910,7 @@
              TAB 5: ABSENSI LATIHAN
         ========================================================== -->
         <div data-tab-panel="absensi" data-live="portal-absensi" class="{{ $activeTab === 'absensi' ? '' : 'hidden' }} space-y-6">
-            <section class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
                 <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
                     <span class="text-[11px] font-bold uppercase text-gray-400">Total Sesi Tercatat</span>
                     <strong class="block font-display text-3xl text-white mt-1">{{ $attendanceSummary['total'] }}</strong>
@@ -923,7 +927,11 @@
                     <strong class="block font-display text-3xl text-gold mt-1">{{ $attendanceSummary['excused'] }}</strong>
                 </div>
                 <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
-                    <span class="text-[11px] font-bold uppercase text-red-400">Tidak Hadir</span>
+                    <span class="text-[11px] font-bold uppercase text-sky-300">Sakit</span>
+                    <strong class="block font-display text-3xl text-sky-300 mt-1">{{ $attendanceSummary['sick'] }}</strong>
+                </div>
+                <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
+                    <span class="text-[11px] font-bold uppercase text-red-400">Alpa</span>
                     <strong class="block font-display text-3xl text-red-400 mt-1">{{ $attendanceSummary['absent'] }}</strong>
                 </div>
             </section>
@@ -943,7 +951,8 @@
                         $attStatusMap = [
                             'present' => ['Hadir', 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'],
                             'excused' => ['Izin', 'bg-amber-500/15 text-gold border-gold/30'],
-                            'absent' => ['Tidak Hadir', 'bg-red-500/15 text-red-400 border-red-500/30'],
+                            'sick' => ['Sakit', 'bg-sky-500/15 text-sky-300 border-sky-500/30'],
+                            'absent' => ['Alpa', 'bg-red-500/15 text-red-400 border-red-500/30'],
                         ];
                         [$attLabel, $attClass] = $attStatusMap[$attendance->status] ?? [ucfirst($attendance->status), 'bg-dark-input text-gray-300 border-dark-border'];
                     @endphp
@@ -968,6 +977,12 @@
                         Belum ada catatan absensi latihan yang dipublikasikan untuk akun Anda.
                     </div>
                 @endforelse
+                @if($attendances->hasPages())
+                    <nav aria-label="Halaman riwayat presensi" class="flex gap-4 text-sm font-semibold text-gold">
+                        @if($attendances->previousPageUrl()) <a href="{{ $attendances->previousPageUrl() }}">Sebelumnya</a> @endif
+                        @if($attendances->nextPageUrl()) <a href="{{ $attendances->nextPageUrl() }}">Berikutnya</a> @endif
+                    </nav>
+                @endif
             </section>
         </div>
 
@@ -1060,6 +1075,10 @@
                         <div class="bg-dark-card border border-gold/30 rounded-xl p-4 space-y-1">
                             <span class="text-[10px] font-bold tracking-wider text-gold uppercase">Sertifikat Resmi TSS</span>
                             <h3 class="font-bold text-sm text-white">{{ $certificate->subtitle ?: 'Sertifikat Program Timore Soccer School' }}</h3>
+                            @if ($certificate->tournament_id)
+                                <p class="text-xs text-gray-300">{{ data_get($certificate->payload, 'tournament_title') }}</p>
+                                <a class="inline-block mt-2 text-sm font-semibold text-gold hover:underline" href="{{ route('portal.certificates.download', $certificate) }}">Unduh PDF</a>
+                            @endif
                             @if ($certificate->date)
                                 <p class="text-[11px] text-gray-400">Terbit {{ $certificate->date->locale('id')->translatedFormat('d M Y') }}</p>
                             @endif

@@ -130,10 +130,10 @@
     ========================================================== -->
     <section id="beranda" class="relative overflow-hidden border-b border-dark-border/60">
         <!-- Background Image + Gradient Overlay -->
-        <div class="absolute inset-0 z-0">
+        <div class="absolute inset-0 z-0" data-live="hero-photo">
             <img
-                src="https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=1920&q=80"
-                alt="Latihan Timore Soccer School"
+                src="{{ $hero['photo_url'] }}"
+                alt=""
                 class="w-full h-full object-cover object-center opacity-45"
             >
             <div class="absolute inset-0 bg-gradient-to-r from-[#0B0E14] via-[#0B0E14]/90 to-[#0B0E14]/35"></div>
@@ -149,15 +149,12 @@
                 </span>
             </div>
 
-            <!-- Hero Heading -->
-            <h1 class="font-display font-extrabold text-4xl sm:text-6xl lg:text-[64px] leading-[1.05] tracking-tight text-white uppercase max-w-2xl">
-                MEMBINA TALENTA MUDA SEPAKBOLA, MENCETAK GENERASI JUARA
-            </h1>
-
-            <!-- Hero Description -->
-            <p class="mt-5 text-sm sm:text-base text-gray-300 leading-relaxed max-w-xl">
-                Akademi pembinaan sepak bola usia dini dan remaja{{ $studentClasses ? ' ('.implode(', ', $studentClasses).')' : '' }} berstandar federasi dengan kurikulum berjenjang, pelatih berlisensi resmi AFC/PSSI, serta fasilitas lapangan sintetis standar FIFA.
-            </p>
+            <div data-live="hero-text">
+                <h1 class="font-display font-extrabold text-4xl sm:text-6xl lg:text-[64px] leading-[1.05] tracking-tight text-white break-words max-w-2xl">{{ $hero['title'] }}</h1>
+                @if($hero['description'] !== '')
+                    <p class="mt-5 text-sm sm:text-base text-gray-300 leading-relaxed whitespace-pre-line break-words max-w-xl">{{ $hero['description'] }}</p>
+                @endif
+            </div>
 
             <!-- 3 Highlight Feature Cards -->
             <div data-live="hero-stats" class="mt-12 sm:mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4">

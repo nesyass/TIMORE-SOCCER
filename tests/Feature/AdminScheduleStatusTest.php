@@ -19,6 +19,7 @@ class AdminScheduleStatusTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $today = today('Asia/Jayapura')->toDateString();
         $tomorrow = today('Asia/Jayapura')->addDay()->toDateString();
+        $nextWeek = today('Asia/Jayapura')->addWeek()->toDateString();
 
         $this->post('/admin/students/classes', ['age' => 17])->assertSessionHasNoErrors();
         $this->get('/admin/schedules')->assertOk()->assertSee('U17');
@@ -43,7 +44,10 @@ class AdminScheduleStatusTest extends TestCase
         $this->put($url, $holiday)->assertSessionHasErrors('reason');
         $this->put($url, $holiday + ['reason' => 'Lapangan sedang dirawat.'])->assertSessionHasNoErrors();
         $this->put($url, $holiday + ['reason' => 'Lapangan sedang diperbaiki.'])->assertSessionHasNoErrors();
-        $this->put($url, ['status' => 'holiday', 'session_date' => $tomorrow, 'reason' => 'Penutupan lapangan.'])->assertSessionHasNoErrors();
+        $this->put($url, ['status' => 'holiday', 'session_date' => $tomorrow, 'reason' => 'Penutupan lapangan.'])->assertSessionHasErrors('session_date');
+        $this->put($url, ['status' => 'holiday', 'session_date' => $nextWeek, 'reason' => 'Penutupan lapangan.'])->assertSessionHasNoErrors();
+        $this->put("/admin/schedules/{$schedule->id}", ['date' => $tomorrow] + $slot)->assertSessionHasErrors('date');
+        $this->assertSame($today, $schedule->fresh()->date->toDateString());
         $this->assertDatabaseCount('schedule_holidays', 2);
         $this->assertSame('active', $schedule->refresh()->status);
         $this->get('/admin/schedules?status=holiday')->assertOk()->assertSee('Lapangan sedang diperbaiki.');

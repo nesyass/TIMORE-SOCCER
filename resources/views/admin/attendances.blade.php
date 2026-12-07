@@ -1,0 +1,85 @@
+@extends('admin.layouts.admin')
+@section('title', 'Presensi Latihan')
+@section('content')
+    <section class="panel" aria-labelledby="page-title">
+        <form method="GET" action="{{ route('admin.attendances.index') }}" class="filters" aria-label="Pilih kelas dan tanggal">
+            <div class="field">
+                <label for="attendance-class">Kelas</label>
+                <select id="attendance-class" name="class" required>
+                    <option value="">Pilih kelas</option>
+                    @foreach($classes as $code => $class)
+                        <option value="{{ $code }}" @selected($selected?->code() === $code)>{{ $class->label() }}{{ $class->archived_at ? ' (arsip)' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="field">
+                <label for="attendance-date">Tanggal latihan (WIT)</label>
+                <input id="attendance-date" type="date" name="date" value="{{ $date }}" min="1000-01-01" max="{{ today('Asia/Jayapura')->toDateString() }}" required>
+            </div>
+            <button class="btn" type="submit">Tampilkan siswa</button>
+        </form>
+
+        @if($students->isNotEmpty())
+            <div data-attendance-search>
+                <div class="panel-head">
+                    <h2 id="attendance-roster">{{ $selected->label() }} · {{ $day }}</h2>
+                    <span class="meta-count">{{ $saved->count() }} dari {{ $students->count() }} tercatat</span>
+                </div>
+                <form class="filters" data-attendance-search-form hidden role="search">
+                    <div class="field">
+                        <label for="attendance-search" class="sr-only">Cari nama siswa</label>
+                        <input type="search" id="attendance-search" placeholder="Cari nama siswa">
+                    </div>
+                    <button class="btn" type="submit">Cari</button>
+                </form>
+                <p class="sr-only" role="status" data-attendance-results></p>
+                <form method="POST" action="{{ route('admin.attendances.store') }}" class="data-form">
+                    @csrf
+                    <input type="hidden" name="class" value="{{ $selected->code() }}">
+                    <input type="hidden" name="date" value="{{ $date }}">
+                    <div class="wide table-wrap">
+                        <table class="records-table" aria-labelledby="attendance-roster">
+                            <thead><tr><th scope="col">Nama siswa</th><th scope="col">Status kehadiran</th></tr></thead>
+                            <tbody>
+                                @foreach($students as $student)
+                                    @php($status = old('statuses.'.$student->id) ?? $saved->get($student->id)?->status ?? 'absent')
+                                    <tr data-attendance-row>
+                                        <td class="record-name"><strong data-attendance-name>{{ $student->title }}</strong></td>
+                                        <td data-label="Status kehadiran">
+                                            <fieldset class="attendance-status-options">
+                                                <legend class="sr-only">Status {{ $student->title }}</legend>
+                                                @foreach($statuses as $value => $label)
+                                                    <label class="attendance-status-option">
+                                                        <input type="radio" name="statuses[{{ $student->id }}]" value="{{ $value }}" @checked($status === $value)>
+                                                        <span>{{ $label }}</span>
+                                                    </label>
+                                                @endforeach
+                                            </fieldset>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <p data-attendance-empty hidden>Tidak ada nama siswa yang cocok.</p>
+                    </div>
+                    <div class="wide form-actions">
+                        <button class="btn primary" type="submit">Simpan presensi</button>
+                    </div>
+                </form>
+            </div>
+        @else
+            <div class="empty compact"><h2>{{ $selected ? 'Tidak ada siswa untuk kelas ini' : 'Pilih kelas untuk melihat daftar siswa' }}</h2></div>
+        @endif
+    </section>
+    @if($legacy->isNotEmpty())
+        <details class="panel legacy-dues">
+            <summary>Catatan presensi lama · {{ $day }}</summary>
+            @foreach($legacy as $record)
+                <div class="activity">
+                    <div class="activity-copy"><strong>{{ $record->student?->title ?? 'Siswa belum dikaitkan' }}</strong><small>{{ $record->title }}</small></div>
+                    <x-admin.status-badge :status="$record->status" />
+                </div>
+            @endforeach
+        </details>
+    @endif
+@endsection

@@ -7,6 +7,13 @@
         @case('trophy') <path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0V4ZM7 6H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4"/> @break
         @case('wallet') <rect x="3" y="5" width="18" height="14" rx="2"/><path d="M21 10h-6a2 2 0 1 0 0 4h6m-6-2h.01"/> @break
         @case('file') <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8m-8 4h6"/> @break
+        @case('file-plus') <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6m-8 3v6m-3-3h6"/> @break
+        @case('student-card') <rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16a3 3 0 0 1 6 0M14 10h4m-4 4h4"/> @break
+        @case('clipboard-check') <rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2m-8 9 3 3 5-5"/> @break
+        @case('certificate') <path d="M8 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M7 8h10M7 12h4m2 6-1 4 4-2 4 2-1-4"/><circle cx="16" cy="16" r="3"/> @break
+        @case('ledger') <path d="M7 3h13v18H7a3 3 0 0 1 0-6h13M7 3a3 3 0 0 0-3 3v12m5-11h7m-7 4h7"/> @break
+        @case('receipt') <path d="M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2Zm4 6h6m-6 4h6"/> @break
+        @case('image') <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 5-5 5 5"/> @break
         @case('award') <circle cx="12" cy="8" r="6"/><path d="m8 13-2 9 6-3 6 3-2-9"/> @break
         @case('chart') <path d="M3 3v18h18M7 15l4-5 4 2 5-6"/> @break
         @case('menu') <path d="M4 6h16M4 12h16M4 18h16"/> @break
