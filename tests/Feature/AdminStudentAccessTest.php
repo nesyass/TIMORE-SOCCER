@@ -16,6 +16,53 @@ class AdminStudentAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_must_assign_a_class_and_can_repair_existing_students(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get('/admin/registrations')->assertOk()->assertSee('id="create-group" name="group" required', false);
+        $this->get('/admin/students')->assertOk()->assertSee('id="create-group" name="group" required', false);
+        $this->post('/admin/registrations', ['title' => 'Pendaftar QA'])->assertSessionHasErrors('group');
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Pendaftar QA', 'status' => 'waiting_payment']);
+        $this->post("/admin/registrations/{$registration->id}/verify")->assertSessionHasErrors('group');
+        $this->assertSame('waiting_payment', $registration->refresh()->status);
+
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Siswa tanpa kelas', 'status' => 'active']);
+        $fields = ['title' => $student->title, 'status' => 'active'];
+        $this->get('/admin/students')->assertSee('Pilih kelas')->assertSee('id="edit-'.$student->id.'-group" name="group" required', false);
+        $this->put("/admin/students/{$student->id}", $fields)->assertSessionHasErrors('group');
+        $this->put("/admin/students/{$student->id}", $fields + ['group' => 'U-12'])->assertSessionHasNoErrors();
+        $this->put("/admin/students/{$student->id}", $fields + ['group' => ''])->assertSessionHasErrors('group');
+        $this->assertSame('U-12', $student->refresh()->payload['group']);
+        $this->get('/admin/students?class=U-12')->assertSee($student->title);
+    }
+
+    public function test_admin_can_add_an_existing_student_and_issue_access_without_enrollment_payment(): void
+    {
+        $url = '/admin/students/direct';
+        $fields = ['title' => 'Siswa Lama QA', 'birth_date' => '2015-08-19', 'group' => 'U-12',
+            'guardian_name' => 'Wali QA', 'whatsapp' => '+1 202 555 0100'];
+        $this->actingAs(User::factory()->create())->post($url, $fields)->assertForbidden();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->get('/admin/students')->assertOk()->assertSee('Tambah Siswa');
+        $this->post($url, ['group' => 'U-99'] + $fields)->assertSessionHasErrors('group');
+        $this->post($url, $fields)->assertRedirect(route('admin.index', ['section' => 'students', 'class' => 'U-12']))
+            ->assertSessionHas('student_access');
+
+        $student = AdminRecord::where('section', 'students')->sole();
+        $access = session('student_access');
+        $this->assertSame('active', $student->status);
+        $this->assertSame('U-12', $student->payload['group']);
+        $this->assertSame($admin->id, $student->payload['enrolled_by']);
+        $this->assertTrue($student->account()->sole()->must_change_password);
+        $this->assertTrue(Hash::check($access['password'], $student->account()->sole()->password));
+        foreach (['registrations', 'dues', 'cashbook'] as $section) {
+            $this->assertDatabaseMissing('records', ['section' => $section]);
+        }
+        $this->post($url, $fields)->assertSessionHasErrors('title');
+        $this->assertDatabaseCount('student_accounts', 1);
+        $this->assertDatabaseCount('records', 1);
+    }
+
     public function test_students_cannot_be_created_directly_from_the_admin_directory(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]))
@@ -27,7 +74,7 @@ class AdminStudentAccessTest extends TestCase
     public function test_manual_reference_cannot_shadow_a_student_or_its_income_posting(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa baru', 'status' => 'waiting_payment']);
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa baru', 'status' => 'waiting_payment', 'payload' => ['group' => 'U-12']]);
         $reference = 'REG-'.$registration->id;
         $unrelatedStudent = AdminRecord::create(['section' => 'students', 'title' => 'Siswa berbeda', 'subtitle' => $reference, 'status' => 'active']);
         AdminRecord::create(['section' => 'cashbook', 'title' => 'Referensi manual', 'subtitle' => $reference, 'status' => 'expense', 'amount' => '100']);
@@ -49,7 +96,7 @@ class AdminStudentAccessTest extends TestCase
         Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
-        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa Bukti Bayar', 'status' => 'waiting_payment', 'amount' => 250000]);
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Siswa Bukti Bayar', 'status' => 'waiting_payment', 'amount' => 250000, 'payload' => ['group' => 'U-12']]);
         $verify = "/admin/registrations/{$registration->id}/verify";
         $download = "/admin/registrations/{$registration->id}/receipt";
         $payment = ['paid_at' => '2026-11-23T21:00', 'amount' => '275000', 'confirmed' => '1'];

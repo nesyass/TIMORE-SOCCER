@@ -1,5 +1,6 @@
 @php
     $isEditing = isset($record);
+    $studentIntake = $section === 'students' && !$isEditing;
     $prefix = $isEditing ? 'edit-'.$record->id : 'create';
     $recover = $errors->any() && old('_form') === $prefix;
     $hasStudentDetails = in_array($section, ['registrations', 'students'], true);
@@ -48,13 +49,13 @@
     @if($recover && $errors->has('subtitle'))<small class="field-error" id="{{ $prefix }}-subtitle-error">{{ $errors->first('subtitle') }}</small>@endif
 </div>
 @endif
-@if($section === 'attendances' && isset($studentOptions))
+@if($section === 'certificates')
     <div class="field">
         <label for="{{ $prefix }}-student-id">Siswa terkait</label>
         <select id="{{ $prefix }}-student-id" name="student_id">
             <option value="">Pilih siswa</option>
             @foreach($studentOptions as $studentOption)
-                <option value="{{ $studentOption->id }}" @selected((string)$value('student_id', $record->student_id ?? '') === (string)$studentOption->id)>{{ $studentOption->title }}{{ $studentOption->subtitle ? ' · '.$studentOption->subtitle : '' }}</option>
+                <option value="{{ $studentOption->id }}" @selected((string)$value('student_id', $record->student_id ?? '') === (string)$studentOption->id)>{{ $studentOption->title }} (#{{ $studentOption->id }}){{ $studentOption->status === 'inactive' ? ' · Nonaktif' : '' }}</option>
             @endforeach
         </select>
         @if($recover) @error('student_id')<small class="field-error">{{ $message }}</small>@enderror @endif
@@ -63,34 +64,31 @@
 @if($hasStudentDetails)
     <div class="field">
         <label for="{{ $prefix }}-birth-date">Tanggal lahir</label>
-        <input id="{{ $prefix }}-birth-date" type="date" name="birth_date" min="1000-01-01" max="{{ today('Asia/Jayapura')->toDateString() }}"
+        <input id="{{ $prefix }}-birth-date" type="date" name="birth_date" min="1000-01-01" max="{{ today('Asia/Jayapura')->toDateString() }}" @required($studentIntake)
             value="{{ $value('birth_date', data_get($record ?? null, 'payload.birth_date')) }}"
             @if($recover && $errors->has('birth_date')) aria-invalid="true" aria-describedby="{{ $prefix }}-birth-date-error" @endif>
         @if($recover) @error('birth_date') <small class="field-error" id="{{ $prefix }}-birth-date-error">{{ $message }}</small> @enderror @endif
     </div>
 @endif
-@if(in_array($section, ['registrations', 'achievements'], true))
+@if($hasStudentDetails || $section === 'achievements')
     @php
         $currentGroup = $section === 'achievements' ? $record?->achievementGroup() : data_get($record ?? null, 'payload.group');
         $groups = $studentClasses;
-        if (is_string($currentGroup) && !isset($groups[$currentGroup])) $groups[$currentGroup] = $currentGroup;
+        if ($hasStudentDetails) {
+            $currentGroup = \App\Models\AdminStudentClass::activeCode($currentGroup, $groups);
+        } elseif (is_string($currentGroup) && !isset($groups[$currentGroup])) {
+            $groups[$currentGroup] = $currentGroup;
+        }
     @endphp
     <div class="field">
         <label for="{{ $prefix }}-group">{{ $section === 'achievements' ? 'Kelompok usia' : 'Kelas usia' }}</label>
-        <select id="{{ $prefix }}-group" name="group">
-            <option value="">Belum ditentukan</option>
+        <select id="{{ $prefix }}-group" name="group" @required($hasStudentDetails) @if($recover && $errors->has('group')) aria-invalid="true" aria-describedby="{{ $prefix }}-group-error" @endif>
+            <option value="">{{ $hasStudentDetails ? 'Pilih kelas' : 'Belum ditentukan' }}</option>
             @foreach($groups as $group => $label)
                 <option value="{{ $group }}" @selected($value('group', $currentGroup) === $group)>{{ $label }}</option>
             @endforeach
         </select>
-        @if($recover) @error('group')<small class="field-error">{{ $message }}</small>@enderror @endif
-    </div>
-@elseif($section === 'students')
-    @php($group = data_get($record->payload, 'group'))
-    <div class="field">
-        <label for="{{ $prefix }}-class">Kelas usia</label>
-        <input id="{{ $prefix }}-class" value="{{ ($studentClasses[$group] ?? $group) ?: 'Belum ditentukan' }}" readonly aria-describedby="{{ $prefix }}-class-hint">
-        <small id="{{ $prefix }}-class-hint">Ubah melalui aksi Pindah kelas.</small>
+        @if($recover) @error('group')<small class="field-error" id="{{ $prefix }}-group-error">{{ $message }}</small>@enderror @endif
     </div>
 @endif
 @if($hasStudentDetails)
@@ -107,7 +105,7 @@
         @if($recover) @error('whatsapp')<small class="field-error" id="{{ $prefix }}-whatsapp-error">{{ $message }}</small>@enderror @endif
     </div>
 @endif
-@unless(in_array($section, ['registrations', 'schedules', 'achievements'], true))
+@unless($studentIntake || in_array($section, ['registrations', 'schedules', 'achievements'], true))
 <div class="field">
     <label for="{{ $prefix }}-status">{{ $section === 'tournaments' ? 'Status publikasi' : 'Status' }}</label>
     <select id="{{ $prefix }}-status" name="status" required @if($recover && $errors->has('status')) aria-invalid="true" aria-describedby="{{ $prefix }}-status-error" @endif>
@@ -121,7 +119,7 @@
 @unless(in_array($section, ['coaches', 'schedules', 'students'], true))
 <div class="field">
     <label for="{{ $prefix }}-date">{{ match ($section) { 'tournaments' => 'Tanggal turnamen', 'achievements' => 'Tanggal pencapaian', 'cashbook' => 'Tanggal transaksi', default => 'Tanggal' } }} @unless($section === 'cashbook')<span>(opsional)</span>@endunless</label>
-    <input id="{{ $prefix }}-date" type="date" name="date" value="{{ $value('date', isset($record) ? $record->date?->format('Y-m-d') : ($section === 'cashbook' ? now('Asia/Jayapura')->toDateString() : '')) }}" @required($section === 'cashbook') @if($recover && $errors->has('date')) aria-invalid="true" aria-describedby="{{ $prefix }}-date-error" @endif>
+    <input id="{{ $prefix }}-date" type="date" name="date" value="{{ $value('date', isset($record) ? $record->date?->format('Y-m-d') : ($section === 'cashbook' ? today('Asia/Jayapura')->toDateString() : '')) }}" @required($section === 'cashbook') @if($recover && $errors->has('date')) aria-invalid="true" aria-describedby="{{ $prefix }}-date-error" @endif>
     @if($recover && $errors->has('date'))<small class="field-error" id="{{ $prefix }}-date-error">{{ $errors->first('date') }}</small>@endif
 </div>
 @endunless

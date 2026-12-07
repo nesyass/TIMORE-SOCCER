@@ -124,12 +124,10 @@ class AdminRecord extends Model
     public function studentAgeGroup(): ?string
     {
         $group = data_get($this->payload, 'group');
-        if (is_string($group) && trim($group) !== '') {
-            return strtoupper(trim($group));
-        }
+        if (is_string($group) && preg_match('/^U-?(\d+)$/i', trim($group), $matches)) return 'U-'.$matches[1];
 
-        if (is_string($this->subtitle) && preg_match('/\b(U-(?:8|10|12|14|16))\b/i', $this->subtitle, $match)) {
-            return strtoupper($match[1]);
+        if (is_string($this->subtitle) && preg_match('/\bU-?(\d+)\b/i', $this->subtitle, $matches)) {
+            return 'U-'.$matches[1];
         }
 
         return null;
@@ -142,9 +140,10 @@ class AdminRecord extends Model
         }
 
         $group = data_get($this->payload, 'group') ?? data_get($this->payload, 'content.category');
-        $haystack = trim(implode(' ', array_filter([$group, $this->title, $this->subtitle])));
+        $haystack = is_string($group) && trim($group) !== '' ? $group : $this->title.' '.$this->subtitle;
+        preg_match_all('/\bU-?(\d+)\b/i', $haystack, $matches);
 
-        return preg_match('/(?<![A-Z0-9-])'.preg_quote($ageGroup, '/').'(?![A-Z0-9-])/i', $haystack) === 1;
+        return in_array($ageGroup, array_map(fn ($age) => 'U-'.$age, $matches[1]), true);
     }
 
     public static function expireRegistrations(): int

@@ -16,6 +16,7 @@
         </dl>
         <div class="form-actions">
             <button type="button" class="btn" data-close-dialog>Tutup</button>
+            <button type="button" class="btn primary" data-open-dialog="edit-{{ $record->id }}" data-close-dialog>{{ \App\Models\AdminStudentClass::activeCode($group, $studentClasses) ? 'Edit profil' : 'Pilih kelas' }}</button>
         </div>
     </div>
 </dialog>

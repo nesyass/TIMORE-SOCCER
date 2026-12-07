@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\HomeHeroController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\StudentPortalController;
 use App\Http\Middleware\EnsureStudent;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicSiteController::class, 'home'])->name('home');
+Route::get('/media/hero-beranda', [HomeHeroController::class, 'photo'])->name('public.hero.photo');
 Route::get('/turnamen/{id}', [PublicSiteController::class, 'showTournament'])
     ->whereNumber('id')
     ->name('public.tournaments.show');
@@ -34,6 +36,7 @@ Route::middleware(EnsureStudent::class)->prefix('portal')->name('portal.')->grou
     Route::post('/password', [StudentPortalController::class, 'updatePassword'])->name('password');
     Route::post('/profile', [StudentPortalController::class, 'updateProfile'])->name('profile.update');
     Route::get('/photo', [StudentPortalController::class, 'photo'])->name('photo');
+    Route::get('/certificates/{id}/pdf', [StudentPortalController::class, 'certificate'])->whereNumber('id')->name('certificates.download');
     Route::post('/dues/{id}/receipt', [StudentPortalController::class, 'uploadDuesReceipt'])
         ->whereNumber('id')
         ->name('dues.receipt');

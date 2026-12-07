@@ -130,6 +130,8 @@ class PublicAndPortalTest extends TestCase
 
         $first = $version();
         $this->assertSame($first, $version());
+        AdminRecord::create(['section' => 'registrations', 'title' => 'Pendaftar privat', 'status' => 'waiting_payment']);
+        $this->assertSame($first, $version());
 
         $schedule = AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan U12', 'status' => 'active', 'payload' => ['group' => 'U-12']]);
         $afterCreate = $version();
@@ -420,11 +422,24 @@ class PublicAndPortalTest extends TestCase
         $myDue->refresh();
         $this->assertSame('unpaid', $myDue->status);
         Storage::disk('local')->assertExists($myDue->payload['payment_receipt']);
+        $firstReceipt = $myDue->payload['payment_receipt'];
+        $this->post("/portal/dues/{$myDue->id}/receipt", [
+            'payment_method' => 'Transfer Bank BRI', 'receipt' => UploadedFile::fake()->image('replacement.jpg'),
+        ])->assertSessionHasNoErrors();
+        $currentReceipt = $myDue->refresh()->payload['payment_receipt'];
+        Storage::disk('local')->assertMissing($firstReceipt)->assertExists($currentReceipt);
         $this->get("/portal/dues/{$myDue->id}/receipt")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
 
         // Admin can view dues receipt & attendances section
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin)->get("/admin/dues/{$myDue->id}/receipt")->assertOk();
-        $this->actingAs($admin)->get('/admin/attendances')->assertOk()->assertSee('Sesi Pagi U-10');
+        $this->actingAs($admin)->get('/admin/attendances?class=U-10&date=2026-12-01')->assertOk()->assertSee('Sesi Pagi U-10');
+        $this->post("/admin/dues/{$myDue->id}/pay", ['paid_on' => now('Asia/Jayapura')->toDateString()])->assertSessionHasNoErrors();
+        $this->assertSame($admin->id, $myDue->refresh()->payload['verified_by']);
+        $this->post("/portal/dues/{$myDue->id}/receipt", [
+            'payment_method' => 'Transfer Bank BRI', 'receipt' => UploadedFile::fake()->image('late.jpg'),
+        ])->assertSessionHasErrors('receipt');
+        $this->assertSame($currentReceipt, $myDue->refresh()->payload['payment_receipt']);
+        $this->assertArrayHasKey('paid_on', $myDue->payload);
     }
 }

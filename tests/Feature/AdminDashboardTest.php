@@ -53,7 +53,7 @@ class AdminDashboardTest extends TestCase
     public function test_registration_verification_is_idempotent(): void
     {
         $user=User::factory()->create(['is_admin'=>true]);
-        $r=AdminRecord::create(['section'=>'registrations','title'=>'Calon Siswa','status'=>'waiting_payment','amount'=>250000]);
+        $r=AdminRecord::create(['section'=>'registrations','title'=>'Calon Siswa','status'=>'waiting_payment','amount'=>250000,'payload'=>['group'=>'U-12']]);
         $this->actingAs($user)->post("/admin/registrations/{$r->id}/verify", [
             'paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1',
         ])->assertRedirect()->assertSessionHas('student_access');
@@ -67,8 +67,8 @@ class AdminDashboardTest extends TestCase
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->post('/admin/registrations', ['title' => 'Pendaftar baru'])->assertRedirect();
-        $this->post('/admin/registrations', ['title' => 'Pendaftar kedua', 'status' => 'active'])->assertRedirect();
+        $this->actingAs($admin)->post('/admin/registrations', ['title' => 'Pendaftar baru', 'group' => 'U-12'])->assertRedirect();
+        $this->post('/admin/registrations', ['title' => 'Pendaftar kedua', 'status' => 'active', 'group' => 'U-12'])->assertRedirect();
         $this->assertDatabaseHas('records', ['title' => 'Pendaftar kedua', 'status' => 'waiting_payment']);
         AdminRecord::create(['section' => 'registrations', 'title' => 'Sudah aktif', 'status' => 'active']);
 

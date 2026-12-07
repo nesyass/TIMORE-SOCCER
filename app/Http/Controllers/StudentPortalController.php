@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Services\AdminManualPayment;
+use App\Services\TournamentCertificatePdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StudentPortalController extends Controller
 {
@@ -132,18 +135,20 @@ class StudentPortalController extends Controller
                 ->first();
         }
 
-        $attendances = AdminRecord::where('section', 'attendances')
-            ->where('student_id', $student->id)
+        $attendanceQuery = AdminRecord::where('section', 'attendances')->where('student_id', $student->id);
+        $attendanceCounts = (clone $attendanceQuery)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $attendances = $attendanceQuery
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->limit(40)
-            ->get();
+            ->simplePaginate(40, ['*'], 'attendance_page')
+            ->appends(['tab' => 'absensi']);
 
         $attendanceSummary = [
-            'total' => $attendances->count(),
-            'present' => $attendances->where('status', 'present')->count(),
-            'excused' => $attendances->where('status', 'excused')->count(),
-            'absent' => $attendances->where('status', 'absent')->count(),
+            'total' => $attendanceCounts->sum(),
+            'present' => (int) $attendanceCounts->get('present', 0),
+            'excused' => (int) $attendanceCounts->get('excused', 0),
+            'sick' => (int) $attendanceCounts->get('sick', 0),
+            'absent' => (int) $attendanceCounts->get('absent', 0),
         ];
 
         $tournaments = AdminRecord::where('section', 'tournaments')
@@ -156,9 +161,7 @@ class StudentPortalController extends Controller
 
         $certificates = AdminRecord::where('section', 'certificates')
             ->where('status', 'published')
-            ->where(function ($query) use ($student) {
-                $query->where('student_id', $student->id)->orWhere('title', $student->title);
-            })
+            ->where('student_id', $student->id)
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->get();
@@ -243,6 +246,14 @@ class StudentPortalController extends Controller
         return redirect()->route('portal.index', ['tab' => 'profil'])->with('success', 'Profil siswa berhasil diperbarui.');
     }
 
+    public function certificate(Request $request, int $id)
+    {
+        $certificate = AdminRecord::where('section', 'certificates')->where('status', 'published')
+            ->where('student_id', $request->user('student')->student_id)->whereNotNull('tournament_id')->findOrFail($id);
+
+        return TournamentCertificatePdf::download($certificate);
+    }
+
     public function photo(Request $request)
     {
         $student = $request->user('student')->student;
@@ -282,15 +293,26 @@ class StudentPortalController extends Controller
             return back()->withErrors(['receipt' => 'Bukti transfer gagal disimpan. Silakan coba lagi.']);
         }
 
-        $payload = $due->payload ?? [];
-        $oldReceipt = $payload['payment_receipt'] ?? null;
-        $payload['payment_receipt'] = $newReceipt;
-        $payload['payment_method'] = $data['payment_method'];
-        $payload['transfer_note'] = trim((string) ($data['transfer_note'] ?? ''));
-        $payload['receipt_uploaded_at'] = Carbon::now('Asia/Jayapura')->toIso8601String();
-
         try {
-            $due->update(['payload' => $payload]);
+            $oldReceipt = DB::transaction(function () use ($due, $student, $data, $newReceipt) {
+                $current = AdminRecord::where('section', 'dues')->where('student_id', $student->id)
+                    ->lockForUpdate()->findOrFail($due->id);
+                if ($current->status !== 'unpaid') {
+                    throw ValidationException::withMessages(['receipt' => 'Bukti transfer hanya bisa diunggah untuk tagihan belum lunas.']);
+                }
+
+                $payload = $current->payload ?? [];
+                $oldReceipt = $payload['payment_receipt'] ?? null;
+                $current->update(['payload' => [
+                    ...$payload,
+                    'payment_receipt' => $newReceipt,
+                    'payment_method' => $data['payment_method'],
+                    'transfer_note' => trim((string) ($data['transfer_note'] ?? '')),
+                    'receipt_uploaded_at' => now('Asia/Jayapura')->toIso8601String(),
+                ]]);
+
+                return $oldReceipt;
+            });
         } catch (\Throwable $error) {
             Storage::disk('local')->delete($newReceipt);
             throw $error;

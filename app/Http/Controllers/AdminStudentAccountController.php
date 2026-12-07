@@ -4,10 +4,56 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Models\AdminStudentAccount;
+use App\Models\AdminStudentClass;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdminStudentAccountController extends \App\Http\Controllers\Controller
 {
+    public function storeStudent(Request $request)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'birth_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()],
+            'group' => ['required', 'string', 'regex:/^U-[1-9]\d{0,4}$/'],
+            'guardian_name' => ['nullable', 'string', 'max:255'],
+            'whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
+            'notes' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $access = DB::transaction(function () use ($data, $request): array {
+            $classes = AdminStudentClass::activeOptions(lock: true);
+            if (!isset($classes[$data['group']])) {
+                throw ValidationException::withMessages(['group' => 'Pilih kelas yang masih aktif.']);
+            }
+            if (AdminRecord::where('section', 'students')->where('title', $data['title'])
+                ->where('payload->birth_date', $data['birth_date'])->exists()) {
+                throw ValidationException::withMessages(['title' => 'Nama dan tanggal lahir ini sudah ada di Data Siswa. Periksa profil yang ada.']);
+            }
+
+            $student = AdminRecord::create([
+                'section' => 'students',
+                'title' => $data['title'],
+                'status' => 'active',
+                'date' => today('Asia/Jayapura')->toDateString(),
+                'payload' => [
+                    ...Arr::only($data, ['birth_date', 'group', 'guardian_name', 'whatsapp', 'notes']),
+                    'enrollment_source' => 'admin_intake',
+                    'enrolled_by' => $request->user('web')->id,
+                    'enrolled_at' => now()->toIso8601String(),
+                ],
+            ]);
+
+            return AdminStudentAccount::issueFor($student);
+        }, 3);
+
+        return redirect()->route('admin.index', ['section' => 'students', 'class' => $data['group']])
+            ->with('success', 'Siswa dan akun portal berhasil dibuat.')
+            ->with('student_access', $access);
+    }
+
     public function reset(int $id)
     {
         $access = DB::transaction(function () use ($id) {

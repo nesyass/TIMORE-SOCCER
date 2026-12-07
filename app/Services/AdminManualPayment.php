@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdminRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -66,7 +67,7 @@ class AdminManualPayment
         AdminRecord::create([
             'section' => 'cashbook',
             'subtitle' => $reference,
-            'title' => ($team ? 'Pendaftaran tim: ' : 'Pembayaran pendaftaran: ').$source->title,
+            'title' => Str::substr(($team ? 'Pendaftaran tim: ' : 'Pembayaran pendaftaran: ').$source->title, 0, 255),
             'status' => 'income',
             'amount' => $payment['amount'],
             'date' => $payment['date'],

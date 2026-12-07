@@ -30,4 +30,11 @@ class AdminStudentClass extends Model
 
         return $query->get()->mapWithKeys(fn (self $class) => [$class->code() => $class->label()])->all();
     }
+
+    public static function activeCode(mixed $group, array $options): ?string
+    {
+        if (!is_string($group)) return null;
+
+        return isset($options[$group]) ? $group : (array_search($group, $options, true) ?: null);
+    }
 }

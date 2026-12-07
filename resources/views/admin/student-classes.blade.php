@@ -4,20 +4,19 @@
     <a class="btn page-return-button" href="{{ route('admin.index', 'students') }}" aria-label="Kembali ke Daftar Siswa" title="Kembali ke Daftar Siswa"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
-    <section class="panel" aria-labelledby="student-classes-heading">
-        <div class="panel-head"><h2 id="student-classes-heading">Kelas usia</h2></div>
-        <form method="POST" action="{{ route('admin.students.classes.store') }}" class="filters data-form">
+    <section class="panel" aria-labelledby="page-title">
+        <form method="POST" action="{{ route('admin.students.classes.store') }}" class="filters">
             @csrf
             <div class="field">
-                <label for="class-age">Usia pada nama kelas</label>
-                <input type="number" id="class-age" name="age" min="1" max="65535" step="1" required placeholder="Contoh: 13 untuk U13" value="{{ old('age') }}"
+                <label for="class-age" class="sr-only">Usia pada nama kelas</label>
+                <input type="number" id="class-age" name="age" min="1" max="65535" step="1" required placeholder="Usia kelas, misalnya 13 untuk U13" value="{{ old('age') }}"
                     @error('age') aria-invalid="true" aria-describedby="class-age-error" @enderror>
                 @error('age') <small class="field-error" id="class-age-error">{{ $message }}</small> @enderror
             </div>
             <button class="btn primary" type="submit">Tambah kelas</button>
         </form>
         <div class="table-wrap">
-            <table class="records-table" aria-labelledby="student-classes-heading">
+            <table class="records-table" aria-labelledby="page-title">
                 <thead><tr><th scope="col">Kelas</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
                 <tbody>
                     @foreach($classes as $class)

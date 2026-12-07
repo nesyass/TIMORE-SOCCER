@@ -123,7 +123,9 @@
         <section class="panel" aria-labelledby="activity-title">
             <div class="panel-head"><h2 id="activity-title">Aktivitas Terbaru</h2></div>
             @forelse ($recent as $record)
-                <a class="activity activity-link" href="{{ route('admin.index', ['section' => $record->section, 'q' => $record->title]) }}">
+                <a class="activity activity-link" href="{{ $record->section === 'attendances'
+                    ? route('admin.attendances.index', ['class' => data_get($record->payload, 'group'), 'date' => $record->date?->toDateString()])
+                    : route('admin.index', ['section' => $record->section, 'q' => $record->title]) }}">
                     <span class="activity-icon"><x-admin.icon name="file" /></span>
                     <div class="activity-copy"><strong>{{ $record->title }}</strong>
                         <small>{{ $sectionLabels[$record->section] ?? $record->section }} · {{ $record->updated_at->copy()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M, H.i') }} WIT</small></div>

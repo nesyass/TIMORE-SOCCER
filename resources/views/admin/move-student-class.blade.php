@@ -14,7 +14,7 @@
                 @csrf
                 <input type="hidden" name="_form" value="{{ $formId }}">
                 <input type="hidden" name="from_group" value="{{ $currentGroup }}">
-                <div class="field">
+                <div class="field wide">
                     <label for="{{ $formId }}-age">Kelas tujuan</label>
                     <select name="age" id="{{ $formId }}-age" required @if($retry && $errors->has('age')) aria-invalid="true" aria-describedby="{{ $formId }}-error" @endif>
                         <option value="">Pilih kelas</option>
@@ -27,7 +27,7 @@
                         <small class="field-error" id="{{ $formId }}-error">{{ $errors->first('age') }}</small>
                     @endif
                 </div>
-                <div class="form-actions">
+                <div class="wide form-actions">
                     <button type="button" class="btn" data-close-dialog>Batal</button>
                     <button type="submit" class="btn primary">Pindahkan siswa</button>
                 </div>
