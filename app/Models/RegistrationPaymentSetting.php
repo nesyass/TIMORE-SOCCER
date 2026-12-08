@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use App\Services\WhatsAppClickToChat;
+use Illuminate\Database\Eloquent\Model;
+
+class RegistrationPaymentSetting extends Model
+{
+    public const METHODS = ['cash' => 'Tunai', 'bank' => 'Transfer bank', 'wallet' => 'E-wallet'];
+
+    public $timestamps = false;
+    protected $fillable = ['cash', 'bank', 'wallet'];
+
+    public static function current(): self
+    {
+        return self::find(1) ?? new self(['cash' => 'Silakan balas pesan ini untuk mengatur waktu dan tempat pembayaran dengan admin.']);
+    }
+
+    public static function recipientNumber(AdminRecord $registration): ?string
+    {
+        $phone = data_get($registration->payload, 'whatsapp');
+
+        return is_string($phone) ? WhatsAppClickToChat::normalize($phone) : null;
+    }
+
+    public function message(AdminRecord $registration): string
+    {
+        $guardian = data_get($registration->payload, 'guardian_name');
+        $greeting = $guardian ? "Halo, {$guardian}!" : 'Halo, Bapak/Ibu!';
+        $message = [
+            $greeting,
+            "Terima kasih sudah mendaftarkan {$registration->title} di Timore Soccer School.",
+        ];
+        if ($registration->amount > 0) {
+            $message[] = 'Biaya pendaftaran: Rp'.number_format((float) $registration->amount, 2, ',', '.');
+        }
+        $message[] = '';
+        $message[] = 'Pilihan pembayaran:';
+        foreach (self::METHODS as $method => $label) {
+            if ($this->$method) $message[] = "• {$label}: {$this->$method}";
+        }
+        $message[] = '';
+        if ($this->bank || $this->wallet) $message[] = 'Setelah transfer, silakan balas chat ini dengan bukti pembayaran.';
+        $deadline = $registration->created_at->copy()->addDay()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d F Y, H.i');
+        $message[] = "Mohon selesaikan pembayaran sebelum {$deadline} WIT agar admin sempat mengonfirmasinya. Terima kasih!";
+
+        return implode("\n", $message);
+    }
+}

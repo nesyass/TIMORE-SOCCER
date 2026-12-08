@@ -126,7 +126,7 @@
 @if($hasAmount)
 <div class="field">
     <label for="{{ $prefix }}-amount">Nominal (Rp) @unless($section === 'cashbook')<span>(opsional)</span>@endunless</label>
-    <input id="{{ $prefix }}-amount" type="number" min="{{ $section === 'cashbook' ? 1 : 0 }}" max="999999999999.99" step="0.01" name="amount" value="{{ $value('amount', $record->amount ?? '') }}" @required($section === 'cashbook') @readonly($section === 'registrations' && $defaultStatus === 'active') @if($recover && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $prefix }}-amount-error" @endif>
+    <input id="{{ $prefix }}-amount" type="number" min="{{ $section === 'cashbook' ? 1 : 0 }}" max="999999999999.99" step="0.01" name="amount" value="{{ $value('amount', $record->amount ?? '') }}" @required($section === 'cashbook') @readonly($section === 'registrations' && ($defaultStatus === 'active' || data_get($record ?? null, 'payload.verified_at'))) @if($recover && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $prefix }}-amount-error" @endif>
     @if($recover && $errors->has('amount'))<small class="field-error" id="{{ $prefix }}-amount-error">{{ $errors->first('amount') }}</small>@endif
 </div>
 @endif

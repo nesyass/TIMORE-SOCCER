@@ -4,6 +4,26 @@
     <a class="btn page-return-button" href="{{ route('admin.certificates.overview') }}" aria-label="Kembali ke daftar turnamen untuk sertifikat" title="Kembali ke daftar turnamen untuk sertifikat"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
+    <section class="panel" aria-labelledby="certificate-signer">
+        <div class="panel-head"><h2 id="certificate-signer">Penandatangan Sertifikat</h2></div>
+        <form method="POST" action="{{ route('admin.tournaments.certificates.signer', $tournament) }}" enctype="multipart/form-data" class="data-form">
+            @csrf @method('PUT')
+            <div class="field">
+                <label for="signer-name">Nama lengkap</label>
+                <input id="signer-name" name="signer_name" maxlength="80" value="{{ old('signer_name', $signer['name'] ?? '') }}" required>
+            </div>
+            <div class="field">
+                <label for="signer-position">Jabatan</label>
+                <input id="signer-position" name="signer_position" maxlength="80" value="{{ old('signer_position', $signer['position'] ?? '') }}" placeholder="Contoh: Ketua Panitia" required>
+            </div>
+            <div class="field wide">
+                <label for="signer-signature">Foto tanda tangan</label>
+                <input id="signer-signature" type="file" name="signature" accept="image/png,image/jpeg" @required(!$signer) aria-describedby="signature-hint">
+                <small id="signature-hint">{{ $signer ? 'Foto sudah tersimpan. Unggah foto baru saat mengganti nama penandatangan.' : 'Gunakan PNG transparan atau JPG berlatar putih.' }} Maksimal 512 KB.</small>
+            </div>
+            <div class="wide form-actions"><button class="btn" type="submit">Simpan penandatangan</button></div>
+        </form>
+    </section>
     <section class="panel" aria-labelledby="certificate-selection">
         <div class="panel-head"><h2 id="certificate-selection">{{ $tournament->title }}</h2></div>
         <form method="GET" action="{{ route('admin.tournaments.certificates.index', $tournament) }}" class="filters">
@@ -24,6 +44,11 @@
                 <label for="certificate-award">Jenis sertifikat</label>
                 <input id="certificate-award" name="award" value="{{ old('award') }}" placeholder="Contoh: Peserta atau Pemain Terbaik" maxlength="100" required aria-describedby="certificate-award-hint">
                 <small id="certificate-award-hint">Tulis jenis sertifikat yang akan tercetak di PDF.</small>
+            </div>
+            <div class="field wide">
+                <label for="certificate-activity">Keterangan kegiatan <span>(opsional)</span></label>
+                <input id="certificate-activity" name="activity_detail" value="{{ old('activity_detail') }}" placeholder="Contoh: Festival sepak bola usia dini" maxlength="140">
+                <small>Nama dan tanggal turnamen diambil dari data turnamen.</small>
             </div>
             <fieldset class="content-fields">
                 <legend>Siswa Timore</legend>
@@ -49,7 +74,7 @@
                     @endforelse
                 </div>
             </fieldset>
-            <div class="wide form-actions"><button class="btn primary" type="submit" @disabled($students->isEmpty() && $teams->isEmpty())>Pratinjau sertifikat</button></div>
+            <div class="wide form-actions"><button class="btn primary" type="submit" @disabled(!$signer || ($students->isEmpty() && $teams->isEmpty()))>Pratinjau sertifikat</button></div>
         </form>
     </section>
 

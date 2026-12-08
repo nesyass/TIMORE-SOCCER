@@ -21,7 +21,7 @@
     @php
         $cards = [
             ['users', 'Siswa aktif', $counts['students'], 'Siswa dengan status aktif', 'students', ['status' => 'active']],
-            ['file', 'Menunggu pembayaran', $counts['registrations'], 'Pendaftaran belum dikonfirmasi', 'registrations', ['status' => 'waiting_payment', 'period' => $period]],
+            ['file', 'Pendaftaran dalam proses', $counts['registrations'], 'Pendaftaran, pembayaran, dan pengiriman akses', 'registrations', ['status' => 'attention', 'period' => $period]],
             ['clock', 'Kedaluwarsa', $counts['expired'], 'Pendaftaran melewati batas 24 jam', 'registrations', ['status' => 'expired', 'period' => $period]],
             ['trophy', 'Turnamen', $counts['tournaments'], 'Turnamen terbit yang mendatang', 'tournaments', ['status' => 'upcoming']],
         ];
@@ -40,7 +40,7 @@
         <section class="panel" aria-labelledby="actions-title">
             <div class="panel-head">
                 <h2 id="actions-title">Perlu Tindakan</h2>
-                <a class="text-link" href="{{ route('admin.index', ['section' => 'registrations', 'status' => 'waiting_payment']) }}">Lihat semua <x-admin.icon name="chevron" /></a>
+                <a class="text-link" href="{{ route('admin.index', ['section' => 'registrations', 'status' => 'attention']) }}">Lihat semua <x-admin.icon name="chevron" /></a>
             </div>
             @forelse ($pending as $registration)
                 <div class="activity">

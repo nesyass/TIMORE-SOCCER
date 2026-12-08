@@ -5,13 +5,7 @@
 @endsection
 @section('content')
     <section class="panel" aria-labelledby="page-title">
-        <div class="certificate-paper">
-            <x-admin.icon name="award" />
-            <small>Timore Soccer School</small>
-            <h2>Sertifikat Turnamen</h2>
-            <strong>{{ ($students->first() ?? $teams->first())->title }}</strong>
-            <span>{{ $data['award'] }} · {{ $tournament->title }}</span>
-        </div>
+        <iframe title="Contoh sertifikat untuk penerima pertama" sandbox srcdoc="{{ $template }}" class="certificate-template-preview"></iframe>
         <h2 class="certificate-issued">Penerima ({{ $students->count() + $teams->count() }})</h2>
         <ul>
             @foreach($students as $student)<li>{{ $student->title }} · Portal siswa</li>@endforeach
@@ -20,6 +14,8 @@
         <form method="POST" action="{{ route('admin.tournaments.certificates.publish', $tournament) }}" class="data-form">
             @csrf
             <input type="hidden" name="award" value="{{ $data['award'] }}">
+            <input type="hidden" name="activity_detail" value="{{ $data['activity_detail'] ?? '' }}">
+            <input type="hidden" name="signer_revision" value="{{ $revision }}">
             @foreach($students as $student)<input type="hidden" name="student_ids[]" value="{{ $student->id }}">@endforeach
             @foreach($teams as $team)<input type="hidden" name="team_ids[]" value="{{ $team->id }}">@endforeach
             <div class="wide form-actions"><button class="btn primary" type="submit">Terbitkan sertifikat</button></div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AdminRecord;
 use App\Models\AdminStudentAccount;
 use App\Models\AdminStudentClass;
+use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
             'birth_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()],
             'group' => ['required', 'string', 'regex:/^U-[1-9]\d{0,4}$/'],
             'guardian_name' => ['nullable', 'string', 'max:255'],
-            'whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
+            'whatsapp' => WhatsAppClickToChat::numberRules(required: false),
             'notes' => ['nullable', 'string', 'max:3000'],
         ]);
 
@@ -60,6 +61,10 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
             $student = AdminRecord::where('section', 'students')->lockForUpdate()->findOrFail($id);
             $existing = $student->account()->exists();
             $verifiedRegistration = data_get($student->payload, 'registration_id');
+            if ($verifiedRegistration && AdminRecord::where('section', 'registrations')->whereKey($verifiedRegistration)
+                ->where('status', 'waiting_payment')->whereNotNull('payload->verified_at')->exists()) {
+                throw ValidationException::withMessages(['access' => 'Kelola akses siswa ini melalui tombol Kirim akses portal di daftar pendaftaran.']);
+            }
             $verifiedPayment = $verifiedRegistration
                 && AdminRecord::where('section', 'registrations')->whereKey($verifiedRegistration)->where('status', 'active')->exists()
                 && AdminRecord::where('cash_payment_source', 'REG-'.$verifiedRegistration)

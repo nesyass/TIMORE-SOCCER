@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\AdminRecord;
+use App\Models\RegistrationPaymentSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AdminManualPayment
@@ -18,6 +20,8 @@ class AdminManualPayment
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:999999999999.99'],
             'confirmed' => ['accepted'],
             'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
+            'payment_method' => $record->section === 'registrations'
+                ? ['nullable', Rule::in(array_keys(RegistrationPaymentSetting::METHODS))] : ['exclude'],
         ], [
             'receipt.mimes' => 'Unggah bukti bayar dalam format JPG, PNG, WebP, atau PDF.',
             'receipt.max' => 'Ukuran bukti bayar maksimal 2 MB.',
@@ -34,6 +38,7 @@ class AdminManualPayment
         }
         $payload = [...($record->payload ?? []), 'paid_at' => $paidAt->toIso8601String(),
             'verified_at' => now()->toIso8601String(), 'verified_by' => $request->user('web')->id];
+        if (isset($data['payment_method'])) $payload['payment_method'] = $data['payment_method'];
         if ($request->hasFile('receipt')) {
             $receiptPath = $request->file('receipt')->store('payment-receipts', 'local') ?: null;
             if (!$receiptPath) {

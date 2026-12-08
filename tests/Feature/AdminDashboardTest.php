@@ -56,7 +56,7 @@ class AdminDashboardTest extends TestCase
         $r=AdminRecord::create(['section'=>'registrations','title'=>'Calon Siswa','status'=>'waiting_payment','amount'=>250000,'payload'=>['group'=>'U-12']]);
         $this->actingAs($user)->post("/admin/registrations/{$r->id}/verify", [
             'paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1',
-        ])->assertRedirect()->assertSessionHas('student_access');
+        ])->assertRedirect("/admin/registrations/{$r->id}/access");
         $this->actingAs($user)->post("/admin/registrations/{$r->id}/verify")->assertRedirect();
         $this->assertSame(1,AdminRecord::where('section','students')->where('subtitle','REG-'.$r->id)->count());
         $this->assertSame(1,AdminRecord::where('section','cashbook')->where('subtitle','REG-'.$r->id)->count());
@@ -69,14 +69,14 @@ class AdminDashboardTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin)->post('/admin/registrations', ['title' => 'Pendaftar baru', 'group' => 'U-12'])->assertRedirect();
         $this->post('/admin/registrations', ['title' => 'Pendaftar kedua', 'status' => 'active', 'group' => 'U-12'])->assertRedirect();
-        $this->assertDatabaseHas('records', ['title' => 'Pendaftar kedua', 'status' => 'waiting_payment']);
+        $this->assertDatabaseHas('records', ['title' => 'Pendaftar kedua', 'status' => 'new']);
         AdminRecord::create(['section' => 'registrations', 'title' => 'Sudah aktif', 'status' => 'active']);
 
         $this->actingAs($admin)->get('/admin?months=6')
             ->assertOk()
             ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 2 && $counts['expired'] === 0)
             ->assertViewHas('trend', fn ($points) => $points->count() === 6 && $points->sum('total') === 3);
-        $this->get('/admin/registrations?status=waiting_payment&period=current')
+        $this->get('/admin/registrations?status=attention&period=current')
             ->assertViewHas('records', fn ($records) => $records->total() === 2);
         $this->get('/admin?period=previous')
             ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 0);

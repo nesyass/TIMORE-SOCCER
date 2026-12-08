@@ -9,7 +9,9 @@ class AdminRecord extends Model
 {
     protected $table='records';
     public const COVER_SECTIONS = ['schedules', 'tournaments', 'achievements', 'coaches'];
-    public const REGISTRATION_STATUSES = ['waiting_payment', 'active', 'expired'];
+    public const OPEN_REGISTRATION_STATUSES = ['new', 'waiting_payment'];
+    public const TEAM_REGISTRATION_STATUSES = ['waiting_payment', 'active', 'expired'];
+    public const REGISTRATION_STATUSES = ['new', ...self::TEAM_REGISTRATION_STATUSES];
 
     protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key'];
     protected $casts=['payload'=>'array','date'=>'date','amount'=>'decimal:2','billing_month'=>'date'];
@@ -146,9 +148,11 @@ class AdminRecord extends Model
         return in_array($ageGroup, array_map(fn ($age) => 'U-'.$age, $matches[1]), true);
     }
 
-    public static function expireRegistrations(): int
+    public static function expireRegistrations(?int $id = null): int
     {
-        return self::where('section', 'registrations')->where('status', 'waiting_payment')
+        return self::where('section', 'registrations')->whereIn('status', self::OPEN_REGISTRATION_STATUSES)
+            ->when($id !== null, fn ($query) => $query->whereKey($id))
+            ->whereNull('payload->verified_at')
             ->where('created_at', '<=', now()->subDay())->update(['status' => 'expired']);
     }
 

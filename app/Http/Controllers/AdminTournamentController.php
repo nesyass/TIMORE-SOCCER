@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AdminContentFields;
 use App\Models\AdminRecord;
 use App\Services\AdminManualPayment;
+use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +24,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
         $status = $request->query('status');
         $filters = [
             'q' => is_string($term) ? mb_substr(trim($term), 0, 160) : null,
-            'status' => in_array($status, AdminRecord::REGISTRATION_STATUSES, true) ? $status : null,
+            'status' => in_array($status, AdminRecord::TEAM_REGISTRATION_STATUSES, true) ? $status : null,
         ];
         if (filled($filters['q'] ?? null)) {
             $term = $filters['q'];
@@ -73,7 +74,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
                 'team' => ['required', 'string', 'max:120'],
                 'category' => ['required', Rule::in($tournament->tournamentCategories())],
                 'contact_name' => ['required', 'string', 'max:120'],
-                'whatsapp' => ['required', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
+                'whatsapp' => WhatsAppClickToChat::numberRules(),
             ]);
             $key = $tournament->teamEntryKey($data['club'], $data['team'], $data['category']);
             if (AdminRecord::where('team_entry_key', $key)->exists()) {

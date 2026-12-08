@@ -7,10 +7,12 @@ use App\Models\AdminContentFields;
 use App\Models\AdminStudentAccount;
 use App\Models\AdminStudentClass;
 use App\Services\AdminManualPayment;
+use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +21,7 @@ class AdminController extends \App\Http\Controllers\Controller
 {
 
     public const SECTIONS = [
-        'registrations'=>['Pendaftaran Siswa','users-round','Nama lengkap siswa','waiting_payment'],
+        'registrations'=>['Pendaftaran Siswa','users-round','Nama lengkap siswa','new'],
         'students'=>['Data Siswa','graduation-cap','Nama lengkap siswa','active'],
         'coaches'=>['Pelatih & Pengurus','users','Nama pelatih','active'],
         'schedules'=>['Jadwal Latihan Rutin','calendar-days','Kelas latihan','active'],
@@ -36,7 +38,7 @@ class AdminController extends \App\Http\Controllers\Controller
         'coaches' => ['active', 'inactive'],
         'schedules' => ['regular', 'holiday'],
         'tournaments' => ['draft', 'published', 'archived'],
-        'team-registrations' => AdminRecord::REGISTRATION_STATUSES,
+        'team-registrations' => AdminRecord::TEAM_REGISTRATION_STATUSES,
         'cashbook' => ['income', 'expense'],
         'certificates' => ['draft', 'published', 'cancelled'],
         'achievements' => ['draft', 'published'],
@@ -57,11 +59,11 @@ class AdminController extends \App\Http\Controllers\Controller
             ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $counts = [
             'students' => AdminRecord::where('section', 'students')->where('status', 'active')->count(),
-            'registrations' => (int) $monthCounts->get('waiting_payment', 0),
+            'registrations' => (int) $monthCounts->only(AdminRecord::OPEN_REGISTRATION_STATUSES)->sum(),
             'expired' => (int) $monthCounts->get('expired', 0),
             'tournaments' => AdminRecord::where('section', 'tournaments')->upcomingEvents($now->toDateString())->count(),
         ];
-        $pending = (clone $registrations)->where('status', 'waiting_payment')->oldest()->limit(5)->get();
+        $pending = (clone $registrations)->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES)->oldest()->limit(5)->get();
         $scheduleDate = $now->toDateString();
         $holidays = AdminScheduleHoliday::where('session_date', '>=', $scheduleDate)
             ->whereHas('schedule', fn ($schedule) => $schedule->where('status', 'active'))
@@ -153,12 +155,15 @@ class AdminController extends \App\Http\Controllers\Controller
         $status = $request->query('status');
         if (in_array($section, ['registrations', 'team-registrations'], true)) {
             $status = match ($status) {
-                'attention', 'pending', 'payment_review' => 'waiting_payment',
+                'pending', 'payment_review' => 'waiting_payment',
+                'attention' => $section === 'registrations' ? 'attention' : 'waiting_payment',
                 'cancelled' => 'expired',
                 default => $status,
             };
         }
-        if ($section === 'cashbook' && $status === 'posted') {
+        if ($section === 'registrations' && $status === 'attention') {
+            $query->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES);
+        } elseif ($section === 'cashbook' && $status === 'posted') {
             $query->whereIn('status', ['income', 'expense']);
         } elseif ($scheduleDate && in_array($status, ['regular', 'holiday'], true)) {
             $query->where('status', 'active');
@@ -290,7 +295,7 @@ class AdminController extends \App\Http\Controllers\Controller
                     'notes' => ['nullable', 'string', 'max:3000'],
                     'birth_date' => $hasStudentDetails ? ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()] : ['prohibited'],
                     'guardian_name' => $hasStudentDetails ? ['nullable', 'string', 'max:255'] : ['prohibited'],
-                    'whatsapp' => $hasStudentDetails ? ['nullable', 'string', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'] : ['prohibited'],
+                    'whatsapp' => $hasStudentDetails ? WhatsAppClickToChat::numberRules(required: false) : ['prohibited'],
                     'student_id' => $section === 'certificates'
                         ? ['nullable', 'integer', Rule::exists('records', 'id')->where('section', 'students')]
                         : ['prohibited'],
@@ -352,7 +357,7 @@ class AdminController extends \App\Http\Controllers\Controller
                     $oldCover = $payload['cover'] ?? null;
                     unset($payload['cover']);
                 }
-                if (array_key_exists('amount', $data) && ($section !== 'registrations' || $record->status !== 'active')) {
+                if (array_key_exists('amount', $data) && ($section !== 'registrations' || ($record->status !== 'active' && !data_get($record->payload, 'verified_at')))) {
                     $record->amount = $data['amount'];
                 }
                 $title = $section === 'schedules'
@@ -380,7 +385,7 @@ class AdminController extends \App\Http\Controllers\Controller
                     'title' => $title,
                     'subtitle' => $subtitle,
                     'status' => match ($section) {
-                        'registrations' => $record->status ?? 'waiting_payment',
+                        'registrations' => $record->status ?? 'new',
                         'schedules' => $record->status ?? 'active',
                         'achievements' => $record->status ?? 'published',
                         default => $data['status'],
@@ -460,14 +465,17 @@ class AdminController extends \App\Http\Controllers\Controller
     {
         $receiptPath = null;
         try {
-            $access = DB::transaction(function () use ($request, $id, &$receiptPath) {
+            $status = DB::transaction(function () use ($request, $id, &$receiptPath) {
                 $classes = AdminStudentClass::activeOptions(lock: true);
                 $record = AdminRecord::where('section', 'registrations')->lockForUpdate()->findOrFail($id);
-                if ($record->status === 'active') return null;
-                if ($record->status !== 'waiting_payment') return false;
+                if (!in_array($record->status, AdminRecord::OPEN_REGISTRATION_STATUSES, true)) return $record->status;
+                if (data_get($record->payload, 'verified_at')) return 'paid';
                 if ($record->created_at->lte(now()->subDay())) {
                     $record->update(['status' => 'expired']);
-                    return false;
+                    return 'expired';
+                }
+                if ($record->status === 'new') {
+                    throw ValidationException::withMessages(['status' => 'Tandai instruksi pembayaran sudah dikirim sebelum konfirmasi pembayaran.']);
                 }
 
                 $group = AdminStudentClass::activeCode(data_get($record->payload, 'group'), $classes);
@@ -476,11 +484,6 @@ class AdminController extends \App\Http\Controllers\Controller
                 }
 
                 $payment = AdminManualPayment::confirm($request, $record, $receiptPath);
-                $record->update([
-                    'status' => 'active',
-                    'amount' => $payment['amount'],
-                    'payload' => $payment['payload'],
-                ]);
                 $student = AdminRecord::where('student_registration_source', (string) $record->id)->first()
                     ?? AdminRecord::create([
                         'section' => 'students', 'subtitle' => 'REG-'.$record->id, 'title' => $record->title, 'status' => 'active',
@@ -491,17 +494,25 @@ class AdminController extends \App\Http\Controllers\Controller
                             'group' => $group,
                         ],
                     ]);
+                $payload = $payment['payload'];
+                if (!$student->account()->exists()) {
+                    $payload['pending_access_password'] = Crypt::encryptString(AdminStudentAccount::issueFor($student)['password']);
+                }
+                $record->update(['amount' => $payment['amount'], 'payload' => $payload]);
                 AdminManualPayment::postIncome($record, $payment);
 
-                return $student->account()->exists() ? null : AdminStudentAccount::issueFor($student);
+                return 'paid';
             });
         } catch (\Throwable $error) {
             if ($receiptPath) Storage::disk('local')->delete($receiptPath);
             throw $error;
         }
 
-        abort_if($access === false, 409, 'Batas 24 jam untuk konfirmasi pendaftaran sudah habis.');
-        if ($access === null) return back()->with('success', 'Pendaftaran ini sudah terverifikasi.');
-        return back()->with('success', 'Pembayaran terverifikasi. Akses siswa siap disalin.')->with('student_access', $access);
+        if ($status === 'paid') {
+            return redirect()->route('admin.registrations.access', $id)->with('success', 'Pembayaran sudah dikonfirmasi. Langkah berikutnya, kirim akses portal ke siswa atau wali.');
+        }
+        abort_unless($status === 'active', 409, 'Batas 24 jam untuk konfirmasi pendaftaran sudah habis.');
+
+        return back()->with('success', 'Pendaftaran ini sudah terverifikasi.');
     }
 }

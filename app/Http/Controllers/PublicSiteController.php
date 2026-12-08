@@ -95,7 +95,7 @@ class PublicSiteController extends Controller
 
     public function submitTeamRegistration(Request $request, int $id)
     {
-        $created = DB::transaction(function () use ($request, $id) {
+        DB::transaction(function () use ($request, $id) {
             $tournament = AdminRecord::where('section', 'tournaments')
                 ->where('status', 'published')
                 ->lockForUpdate()
@@ -112,7 +112,7 @@ class PublicSiteController extends Controller
                 'team' => ['required', 'string', 'max:120'],
                 'category' => ['required', Rule::in($tournament->tournamentCategories())],
                 'contact_name' => ['required', 'string', 'max:120'],
-                'whatsapp' => ['required', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
+                'whatsapp' => WhatsAppClickToChat::numberRules(),
             ], [
                 'whatsapp.regex' => 'Masukkan nomor WhatsApp PIC yang valid.',
             ]);
@@ -124,7 +124,7 @@ class PublicSiteController extends Controller
                 ]);
             }
 
-            return $tournament->teamEntries()->create([
+            $tournament->teamEntries()->create([
                 'section' => 'team-registrations',
                 'team_entry_key' => $key,
                 'title' => trim($data['team']),
@@ -142,7 +142,7 @@ class PublicSiteController extends Controller
 
         return redirect(route('public.tournaments.show', $id).'#daftar-tim')->with(
             'success',
-            "Pendaftaran tim berhasil dicatat dengan kode TEAM-{$created->id}. Silakan selesaikan konfirmasi pembayaran dengan panitia dalam 24 jam."
+            'Pendaftaran tim berhasil disimpan. Silakan selesaikan konfirmasi pembayaran dengan panitia dalam 24 jam.'
         );
     }
 
@@ -154,7 +154,7 @@ class PublicSiteController extends Controller
             'tanggal_lahir' => ['required', 'date_format:Y-m-d', 'after_or_equal:1995-01-01', 'before:today'],
             'program_usia' => ['required', 'string', Rule::in(array_keys($studentClasses))],
             'nama_wali' => ['required', 'string', 'max:120'],
-            'no_whatsapp' => ['required', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
+            'no_whatsapp' => WhatsAppClickToChat::numberRules(),
             'catatan' => ['nullable', 'string', 'max:1000'],
         ], [
             'no_whatsapp.regex' => 'Masukkan nomor WhatsApp yang valid (contoh: 0812-3456-7890 atau +62812...).',
@@ -164,16 +164,16 @@ class PublicSiteController extends Controller
 
         $group = $data['program_usia'];
 
-        $record = DB::transaction(function () use ($data, $group, $studentClasses) {
+        DB::transaction(function () use ($data, $group, $studentClasses) {
             if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
                 throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
             }
 
-            return AdminRecord::create([
+            AdminRecord::create([
                 'section' => 'registrations',
                 'title' => trim($data['nama_siswa']),
                 'subtitle' => 'Kelas '.$studentClasses[$group],
-                'status' => 'waiting_payment',
+                'status' => 'new',
                 'amount' => 250000,
                 'date' => Carbon::today('Asia/Jayapura')->toDateString(),
                 'payload' => [
@@ -187,15 +187,8 @@ class PublicSiteController extends Controller
             ]);
         });
 
-        // The registration is already saved here. WhatsApp is only a follow-up channel,
-        // so a missing admin number or a failed hand-off never loses the data.
-        $handoff = WhatsAppClickToChat::registrationHandoff(
-            'REG-'.$record->id, $record->title, $studentClasses[$group], $record->payload['guardian_name'],
-        );
-
         return redirect(url('/#daftar-online'))
-            ->with('success', "Pendaftaran berhasil disimpan dengan kode REG-{$record->id}.")
-            ->with('registration_handoff', $handoff);
+            ->with('success', 'Terima kasih! Pendaftaran Anda sedang diproses. Admin akan menghubungi Anda melalui nomor WhatsApp yang didaftarkan.');
     }
 
     public function publicCover(string $section, int $id)

@@ -9,6 +9,8 @@ use App\Http\Controllers\AdminStudentAccountController;
 use App\Http\Controllers\AdminStudentClassController;
 use App\Http\Controllers\AdminTournamentController;
 use App\Http\Controllers\AdminTournamentCertificateController;
+use App\Http\Controllers\AdminRegistrationPaymentController;
+use App\Http\Controllers\AdminRegistrationAccessController;
 use App\Http\Controllers\HomeHeroController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Middleware\EnsureAdmin;
@@ -21,6 +23,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard.overview');
+        Route::get('/registrations/payment-settings', [AdminRegistrationPaymentController::class, 'edit'])->name('registrations.payment-settings');
+        Route::put('/registrations/payment-settings', [AdminRegistrationPaymentController::class, 'update'])->name('registrations.payment-settings.update');
+        Route::get('/registrations/{id}/payment-instructions', [AdminRegistrationPaymentController::class, 'preview'])->whereNumber('id')->name('registrations.payment-instructions');
+        Route::post('/registrations/{id}/instructions-sent', [AdminRegistrationPaymentController::class, 'markSent'])->whereNumber('id')->name('registrations.instructions-sent');
+        Route::get('/registrations/{id}/access', [AdminRegistrationAccessController::class, 'show'])->whereNumber('id')->name('registrations.access');
+        Route::post('/registrations/{id}/access/reissue', [AdminRegistrationAccessController::class, 'reissue'])->whereNumber('id')->name('registrations.access.reissue');
+        Route::post('/registrations/{id}/access/sent', [AdminRegistrationAccessController::class, 'markSent'])->whereNumber('id')->name('registrations.access.sent');
         Route::get('/hero-beranda', [HomeHeroController::class, 'edit'])->name('home-hero.edit');
         Route::put('/hero-beranda', [HomeHeroController::class, 'update'])->name('home-hero.update');
         Route::get('/attendances', [AdminAttendanceController::class, 'index'])->name('attendances.index');
@@ -39,6 +48,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/students/{id}/class', [AdminStudentClassController::class, 'move'])->whereNumber('id')->name('students.class.move');
         Route::get('/tournaments/{id}', [AdminTournamentController::class, 'show'])->whereNumber('id')->name('tournaments.show');
         Route::get('/tournaments/{id}/certificates', [AdminTournamentCertificateController::class, 'index'])->whereNumber('id')->name('tournaments.certificates.index');
+        Route::put('/tournaments/{id}/certificates/signer', [AdminTournamentCertificateController::class, 'saveSigner'])->whereNumber('id')->name('tournaments.certificates.signer');
         Route::post('/tournaments/{id}/certificates/preview', [AdminTournamentCertificateController::class, 'preview'])->whereNumber('id')->name('tournaments.certificates.preview');
         Route::post('/tournaments/{id}/certificates', [AdminTournamentCertificateController::class, 'publish'])->whereNumber('id')->name('tournaments.certificates.publish');
         Route::get('/tournaments/{id}/certificates/{certificate}/pdf', [AdminTournamentCertificateController::class, 'download'])

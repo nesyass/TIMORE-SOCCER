@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
@@ -519,7 +519,7 @@
                     * Seluruh pelatih telah tersertifikasi resmi dan menerapkan kurikulum pembinaan terstandar nasional.
                 </p>
                 <a href="#daftar-online" class="inline-flex items-center justify-center gap-2 bg-dark-card border border-dark-border hover:border-gold text-gray-200 hover:text-gold font-display font-bold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition shrink-0">
-                    <span>KONSULTASIKAN PENEMPATAN KELAS PUTRA ANDA</span>
+                    <span>KONSULTASIKAN PILIHAN KELAS LATIHAN</span>
                     <span>&rsaquo;</span>
                 </a>
             </div>
@@ -626,7 +626,7 @@
                         </div>
 
                         <h2 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase leading-tight mt-4">
-                            DAFTARKAN PUTRA ANDA SEKARANG
+                            DAFTARKAN ANAK ANDA SEKARANG
                         </h2>
 
                         <p class="text-xs sm:text-sm text-gray-400 leading-relaxed mt-4">
@@ -657,59 +657,8 @@
 
                     <!-- Right Form -->
                     <div class="lg:col-span-7">
-                        @if (session('registration_handoff'))
-                            @php $handoff = session('registration_handoff'); @endphp
-                            <div id="registrationHandoff" class="mb-6 rounded-xl bg-dark-card border border-emerald-500/40 p-5 sm:p-6 space-y-4" role="status">
-                                <div class="flex items-start gap-3">
-                                    <span class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                                    </span>
-                                    <div class="min-w-0">
-                                        <p class="text-sm font-semibold text-emerald-400">Pendaftaran berhasil disimpan</p>
-                                        <p class="text-xs text-gray-400 mt-0.5">Simpan kode ini untuk konfirmasi pembayaran:</p>
-                                        <p class="font-mono font-bold text-xl sm:text-2xl text-white tracking-wider mt-1">{{ $handoff['code'] }}</p>
-                                    </div>
-                                </div>
-
-                                @if ($handoff['app_url'])
-                                    <div class="space-y-2.5">
-                                        <p class="text-xs text-gray-300">Langkah terakhir: kirim konfirmasi ke admin lewat WhatsApp. Pesannya sudah terisi, tinggal tekan <strong class="text-white">Kirim</strong>.</p>
-                                        <a href="{{ $handoff['app_url'] }}" target="_blank" rel="noopener noreferrer" data-wa-handoff class="w-full inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1EBE5A] text-neutral-950 font-display font-extrabold text-base tracking-wider uppercase py-3.5 px-6 rounded-lg transition">
-                                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>
-                                            <span>LANJUT VIA WHATSAPP</span>
-                                        </a>
-                                        <p class="text-center text-[11px] text-gray-500">
-                                            Memakai komputer? <a href="{{ $handoff['web_url'] }}" target="_blank" rel="noopener noreferrer" data-wa-handoff class="text-gold hover:text-gold-hover underline">Buka di WhatsApp Web</a>
-                                        </p>
-                                    </div>
-                                @endif
-
-                                <details id="waFallback" class="rounded-lg bg-dark-input border border-dark-border" @if (!$handoff['app_url']) open @endif>
-                                    <summary class="cursor-pointer select-none px-4 py-3 text-xs font-semibold text-gray-200">
-                                        {{ $handoff['app_url'] ? 'WhatsApp tidak terbuka? Kirim manual' : 'Cara konfirmasi pendaftaran' }}
-                                    </summary>
-                                    <div class="px-4 pb-4 space-y-3 text-xs text-gray-300">
-                                        <p id="waFallbackHint" class="hidden rounded-md bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-amber-300">
-                                            Sepertinya WhatsApp belum terbuka. Gunakan cara di bawah ini.
-                                        </p>
-                                        @if ($handoff['admin_display'])
-                                            <p>1. Salin pesan di bawah, lalu kirim ke WhatsApp admin:</p>
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <span class="font-mono text-sm font-semibold text-white">{{ $handoff['admin_display'] }}</span>
-                                                <button type="button" data-copy-text="{{ $handoff['admin_display'] }}" class="px-2.5 py-1 rounded-md border border-dark-border hover:border-gold text-[11px] font-semibold text-gold transition">Salin nomor</button>
-                                            </div>
-                                        @else
-                                            <p>Admin akan menghubungi Anda melalui nomor WhatsApp yang didaftarkan. Bila belum dihubungi, kirim pesan di bawah ini ke kontak resmi Timore Soccer School.</p>
-                                        @endif
-                                        <label for="waMessage" class="sr-only">Pesan konfirmasi pendaftaran</label>
-                                        <textarea id="waMessage" readonly rows="8" class="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2.5 text-xs text-gray-200 font-mono leading-relaxed focus:outline-none focus:border-gold">{{ $handoff['message'] }}</textarea>
-                                        <button type="button" data-copy-target="waMessage" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold transition">Salin pesan</button>
-                                        <p class="text-[11px] text-gray-500">Data pendaftaran Anda sudah tersimpan di sistem walaupun pesan WhatsApp belum terkirim.</p>
-                                    </div>
-                                </details>
-                            </div>
-                        @elseif (session('success'))
-                            <div class="mb-5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs text-emerald-400">
+                        @if (session('success'))
+                            <div class="mb-5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs text-emerald-400" role="status">
                                 {{ session('success') }}
                             </div>
                         @endif
@@ -857,63 +806,7 @@
             }
         }
 
-        function copyText(text, button) {
-            const done = function (ok) {
-                if (!button) return;
-                const label = button.dataset.label || button.textContent;
-                button.dataset.label = label;
-                button.textContent = ok ? 'Tersalin ✓' : 'Salin manual (tekan lama teks)';
-                setTimeout(function () { button.textContent = label; }, 2500);
-            };
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(legacyCopy(text)); });
-            } else {
-                done(legacyCopy(text));
-            }
-        }
-
-        function legacyCopy(text) {
-            const area = document.createElement('textarea');
-            area.value = text;
-            area.setAttribute('readonly', '');
-            area.style.position = 'fixed';
-            area.style.opacity = '0';
-            document.body.appendChild(area);
-            area.select();
-            let ok = false;
-            try { ok = document.execCommand('copy'); } catch (error) { ok = false; }
-            area.remove();
-            return ok;
-        }
-
-        document.addEventListener('click', function (event) {
-            const copyButton = event.target.closest('[data-copy-target], [data-copy-text]');
-            if (copyButton) {
-                const target = copyButton.dataset.copyTarget ? document.getElementById(copyButton.dataset.copyTarget) : null;
-                if (target) target.select();
-                copyText(target ? target.value : copyButton.dataset.copyText, copyButton);
-                return;
-            }
-
-            // If WhatsApp did not take over the screen (app not installed, popup blocked),
-            // open the manual steps automatically.
-            const handoffLink = event.target.closest('[data-wa-handoff]');
-            if (handoffLink) {
-                setTimeout(function () {
-                    if (!document.hidden && document.hasFocus()) {
-                        const fallback = document.getElementById('waFallback');
-                        const hint = document.getElementById('waFallbackHint');
-                        if (fallback) fallback.open = true;
-                        if (hint) hint.classList.remove('hidden');
-                    }
-                }, 2500);
-            }
-        });
-
         document.addEventListener('DOMContentLoaded', function () {
-            const handoff = document.getElementById('registrationHandoff');
-            if (handoff) handoff.scrollIntoView({ block: 'center' });
-
             const mobileMenuBtn = document.getElementById('mobileMenuBtn');
             const mobileMenu = document.getElementById('mobileMenu');
             if (mobileMenuBtn && mobileMenu) {
