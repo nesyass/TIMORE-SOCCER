@@ -178,13 +178,7 @@
                 </div>
             </form>
 
-            <div class="mt-7 text-center text-xs sm:text-[13px] text-gray-400 space-y-2">
-                <p>
-                    Belum terdaftar?
-                    <a href="{{ url('/#daftar-online') }}" class="font-semibold text-gold hover:text-gold-hover hover:underline transition">
-                        Daftar Sekarang
-                    </a>
-                </p>
+            <div class="mt-7 text-center">
                 <p>
                     <a href="{{ route('admin.login') }}" class="text-[11px] text-gray-500 hover:text-gray-300 transition">
                         Masuk sebagai Administrator &rarr;

@@ -17,6 +17,7 @@
             ['Keuangan', 'wallet', ['cashbook' => 'Buku kas', 'dues' => 'Iuran siswa']],
         ];
         $current = match (true) {
+            request()->routeIs('admin.registrations.payment-settings', 'admin.registrations.payment-instructions') => 'registrations',
             request()->routeIs('admin.dues') => 'dues',
             request()->routeIs('admin.attendances.index') => 'attendances',
             request()->routeIs('admin.students.classes') => 'students',

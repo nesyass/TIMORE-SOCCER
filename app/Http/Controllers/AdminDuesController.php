@@ -60,22 +60,29 @@ class AdminDuesController extends \App\Http\Controllers\Controller
             'student_id' => ['nullable', 'integer', Rule::exists('records', 'id')->where('section', 'students')->where('status', 'active')],
         ]);
         $month = $data['month'].'-01';
-        $count = 0;
-        DB::transaction(function () use ($data, $month, &$count) {
+        $count = DB::transaction(function () use ($data, $month) {
+            $count = 0;
             $students = AdminRecord::where('section', 'students')->where('status', 'active');
             if (isset($data['student_id'])) {
                 $students->whereKey($data['student_id']);
             }
-            $students->orderBy('id')->lockForUpdate()->chunkById(200, function ($batch) use ($data, $month, &$count) {
-                foreach ($batch as $student) {
-                    $due = AdminRecord::firstOrCreate(
-                        ['section' => 'dues', 'student_id' => $student->id, 'billing_month' => $month],
-                        ['title' => $student->title, 'status' => 'unpaid', 'amount' => $data['amount'], 'date' => $month]
-                    );
-                    $count += (int) $due->wasRecentlyCreated;
-                }
+            $students->select(['id', 'title'])->lockForUpdate()->chunkById(200, function ($batch) use ($data, $month, &$count) {
+                $issued = AdminRecord::where('section', 'dues')->where('billing_month', $month)
+                    ->whereIn('student_id', $batch->modelKeys())->lockForUpdate()->pluck('student_id')->flip();
+                $now = now();
+                $rows = $batch->reject(fn ($student) => $issued->has($student->id))->map(fn ($student) => [
+                    'section' => 'dues', 'student_id' => $student->id, 'billing_month' => $month,
+                    'title' => $student->title, 'status' => 'unpaid', 'amount' => $data['amount'], 'date' => $month,
+                    'created_at' => $now, 'updated_at' => $now,
+                ])->values()->all();
+                if (!$rows) return;
+
+                AdminRecord::insert($rows);
+                $count += count($rows);
             });
-        });
+
+            return $count;
+        }, 3);
 
         return redirect()->route('admin.dues', ['month' => $data['month']])->with('success', $count
             ? "{$count} tagihan iuran berhasil dibuat."

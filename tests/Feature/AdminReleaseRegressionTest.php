@@ -27,7 +27,8 @@ class AdminReleaseRegressionTest extends TestCase
         $this->post("/admin/registrations/{$registration->id}/verify", [
             'amount' => '250000', 'confirmed' => '1', 'paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'),
         ])->assertSessionHasNoErrors();
-        $this->assertSame('active', $registration->refresh()->status);
+        $this->assertSame('waiting_payment', $registration->refresh()->status);
+        $this->assertNotNull($registration->payload['verified_at']);
         $this->assertSame(255, mb_strlen(AdminRecord::where('section', 'cashbook')->sole()->title));
     }
 

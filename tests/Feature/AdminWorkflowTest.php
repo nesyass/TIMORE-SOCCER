@@ -130,6 +130,21 @@ class AdminWorkflowTest extends TestCase
         $this->assertModelExists($active);
     }
 
+    public function test_dues_generation_handles_more_than_one_batch_without_rewriting_existing_bills(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $now = now();
+        AdminRecord::insert(array_map(fn ($number) => [
+            'section' => 'students', 'title' => 'Siswa Batch '.$number, 'status' => 'active',
+            'created_at' => $now, 'updated_at' => $now,
+        ], range(1, 201)));
+
+        $this->post('/admin/dues/generate', ['month' => '2026-11', 'amount' => '150000'])->assertSessionHas('success', '201 tagihan iuran berhasil dibuat.');
+        $this->post('/admin/dues/generate', ['month' => '2026-11', 'amount' => '200000'])->assertSessionHasNoErrors();
+        $this->assertSame(201, AdminRecord::where('section', 'dues')->where('amount', 150000)->count());
+        $this->assertSame(201, AdminRecord::where('section', 'dues')->count());
+    }
+
     public function test_invalid_statuses_and_missing_cash_values_are_rejected(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));

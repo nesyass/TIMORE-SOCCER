@@ -4,7 +4,7 @@
         'active', 'published', 'paid', 'completed', 'income', 'regular', 'present' => 'success',
         'pending', 'waiting_payment', 'unpaid', 'postponed', 'holiday', 'excused' => 'warning',
         'cancelled', 'expired', 'rejected', 'expense', 'absent' => 'danger',
-        'payment_review', 'scheduled' => 'info',
+        'new', 'payment_review', 'scheduled' => 'info',
         default => 'neutral',
     };
     $label = match ($status) {
@@ -13,7 +13,7 @@
         'paid' => 'Lunas', 'unpaid' => 'Belum lunas', 'completed' => 'Selesai',
         'present' => 'Hadir', 'excused' => 'Izin', 'absent' => 'Tidak hadir',
         'income' => 'Pemasukan', 'expense' => 'Pengeluaran', 'pending' => 'Menunggu',
-        'waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu verifikasi',
+        'new' => 'Pendaftaran baru', 'waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu verifikasi',
         'postponed' => 'Ditunda', 'cancelled' => 'Dibatalkan', 'expired' => 'Kedaluwarsa',
         'rejected' => 'Ditolak', 'scheduled' => 'Terjadwal', 'posted' => 'Tercatat', 'archived' => 'Arsip',
         default => ucfirst(str_replace('_', ' ', $status)),

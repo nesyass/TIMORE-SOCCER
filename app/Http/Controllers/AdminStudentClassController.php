@@ -38,7 +38,7 @@ class AdminStudentClassController extends Controller
             $class = AdminStudentClass::lockForUpdate()->findOrFail($age);
             $inUse = AdminRecord::whereIn('payload->group', [$class->code(), $class->label()])
                 ->where(fn ($query) => $query->where('section', 'students')
-                    ->orWhere(fn ($registrations) => $registrations->where('section', 'registrations')->where('status', 'waiting_payment')))
+                    ->orWhere(fn ($registrations) => $registrations->where('section', 'registrations')->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES)))
                 ->exists();
             if ($inUse) {
                 throw ValidationException::withMessages(['class' => 'Pindahkan siswa dan selesaikan pendaftaran yang masih menunggu sebelum mengarsipkan kelas.']);

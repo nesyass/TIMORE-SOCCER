@@ -65,7 +65,7 @@ class PublicAndPortalTest extends TestCase
         ])->assertRedirect(url('/#daftar-online'))->assertSessionHas('success');
 
         $registration = AdminRecord::where('section', 'registrations')->where('title', 'Budi Santoso Junior')->sole();
-        $this->assertSame('waiting_payment', $registration->status);
+        $this->assertSame('new', $registration->status);
         $this->assertSame('250000.00', $registration->amount);
         $this->assertSame('U-12', $registration->payload['group']);
         $this->assertSame('Budi Santoso', $registration->payload['guardian_name']);
@@ -87,40 +87,24 @@ class PublicAndPortalTest extends TestCase
         $this->get('/pelatih/1')->assertNotFound();
     }
 
-    public function test_registration_hands_off_to_admin_whatsapp_with_fallback(): void
+    public function test_registration_confirms_submission_and_asks_applicant_to_wait(): void
     {
         $form = [
             'nama_siswa' => 'Raka Pratama', 'tanggal_lahir' => '2015-05-10', 'program_usia' => 'U-12',
             'nama_wali' => 'Ibu Sari', 'no_whatsapp' => '081234567890',
         ];
 
-        config(['services.whatsapp.admin_number' => '0812-3456-7890']);
         $response = $this->post('/pendaftaran', $form)->assertRedirect(url('/#daftar-online'));
-        $code = 'REG-'.AdminRecord::where('section', 'registrations')->where('title', 'Raka Pratama')->sole()->id;
-        $handoff = session('registration_handoff');
-        $this->assertSame($code, $handoff['code']);
-        $this->assertStringStartsWith('https://wa.me/6281234567890?text=', $handoff['app_url']);
-        $this->assertStringContainsString(rawurlencode('Kode pendaftaran: '.$code), $handoff['app_url']);
-        $this->assertSame('+62 812-3456-7890', $handoff['admin_display']);
-
         $this->followRedirects($response)->assertOk()
-            ->assertSee('LANJUT VIA WHATSAPP')
-            ->assertSee('WhatsApp tidak terbuka? Kirim manual')
-            ->assertSee('+62 812-3456-7890')
-            ->assertSee($code);
-
-        // No admin number configured: the registration is still saved and manual steps are shown.
-        config(['services.whatsapp.admin_number' => null]);
-        $response = $this->post('/pendaftaran', [...$form, 'nama_siswa' => 'Dimas Putra']);
-        $this->assertNull(session('registration_handoff')['app_url']);
-        $this->assertDatabaseHas('records', ['section' => 'registrations', 'title' => 'Dimas Putra', 'status' => 'waiting_payment']);
-        $this->followRedirects($response)->assertOk()
-            ->assertDontSee('LANJUT VIA WHATSAPP')
-            ->assertSee('Cara konfirmasi pendaftaran')
-            ->assertSee('Salin pesan');
+            ->assertSee('Admin akan menghubungi Anda melalui nomor WhatsApp yang didaftarkan.')
+            ->assertDontSee('LANJUT VIA WHATSAPP')->assertDontSee('Salin pesan')
+            ->assertDontSee('REG-');
+        $this->post('/pendaftaran', [...$form, 'no_whatsapp' => '0812----'])->assertSessionHasErrors('no_whatsapp');
 
         $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('+62 812-3456-7890'));
         $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('81234567890'));
+        $this->assertSame('819012345678', \App\Services\WhatsAppClickToChat::normalize('+81 90 1234 5678'));
+        $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('0062 812 3456 7890'));
         $this->assertNull(\App\Services\WhatsAppClickToChat::normalize('12345'));
     }
 

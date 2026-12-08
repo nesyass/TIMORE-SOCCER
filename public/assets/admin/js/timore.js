@@ -228,6 +228,7 @@
                     await navigator.clipboard.writeText(field.value);
                     feedback.textContent = copy.dataset.copyFeedback || 'Akses disalin.';
                 } catch {
+                    field.classList.remove('sr-only');
                     field.focus();
                     field.select();
                     feedback.textContent = 'Teks dipilih. Salin dari perangkatmu.';
@@ -257,7 +258,7 @@
                 return;
             }
 
-            if (!form.matches('.data-form, .login-card, .filters, .inline-filter, [data-confirm-title], .account-menu form')) return;
+            if (!form.matches('.data-form, .login-card, .filters, .inline-filter, [data-confirm-title], .account-menu form, [data-submit-once]')) return;
             form.dataset.submitting = '';
             form.setAttribute('aria-busy', 'true');
             const button = event.submitter ?? form.querySelector('button[type="submit"]');

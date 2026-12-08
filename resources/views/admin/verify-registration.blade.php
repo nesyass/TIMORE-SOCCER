@@ -28,8 +28,19 @@
                     @if($retry && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $formId }}-amount-error" @endif>
                 @if($retry) @error('amount')<small id="{{ $formId }}-amount-error" class="field-error">{{ $message }}</small>@enderror @endif
             </div>
+            @unless($isTeam)
+                <div class="field wide">
+                    <label for="{{ $formId }}-method">Metode pembayaran</label>
+                    <select id="{{ $formId }}-method" name="payment_method" required>
+                        <option value="">Pilih metode</option>
+                        @foreach(\App\Models\RegistrationPaymentSetting::METHODS as $method => $label)
+                            <option value="{{ $method }}" @selected($retry && old('payment_method') === $method)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endunless
             <div class="field wide">
-                <label for="{{ $formId }}-receipt">Bukti bayar dari WhatsApp <span>(opsional)</span></label>
+                <label for="{{ $formId }}-receipt">Bukti bayar <span>(opsional)</span></label>
                 <div class="upload-area" data-upload>
                     <img class="upload-preview" alt="Pratinjau bukti bayar" hidden>
                     <div class="field">

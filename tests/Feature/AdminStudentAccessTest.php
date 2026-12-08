@@ -153,21 +153,56 @@ class AdminStudentAccessTest extends TestCase
         $record = AdminRecord::where('section', 'registrations')->sole();
         $record->forceFill(['created_at' => now()->subHours(23)])->save();
         $url = "/admin/registrations/{$record->id}/verify";
-        $this->from('/admin/registrations')->post($url, [
-            'paid_at' => now('Asia/Jayapura')->subHours(2)->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1',
-        ])->assertRedirect('/admin/registrations')->assertSessionHas('student_access');
-        $access = session('student_access');
+        $payment = [
+            'paid_at' => now('Asia/Jayapura')->subHours(2)->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1', 'payment_method' => 'cash',
+        ];
+        $settings = '/admin/registrations/payment-settings';
+        $preview = "/admin/registrations/{$record->id}/payment-instructions";
+        $this->get('/admin/registrations?status=new')->assertOk()->assertSee('Siapkan WhatsApp')->assertSee(url($preview));
+        $this->get($preview)->assertOk()->assertSee('Belum diatur')->assertSee('Edit metode pembayaran')->assertDontSee('REG-');
+        $this->get($settings.'?registration='.$record->id)->assertOk()->assertSee('nomor rekening')->assertSee('Simpan dan lihat pesan');
+        $this->put($settings, [])->assertSessionHasErrors('cash');
+        $this->put($settings, ['registration' => $record->id, 'cash' => 'Bayar di lapangan', 'bank' => 'BRI 12345 a.n. Timore', 'wallet' => 'DANA 081234567890'])
+            ->assertRedirect($preview)->assertSessionHasNoErrors();
+        $this->get($preview)->assertOk()->assertSee('Tandai sudah dikirim')->assertDontSee('REG-')
+            ->assertSee('https://wa.me/12025550100?text=')->assertSee(rawurlencode('Bayar di lapangan'))
+            ->assertSee(rawurlencode('BRI 12345 a.n. Timore'))->assertSee(rawurlencode('DANA 081234567890'));
+        $this->post($url, $payment)->assertSessionHasErrors('status');
+        $this->assertSame('new', $record->refresh()->status);
+        $this->post("/admin/registrations/{$record->id}/instructions-sent")->assertSessionHasNoErrors();
+        $this->assertSame('waiting_payment', $record->refresh()->status);
+        $accessUrl = "/admin/registrations/{$record->id}/access";
+        $this->from('/admin/registrations')->post($url, $payment)->assertRedirect($accessUrl);
         $account = AdminStudentAccount::sole();
-        $this->assertTrue(Hash::check($access['password'], $account->password));
-        $this->assertSame('active', $record->refresh()->status);
+        $this->assertSame('waiting_payment', $record->refresh()->status);
+        $this->travel(2)->hours();
+        AdminRecord::expireRegistrations();
+        $this->assertSame('waiting_payment', $record->refresh()->status);
+        $encrypted = $record->payload['pending_access_password'];
+        $password = \Illuminate\Support\Facades\Crypt::decryptString($encrypted);
+        $this->assertTrue(Hash::check($password, $account->password));
+        $this->assertSame('cash', $record->payload['payment_method']);
         $student = AdminRecord::findOrFail($account->student_id);
         foreach ($profile as $key => $value) $this->assertSame($value, $student->payload[$key]);
 
-        $this->get('/admin/registrations')->assertSee($access['username'])->assertSee($access['password']);
-        $this->get('/admin/registrations')->assertDontSee($access['password']);
+        $message = "Halo, pembayaran pendaftaran Timore Soccer School untuk Siswa QA sudah dikonfirmasi.\n\n"
+            ."Silakan masuk ke portal siswa dengan akses berikut.\nLogin: ".route('login')."\nUsername: {$account->username}\nKata sandi sementara: {$password}\n\n"
+            .'Ubah kata sandi setelah masuk pertama kali. Terima kasih!';
+        $this->get('/admin/registrations?status=waiting_payment')->assertSee('Kirim akses portal')->assertSee('Pembayaran terverifikasi')->assertDontSee($password);
+        $this->get($accessUrl)->assertOk()->assertSee('Buka WhatsApp')->assertSee('https://wa.me/12025550100?text='.rawurlencode($message))
+            ->assertSee($password)->assertDontSee('Salin pesan')->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($accessUrl)->assertSee($password);
+        $this->post($accessUrl.'/sent')->assertSessionHasErrors('access');
+        $this->put("/admin/registrations/{$record->id}", ['title' => $record->title, 'whatsapp' => '081234567890'])->assertSessionHasNoErrors();
+        $this->post($accessUrl.'/sent', ['access_version' => hash('sha256', $encrypted.'|12025550100')])->assertSessionHasErrors('access');
+        $this->get($accessUrl)->assertSee('https://wa.me/6281234567890?text=');
+        $this->post($accessUrl.'/sent', ['access_version' => hash('sha256', $encrypted.'|6281234567890')])->assertSessionHasNoErrors();
+        $this->assertSame('active', $record->refresh()->status);
+        $this->assertArrayNotHasKey('pending_access_password', $record->payload);
+        $this->get($accessUrl)->assertNotFound();
         $this->get('/admin/students?account=issued&q='.$account->username)->assertSee($account->username)
             ->assertSee('19 Agustus 2015')->assertSee('Wali QA')->assertSee('Hubungi wali sebelum latihan.')
-            ->assertDontSee($access['password']);
+            ->assertDontSee($password);
         $this->put("/admin/students/{$student->id}", [
             'title' => $student->title, 'status' => 'active', 'guardian_name' => 'Wali QA diperbarui', 'whatsapp' => '+1 202 555 0101',
         ])->assertSessionHasNoErrors();
@@ -177,7 +212,7 @@ class AdminStudentAccessTest extends TestCase
 
         $this->from('/admin/students')->post("/admin/students/{$account->student_id}/account/reset")
             ->assertRedirect('/admin/students')->assertSessionHas('student_access');
-        $this->assertFalse(Hash::check($access['password'], $account->refresh()->password));
+        $this->assertFalse(Hash::check($password, $account->refresh()->password));
         $this->assertTrue(Hash::check(session('student_access.password'), $account->password));
         $this->assertDatabaseCount('student_accounts', 1);
     }
