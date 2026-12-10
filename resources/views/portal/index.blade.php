@@ -239,87 +239,124 @@
             </section>
         @endif
 
-        <!-- =========================================================
+<!-- =========================================================
              TAB 1: DASHBOARD RINGKASAN SISWA
         ========================================================== -->
         <div data-tab-panel="dashboard" data-live="portal-dashboard" class="{{ $activeTab === 'dashboard' ? '' : 'hidden' }} space-y-6">
             <!-- Greeting & Identity Card -->
-            <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div class="flex items-center gap-4 sm:gap-5">
-                    <button type="button" data-switch-tab="profil" title="Unggah atau ubah foto profil" class="relative group shrink-0 cursor-pointer">
-                        @if ($hasPhoto)
-                            <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top border border-gold/40 bg-dark-card">
-                        @else
-                            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-dark-card border border-gold/40 text-gold font-display font-extrabold text-2xl sm:text-3xl flex items-center justify-center">
-                                {{ $initials }}
-                            </div>
-                        @endif
-                        <span class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-gold text-neutral-950 flex items-center justify-center shadow-md group-hover:scale-105 transition">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                        </span>
-                    </button>
-                    <div>
-                        <div class="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold px-3 py-1 rounded-full mb-2">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                            <span>KEANGGOTAAN AKTIF</span>
-                        </div>
-                        <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">
-                            {{ $student->title }}
-                        </h1>
-                        <p class="text-xs sm:text-sm text-gray-400 mt-1">
-                            <span class="text-gold font-mono font-semibold">{{ $account->username }}</span>
-                            @if ($ageGroup)
-                                &bull; <span class="text-white font-semibold">{{ $ageGroup }}</span>
-                            @endif
-                            @if ($student->date)
-                                &bull; Bergabung {{ $student->date->locale('id')->translatedFormat('d M Y') }}
-                            @endif
-                        </p>
-                    </div>
-                </div>
+            <section class="relative overflow-hidden bg-dark-surface border border-dark-border rounded-2xl p-6 sm:p-8 shadow-xl">
+                <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-gold/5 blur-3xl"></div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-                    <div class="bg-dark-card border border-dark-border rounded-xl px-4 py-3">
-                        <span class="block text-[11px] text-gray-400">Kelompok</span>
-                        <strong class="block font-display text-xl text-gold mt-0.5">{{ $ageGroup ?: ($student->subtitle ?: 'Umum') }}</strong>
+                <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div class="flex items-center gap-4 sm:gap-5">
+                        <button type="button" data-switch-tab="profil" title="Unggah atau ubah foto profil" class="relative group shrink-0 cursor-pointer">
+                            @if ($hasPhoto)
+                                <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top border-2 border-gold/40 group-hover:border-gold bg-dark-card transition">
+                            @else
+                                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-dark-card border-2 border-gold/40 group-hover:border-gold text-gold font-display font-extrabold text-2xl sm:text-3xl flex items-center justify-center transition">
+                                    {{ $initials }}
+                                </div>
+                            @endif
+                            <span class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-gold text-neutral-950 flex items-center justify-center shadow-md ring-2 ring-dark-surface group-hover:scale-105 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            </span>
+                        </button>
+
+                        <div class="min-w-0">
+                            <div class="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wider px-3 py-1 rounded-full mb-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                <span>KEANGGOTAAN AKTIF</span>
+                            </div>
+                            <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase leading-none">
+                                {{ $student->title }}
+                            </h1>
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-gray-400 mt-2">
+                                <span class="px-2 py-0.5 rounded bg-dark-card border border-dark-border text-gold font-mono text-xs font-semibold">
+                                    {{ $account->username }}
+                                </span>
+                                @if ($ageGroup)
+                                    <span>&bull;</span>
+                                    <span class="text-white font-semibold">{{ $ageGroup }}</span>
+                                @endif
+                                @if ($student->date)
+                                    <span>&bull;</span>
+                                    <span>Bergabung {{ $student->date->locale('id')->translatedFormat('d M Y') }}</span>
+                                @endif
+                            </div>
+                        </div>
                     </div>
-                    <div class="bg-dark-card border border-dark-border rounded-xl px-4 py-3">
-                        <span class="block text-[11px] text-gray-400">Tagihan Aktif</span>
-                        <strong class="block font-display text-xl text-white mt-0.5">{{ $unpaidActionCount }}</strong>
-                    </div>
-                    <div class="bg-dark-card border border-dark-border rounded-xl px-4 py-3">
-                        <span class="block text-[11px] text-gray-400">Hadir Latihan</span>
-                        <strong class="block font-display text-xl text-emerald-400 mt-0.5">{{ $attendanceSummary['present'] }}</strong>
-                    </div>
-                    <div class="bg-dark-card border border-dark-border rounded-xl px-4 py-3">
-                        <span class="block text-[11px] text-gray-400">Sertifikat</span>
-                        <strong class="block font-display text-xl text-white mt-0.5">{{ $certificates->count() }}</strong>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+                        <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-gray-400">Kelompok</span>
+                                <span class="w-6 h-6 rounded-lg bg-gold/10 text-gold flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                </span>
+                            </div>
+                            <strong class="block font-display text-2xl text-gold mt-1.5 leading-none">{{ $ageGroup ?: ($student->subtitle ?: 'Umum') }}</strong>
+                        </div>
+
+                        <div class="bg-dark-card border {{ $unpaidActionCount > 0 ? 'border-amber-500/40' : 'border-dark-border' }} hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-gray-400">Tagihan Aktif</span>
+                                <span class="w-6 h-6 rounded-lg {{ $unpaidActionCount > 0 ? 'bg-amber-500/15 text-gold' : 'bg-dark-input text-gray-400' }} flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                                </span>
+                            </div>
+                            <strong class="block font-display text-2xl {{ $unpaidActionCount > 0 ? 'text-gold' : 'text-white' }} mt-1.5 leading-none">{{ $unpaidActionCount }}</strong>
+                        </div>
+
+                        <div class="bg-dark-card border border-dark-border hover:border-emerald-500/40 rounded-xl px-4 py-3.5 transition">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-gray-400">Hadir Latihan</span>
+                                <span class="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </span>
+                            </div>
+                            <strong class="block font-display text-2xl text-emerald-400 mt-1.5 leading-none">{{ $attendanceSummary['present'] }}</strong>
+                        </div>
+
+                        <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-gray-400">Sertifikat</span>
+                                <span class="w-6 h-6 rounded-lg bg-gold/10 text-gold flex items-center justify-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+                                </span>
+                            </div>
+                            <strong class="block font-display text-2xl text-white mt-1.5 leading-none">{{ $certificates->count() }}</strong>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- Left Column: Schedules & Announcements -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Left Column: Schedules & Quick Links -->
                 <div class="lg:col-span-7 space-y-6">
                     <!-- Jadwal Latihan Sesuai Umur -->
                     <section class="bg-dark-surface border border-dark-border rounded-2xl p-6">
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                                        JADWAL LATIHAN SAYA (WIT)
-                                    </h2>
-                                    @if ($ageGroup)
-                                        <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded">
-                                            {{ $ageGroup }}
-                                        </span>
-                                    @endif
+                        <div class="flex flex-wrap items-start sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-dark-border/70">
+                            <div class="flex items-start gap-3">
+                                <span class="w-10 h-10 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0 mt-0.5">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                </span>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
+                                            JADWAL LATIHAN SAYA (WIT)
+                                        </h2>
+                                        @if ($ageGroup)
+                                            <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded">
+                                                {{ $ageGroup }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <p class="text-xs text-gray-400 mt-1.5">
+                                        {{ $ageGroup ? "Menampilkan jadwal latihan rutin khusus kelompok usia {$ageGroup}." : 'Jadwal latihan rutin Timore Soccer School.' }}
+                                    </p>
                                 </div>
-                                <p class="text-xs text-gray-400 mt-0.5">
-                                    {{ $ageGroup ? "Menampilkan jadwal latihan rutin khusus kelompok usia {$ageGroup}." : 'Jadwal latihan rutin Timore Soccer School.' }}
-                                </p>
                             </div>
-                            <button type="button" data-switch-tab="jadwal" class="text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer">
+                            <button type="button" data-switch-tab="jadwal" class="px-3 py-1.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer shrink-0">
                                 Semua Jadwal &rarr;
                             </button>
                         </div>
@@ -338,33 +375,79 @@
 
                         <div class="space-y-3">
                             @forelse ($matchingSchedules as $schedule)
-                                <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl p-4 flex items-center justify-between gap-4 transition">
-                                    <div>
-                                        <h3 class="font-bold text-sm text-white">{{ $schedule->title }}</h3>
+                                <div class="group relative bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl p-4 pl-5 flex items-center justify-between gap-4 transition">
+                                    <span class="absolute left-0 top-3 bottom-3 w-1 rounded-r bg-gold/60 group-hover:bg-gold transition"></span>
+                                    <div class="min-w-0">
+                                        <h3 class="font-bold text-sm text-white group-hover:text-gold transition truncate">{{ $schedule->title }}</h3>
                                         @php $slot = $schedule->scheduleSlot(); @endphp
-                                        <p class="text-xs text-gold mt-1">{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</p>
+                                        <p class="text-xs text-gold mt-1 flex items-center gap-1.5">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                            <span>{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</span>
+                                        </p>
                                     </div>
                                     <span class="bg-gold/10 border border-gold/30 text-gold text-[10px] font-bold uppercase px-2.5 py-1 rounded shrink-0">
                                         {{ $ageGroup ?: 'Rutin' }}
                                     </span>
                                 </div>
                             @empty
-                                <p class="text-xs text-gray-400">Belum ada jadwal khusus kelompok {{ $ageGroup }} yang tercatat.</p>
+                                <div class="bg-dark-card/60 border border-dashed border-dark-border rounded-xl p-5 text-center">
+                                    <p class="text-xs text-gray-400">Belum ada jadwal khusus kelompok {{ $ageGroup }} yang tercatat.</p>
+                                </div>
                             @endforelse
                         </div>
+                    </section>
 
+                    <!-- Akses Cepat Fitur Portal -->
+                    <section class="bg-dark-surface border border-dark-border rounded-2xl p-6">
+                        <div class="mb-4">
+                            <h2 class="font-display font-extrabold text-xl tracking-wide text-white uppercase leading-none">
+                                AKSES CEPAT PORTAL
+                            </h2>
+                            <p class="text-xs text-gray-400 mt-1">Pintasan langsung ke halaman profil, turnamen, dan sertifikat.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <button type="button" data-switch-tab="profil" class="group text-left bg-dark-card border border-dark-border hover:border-gold/50 rounded-xl p-3.5 transition cursor-pointer">
+                                <span class="w-8 h-8 rounded-lg bg-gold/10 border border-gold/30 text-gold flex items-center justify-center mb-2.5">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                </span>
+                                <span class="block text-xs font-bold text-white group-hover:text-gold transition">Profil &amp; Foto</span>
+                                <span class="block text-[11px] text-gray-400 mt-0.5">Kelola biodata siswa</span>
+                            </button>
+
+                            <button type="button" data-switch-tab="turnamen" class="group text-left bg-dark-card border border-dark-border hover:border-emerald-500/40 rounded-xl p-3.5 transition cursor-pointer">
+                                <span class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mb-2.5">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                                </span>
+                                <span class="block text-xs font-bold text-white group-hover:text-emerald-400 transition">Turnamen</span>
+                                <span class="block text-[11px] text-gray-400 mt-0.5">Agenda kejuaraan TSS</span>
+                            </button>
+
+                            <button type="button" data-switch-tab="sertifikat" class="group text-left bg-dark-card border border-dark-border hover:border-sky-500/40 rounded-xl p-3.5 transition cursor-pointer">
+                                <span class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 flex items-center justify-center mb-2.5">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                </span>
+                                <span class="block text-xs font-bold text-white group-hover:text-sky-300 transition">Sertifikat</span>
+                                <span class="block text-[11px] text-gray-400 mt-0.5">{{ $certificates->count() }} dokumen terbit</span>
+                            </button>
+                        </div>
                     </section>
                 </div>
 
-                <!-- Right Column: Payment Status, Attendance Snapshot, Quick Actions -->
+                <!-- Right Column: Payment Status, Attendance Snapshot -->
                 <div class="lg:col-span-5 space-y-6">
                     <!-- Status Pembayaran Bulanan -->
                     <section class="bg-dark-surface border border-dark-border rounded-2xl p-6">
-                        <div class="flex items-center justify-between gap-3 mb-4">
-                            <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                                STATUS PEMBAYARAN
-                            </h2>
-                            <button type="button" data-switch-tab="pembayaran" class="text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-dark-border/70">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-9 h-9 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                                </span>
+                                <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
+                                    STATUS PEMBAYARAN
+                                </h2>
+                            </div>
+                            <button type="button" data-switch-tab="pembayaran" class="px-3 py-1.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer shrink-0">
                                 Kelola Tagihan &rarr;
                             </button>
                         </div>
@@ -380,47 +463,84 @@
                                         <p class="text-[11px] text-gray-400 mt-0.5">{{ $rupiah($due->amount) }}</p>
                                     </div>
                                     @if ($due->status === 'paid')
-                                        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">Lunas</span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                            <span>Lunas</span>
+                                        </span>
                                     @elseif ($hasProof)
-                                        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Menunggu Verifikasi</span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 border border-sky-500/30 text-sky-300">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
+                                            <span>Menunggu Verifikasi</span>
+                                        </span>
                                     @else
-                                        <button type="button" data-switch-tab="pembayaran" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-gold hover:bg-amber-500/25 transition cursor-pointer">
+                                        <button type="button" data-switch-tab="pembayaran" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 border border-gold/30 text-gold hover:bg-amber-500/25 transition cursor-pointer">
                                             Unggah Bukti &rarr;
                                         </button>
                                     @endif
                                 </div>
                             @empty
-                                <p class="text-xs text-gray-400">Belum ada tagihan iuran tercatat.</p>
+                                <div class="bg-dark-card/60 border border-dashed border-dark-border rounded-xl p-4 text-center">
+                                    <p class="text-xs text-gray-400">Belum ada tagihan iuran tercatat.</p>
+                                </div>
                             @endforelse
                         </div>
                     </section>
 
                     <!-- Rekap Absensi Latihan -->
                     <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-4">
-                        <div class="flex items-center justify-between gap-3">
-                            <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                                ABSENSI LATIHAN
-                            </h2>
-                            <button type="button" data-switch-tab="absensi" class="text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer">
+                        <div class="flex items-center justify-between gap-3 pb-4 border-b border-dark-border/70">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                                </span>
+                                <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
+                                    ABSENSI LATIHAN
+                                </h2>
+                            </div>
+                            <button type="button" data-switch-tab="absensi" class="px-3 py-1.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer shrink-0">
                                 Detail Absensi &rarr;
                             </button>
                         </div>
 
+                        <div class="bg-dark-card border border-dark-border rounded-xl px-4 py-3">
+                            <div class="flex items-center justify-between text-[11px] mb-1.5">
+                                <span class="text-gray-400">Tingkat Kehadiran ({{ $attendanceSummary['total'] }} Sesi)</span>
+                                <span class="font-bold {{ $attendanceRate !== null ? 'text-emerald-400' : 'text-gray-400' }}">
+                                    {{ $attendanceRate !== null ? $attendanceRate.'%' : '0%' }}
+                                </span>
+                            </div>
+                            <div class="w-full h-1.5 bg-dark-input rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: {{ $attendanceRate ?? 0 }}%"></div>
+                            </div>
+                        </div>
+
                         <div class="grid grid-cols-2 gap-2.5 text-center">
-                            <div class="bg-dark-card border border-dark-border rounded-xl p-3">
-                                <span class="block text-[10px] font-bold uppercase text-gray-400">Hadir</span>
+                            <div class="bg-dark-card border border-emerald-500/30 rounded-xl p-3">
+                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-emerald-400">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                    <span>Hadir</span>
+                                </span>
                                 <strong class="block font-display text-2xl text-emerald-400 mt-0.5">{{ $attendanceSummary['present'] }}</strong>
                             </div>
-                            <div class="bg-dark-card border border-dark-border rounded-xl p-3">
-                                <span class="block text-[10px] font-bold uppercase text-gray-400">Izin</span>
+                            <div class="bg-dark-card border border-gold/30 rounded-xl p-3">
+                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-gold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-gold"></span>
+                                    <span>Izin</span>
+                                </span>
                                 <strong class="block font-display text-2xl text-gold mt-0.5">{{ $attendanceSummary['excused'] }}</strong>
                             </div>
-                            <div class="bg-dark-card border border-dark-border rounded-xl p-3">
-                                <span class="block text-[10px] font-bold uppercase text-gray-400">Sakit</span>
+                            <div class="bg-dark-card border border-sky-500/30 rounded-xl p-3">
+                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-sky-300">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
+                                    <span>Sakit</span>
+                                </span>
                                 <strong class="block font-display text-2xl text-sky-300 mt-0.5">{{ $attendanceSummary['sick'] }}</strong>
                             </div>
-                            <div class="bg-dark-card border border-dark-border rounded-xl p-3">
-                                <span class="block text-[10px] font-bold uppercase text-gray-400">Alpa</span>
+                            <div class="bg-dark-card border border-red-500/30 rounded-xl p-3">
+                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-red-400">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                                    <span>Alpa</span>
+                                </span>
                                 <strong class="block font-display text-2xl text-red-400 mt-0.5">{{ $attendanceSummary['absent'] }}</strong>
                             </div>
                         </div>
