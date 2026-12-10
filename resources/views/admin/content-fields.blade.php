@@ -11,13 +11,14 @@
                 $invalid = $recover && $errors->has($errorKey);
                 $description = trim(($hint ? $id.'-hint' : '').' '.($invalid ? $id.'-error' : ''));
                 $current = $value($errorKey, data_get($record ?? null, 'payload.'.$errorKey));
+                $isRequired = \App\Models\AdminContentFields::isRequired($section, $key);
             @endphp
             @if($type === 'repeat')
                 @include('admin.content-repeat')
                 @continue
             @endif
             <div class="field {{ $type === 'textarea' ? 'wide' : '' }}">
-                <label for="{{ $id }}">{{ $label }}</label>
+                <label for="{{ $id }}">{{ $label }} @if($isRequired)<span class="required-mark" aria-hidden="true">*</span>@endif</label>
                 @if($type === 'select')
                     <select id="{{ $id }}" name="content[{{ $key }}]" @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
                         <option value="">Belum ditentukan</option>
@@ -26,9 +27,9 @@
                 @elseif($type === 'textarea')
                     <textarea id="{{ $id }}" name="content[{{ $key }}]" rows="{{ $argument > 500 ? 4 : 2 }}" maxlength="{{ $argument }}" @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>{{ $current }}</textarea>
                 @elseif($type === 'money')
-                    <input id="{{ $id }}" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01" name="content[{{ $key }}]" value="{{ $current }}" @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
+                    <input id="{{ $id }}" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01" name="content[{{ $key }}]" value="{{ $current }}" @required($isRequired) @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
                 @else
-                    <input id="{{ $id }}" type="{{ $type }}" name="content[{{ $key }}]" value="{{ $current }}" @if($argument) maxlength="{{ $argument }}" @endif @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
+                    <input id="{{ $id }}" type="{{ $type }}" name="content[{{ $key }}]" value="{{ $current }}" @required($isRequired) @if($argument) maxlength="{{ $argument }}" @endif @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
                 @endif
                 @if($hint)<small id="{{ $id }}-hint" class="meta-count">{{ $hint }}</small>@endif
                 @if($invalid)<small id="{{ $id }}-error" class="field-error">{{ $errors->first($errorKey) }}</small>@endif

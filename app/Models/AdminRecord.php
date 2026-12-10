@@ -5,6 +5,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 class AdminRecord extends Model
 {
     protected $table='records';
@@ -186,19 +187,52 @@ class AdminRecord extends Model
         return hash('sha256', json_encode([$this->id, ...$labels], JSON_THROW_ON_ERROR));
     }
 
+    public const EVENT_STATUS_LABELS = [
+        'upcoming' => 'Akan Datang',
+        'ongoing' => 'Berlangsung',
+        'finished' => 'Selesai',
+        'cancelled' => 'Dibatalkan',
+    ];
+
+    /** Status kegiatan turnamen dari admin; kosong dianggap "Akan datang". */
+    public function eventStatus(): string
+    {
+        $status = data_get($this->payload, 'content.event_status');
+        return isset(self::EVENT_STATUS_LABELS[$status]) ? $status : 'upcoming';
+    }
+
+    public function eventStatusLabel(): string
+    {
+        return self::EVENT_STATUS_LABELS[$this->eventStatus()];
+    }
+
+    /** Alasan pendaftaran tim tertutup (kosong = terbuka). */
+    public function teamRegistrationBlockers(): array
+    {
+        return array_values(array_filter([
+            $this->status !== 'published' ? 'turnamen belum diterbitkan' : null,
+            $this->eventStatus() !== 'ongoing' ? 'status kegiatan belum "Berlangsung"' : null,
+        ]));
+    }
+
+    /** Aturan kolom kategori: pilihan dari admin jika diisi, selain itu isian bebas. */
+    public function teamCategoryRules(): array
+    {
+        $categories = $this->tournamentCategories();
+        return $categories !== [] ? ['required', Rule::in($categories)] : ['required', 'string', 'max:40'];
+    }
+
+    /**
+     * Pendaftaran tim terbuka jika dan hanya jika turnamen terbit dan Status kegiatan = Berlangsung.
+     * Akan datang, Selesai, Dibatalkan = tertutup.
+     */
     public function canOpenTeamRegistration(): bool
     {
-        $info = data_get($this->payload, 'content', []);
-        return $this->status === 'published' && $this->date && !in_array($info['event_status'] ?? null, ['cancelled', 'finished'], true)
-            && !empty($info['opens_on']) && !empty($info['closes_on'])
-            && $info['opens_on'] <= $info['closes_on'] && $info['closes_on'] <= $this->date->toDateString()
-            && $info['closes_on'] >= today('Asia/Jayapura')->toDateString()
-            && (float) ($info['entry_fee'] ?? 0) > 0 && $this->tournamentCategories() !== [];
+        return $this->teamRegistrationBlockers() === [];
     }
 
     public function teamRegistrationState(): string
     {
-        if (!data_get($this->payload, 'content.registration_open') || !$this->canOpenTeamRegistration()) return 'closed';
-        return data_get($this->payload, 'content.opens_on') > today('Asia/Jayapura')->toDateString() ? 'scheduled' : 'open';
+        return $this->canOpenTeamRegistration() ? 'open' : 'closed';
     }
 }

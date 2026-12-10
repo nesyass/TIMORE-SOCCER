@@ -34,9 +34,10 @@ class AdminDemoSeeder extends Seeder
                 ['Latihan taktik U-14', 'Minggu 08.00–10.00 · Lapangan B', 'active'],
             ],
             'tournaments' => [
-                ['Timore Junior Cup U-12', 'Turnamen antarsekolah bola · penyelenggara TSS', 'published', 28],
-                ['Timore Festival Bola U-10', 'Festival mini soccer · penyelenggara TSS', 'draft', 56],
-                ['Timore Friendly Series U-14', 'Turnamen persahabatan · penyelenggara TSS', 'completed', -21],
+                // Subtitle turnamen = nama lokasi/lapangan (sesuai form admin); deskripsi ada di $tournamentSummaries.
+                ['Timore Junior Cup U-12', 'Lapangan A', 'published', 28],
+                ['Timore Festival Bola U-10', 'Lapangan B', 'draft', 56],
+                ['Timore Friendly Series U-14', 'Lapangan A', 'archived', -21],
             ],
             'team-registrations' => [
                 ['SSB Garuda Muda U-12', 'Timore Junior Cup U-12 · tim eksternal', 'waiting_payment', -1],
@@ -71,10 +72,16 @@ class AdminDemoSeeder extends Seeder
             ],
         ];
 
+        $tournamentSummaries = [
+            'Timore Junior Cup U-12' => 'Turnamen antarsekolah bola kategori U-12 yang diselenggarakan Timore Soccer School.',
+            'Timore Festival Bola U-10' => 'Festival mini soccer kategori U-10 yang diselenggarakan Timore Soccer School.',
+            'Timore Friendly Series U-14' => 'Turnamen persahabatan kategori U-14 yang diselenggarakan Timore Soccer School.',
+        ];
+
         $today = today();
         $createdAt = now()->subMinutes(array_sum(array_map('count', $sections)));
 
-        DB::transaction(function () use ($sections, $today, $createdAt): void {
+        DB::transaction(function () use ($sections, $tournamentSummaries, $today, $createdAt): void {
             foreach ($sections as $section => $entries) {
                 foreach ($entries as $entry) {
                     [$title, $subtitle, $status] = $entry;
@@ -93,7 +100,15 @@ class AdminDemoSeeder extends Seeder
                             'amount' => $entry[4] ?? null,
                             'student_id' => $student?->id,
                             'billing_month' => $student ? $today->copy()->startOfMonth() : null,
-                            'payload' => ['notes' => 'Data fiktif untuk presentasi. '.($entry[5] ?? '')],
+                            'payload' => ['notes' => 'Data fiktif untuk presentasi. '.($entry[5] ?? '')]
+                                + ($section === 'tournaments' ? ['content' => [
+                                    'summary' => $tournamentSummaries[$title] ?? null,
+                                    'organizer' => 'Timore Soccer School',
+                                    'event_status' => ($dateOffset ?? 0) < 0 ? 'finished' : 'upcoming',
+                                    // Kategori & biaya wajib untuk turnamen.
+                                    'categories' => preg_match('/\bU-?\d+\b/i', $title, $age) ? strtoupper($age[0]) : 'U-10, U-12',
+                                    'entry_fee' => '250000',
+                                ]] : []),
                             'created_at' => $timestamp,
                             'updated_at' => $timestamp,
                         ]

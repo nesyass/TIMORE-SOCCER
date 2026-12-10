@@ -241,7 +241,6 @@
                                 'https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?auto=format&fit=crop&w=300&q=80',
                             ];
                             $ageGroup = $schedule->scheduleGroup() ?? '';
-                            $targetProgram = isset($studentClasses[$ageGroup]) ? $ageGroup : '';
                             $ageCaption = $ageGroup !== '' ? 'Kelas '.($studentClasses[$ageGroup] ?? $ageGroup) : 'Program pembinaan Timore Soccer School';
                             $slot = $schedule->scheduleSlot();
                             $day = $slot['day'] ? ucfirst($slot['day']) : 'Akhir Pekan';
@@ -290,10 +289,6 @@
                                     </div>
                                 </div>
                             </div>
-                            <a href="#daftar-online" onclick="selectProgram(@js($targetProgram))" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-gold hover:text-gold-hover shrink-0 self-end md:self-center transition">
-                                <span>Daftar Sesi</span>
-                                <span>&rarr;</span>
-                            </a>
                         </div>
                     @empty
                         <div class="bg-dark-card border border-dark-border rounded-xl p-6 text-center text-sm text-gray-400">
@@ -344,12 +339,8 @@
                             'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=700&q=80',
                             'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=700&q=80',
                         ];
-                        $statusBadge = match ($content['event_status'] ?? null) {
-                            'ongoing' => 'Berlangsung',
-                            'finished' => 'Selesai',
-                            'cancelled' => 'Dibatalkan',
-                            default => $tournament->teamRegistrationState() === 'open' ? 'Pendaftaran Tim Dibuka' : 'Akan Datang',
-                        };
+                        // Badge = Status kegiatan dari admin (Akan Datang / Berlangsung / Selesai / Dibatalkan).
+                        $statusBadge = $tournament->eventStatusLabel();
                     @endphp
                     <article class="bg-dark-card border border-dark-border rounded-xl overflow-hidden flex flex-col">
                         <div class="relative h-48 overflow-hidden">
@@ -408,7 +399,14 @@
                 <p class="text-xs text-gray-400">
                     Semua jadwal turnamen resmi diumumkan secara berkala oleh Sekretariat SSB Timore.
                 </p>
-                <a href="#daftar-online" class="inline-flex items-center justify-center gap-2 border border-gold/50 text-gold hover:bg-gold hover:text-black font-display font-bold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition shrink-0">
+                @php
+                    // Konteks turnamen tidak boleh mengarah ke form pendaftaran siswa.
+                    $tournamentAdminNumber = \App\Services\WhatsAppClickToChat::normalize(config('services.whatsapp.admin_number'));
+                    $tournamentContactHref = $tournamentAdminNumber
+                        ? 'https://wa.me/'.$tournamentAdminNumber.'?text='.rawurlencode('Halo Sekretariat Timore Soccer School, saya ingin bertanya tentang turnamen.')
+                        : '#turnamen';
+                @endphp
+                <a href="{{ $tournamentContactHref }}" @if($tournamentAdminNumber) target="_blank" rel="noopener noreferrer" @endif class="inline-flex items-center justify-center gap-2 border border-gold/50 text-gold hover:bg-gold hover:text-black font-display font-bold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition shrink-0">
                     <span>HUBUNGI SEKRETARIAT TURNAMEN</span>
                     <span>&rarr;</span>
                 </a>

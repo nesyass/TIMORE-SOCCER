@@ -147,7 +147,7 @@ class AdminShowcaseSeeder extends Seeder
 
         $this->saveFixture('tournaments', 'Timore Festival Bola U-10', 'Lapangan B', 'draft',
             $now->copy()->addDays(45)->toDateString(), [
-                'event_status' => 'upcoming', 'categories' => 'U-10', 'organizer' => 'Timore Soccer School',
+                'event_status' => 'upcoming', 'categories' => 'U-10', 'entry_fee' => 250000, 'organizer' => 'Timore Soccer School',
             ]);
 
         $tournament = $this->saveFixture('tournaments', 'Piala Tunas Timore', 'Lapangan A', 'published',

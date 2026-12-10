@@ -4,6 +4,16 @@ namespace App\Models;
 
 class AdminContentFields
 {
+    /** Field konten yang wajib diisi per bagian admin. */
+    private const REQUIRED = [
+        'tournaments' => ['categories', 'entry_fee'],
+    ];
+
+    public static function isRequired(string $section, string $key): bool
+    {
+        return in_array($key, self::REQUIRED[$section] ?? [], true);
+    }
+
     public static function for(string $section): array
     {
         $event = [
