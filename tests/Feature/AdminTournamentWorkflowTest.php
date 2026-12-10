@@ -20,13 +20,15 @@ class AdminTournamentWorkflowTest extends TestCase
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
         $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Piala QA', 'status' => 'draft', 'date' => '2026-12-01',
-            'payload' => ['content' => ['opens_on' => '2026-11-22', 'closes_on' => '2026-11-30', 'categories' => 'U-10, U-12', 'entry_fee' => '250000']]]);
+            'payload' => ['content' => ['opens_on' => '2026-11-22', 'closes_on' => '2026-11-30', 'categories' => 'U-10, U-12', 'entry_fee' => '250000', 'event_status' => 'ongoing']]]);
         $other = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen lain', 'status' => 'draft']);
         $url = "/admin/tournaments/{$tournament->id}";
         $fields = ['club' => 'SSB QA', 'team' => 'Garuda A', 'category' => 'U-12', 'contact_name' => 'PIC QA', 'whatsapp' => '+1 202 555 0100'];
-        $this->actingAs($admin)->post($url.'/state', ['action' => 'open'])->assertSessionHasErrors('action');
+        // Draf = tertutup; terbit + Status kegiatan "Berlangsung" = terbuka.
+        $this->actingAs($admin)->post($url.'/teams', $fields)->assertSessionHasErrors('tournament');
+        $this->post($url.'/state', ['action' => 'open'])->assertSessionHasErrors('action');
         $this->post($url.'/state', ['action' => 'publish'])->assertSessionHasNoErrors();
-        $this->post($url.'/state', ['action' => 'open'])->assertSessionHasNoErrors();
+        $this->assertSame('open', $tournament->refresh()->teamRegistrationState());
         $this->post($url.'/teams', $fields)->assertRedirect($url);
         $this->post($url.'/teams', ['team' => 'garuda   a'] + $fields)->assertSessionHasErrors('team');
         $this->post($url.'/teams', ['team' => 'Garuda B'] + $fields)->assertRedirect($url);
@@ -35,7 +37,9 @@ class AdminTournamentWorkflowTest extends TestCase
         $this->get("/admin/tournaments/{$other->id}")->assertOk()->assertDontSee('Garuda A');
         $this->post($url."/teams/{$entry->id}/review")->assertNotFound();
         $this->assertSame('waiting_payment', $entry->refresh()->status);
-        $this->post($url.'/state', ['action' => 'close'])->assertSessionHasNoErrors();
+        $tournament->refresh();
+        $tournament->forceFill(['payload' => ['content' => ['event_status' => 'finished'] + $tournament->payload['content']]])->save();
+        $this->assertSame('closed', $tournament->teamRegistrationState());
         $this->post($url.'/teams', ['team' => 'Garuda C'] + $fields)->assertSessionHasErrors('tournament');
 
         $payment = ['paid_at' => '2026-11-23T21:00', 'amount' => '250000', 'confirmed' => '1'];

@@ -2,7 +2,7 @@
 
 @php
     $state = $tournament->teamRegistrationState();
-    $configuredOpen = (bool) data_get($tournament->payload, 'content.registration_open');
+    $blockers = $tournament->teamRegistrationBlockers();
     $info = data_get($tournament->payload, 'content', []);
     $teamStatuses = ['waiting_payment' => 'Menunggu pembayaran', 'active' => 'Aktif', 'expired' => 'Kedaluwarsa'];
     $rupiah = fn ($amount) => 'Rp '.\Illuminate\Support\Number::format((float) $amount, maxPrecision: 2, locale: 'id');
@@ -25,27 +25,27 @@
                 <div><dt>Pendaftaran WIT</dt><dd>{{ $date($info['opens_on'] ?? null) }} – {{ $date($info['closes_on'] ?? null) }}</dd></div>
                 <div><dt>Biaya per tim</dt><dd>{{ isset($info['entry_fee']) ? $rupiah($info['entry_fee']) : 'Belum diatur' }}</dd></div>
                 <div><dt>Kategori</dt><dd>{{ implode(', ', $tournament->tournamentCategories()) ?: 'Belum diatur' }}</dd></div>
-                <div><dt>Status pendaftaran</dt><dd><span class="pill {{ $state === 'open' ? 'pill-success' : ($state === 'scheduled' ? 'pill-info' : '') }}">{{ ['open' => 'Terbuka', 'scheduled' => 'Terjadwal', 'closed' => 'Tertutup'][$state] }}</span></dd></div>
+                <div><dt>Status kegiatan</dt><dd>{{ $tournament->eventStatusLabel() }}</dd></div>
+                <div><dt>Status pendaftaran</dt><dd><span class="pill {{ $state === 'open' ? 'pill-success' : '' }}">{{ $state === 'open' ? 'Terbuka' : 'Tertutup' }}</span></dd></div>
             </dl>
             <div class="actions tournament-actions">
                 <button class="btn" type="button" data-open-dialog="edit-tournament">Edit detail</button>
                 <button class="btn" type="button" data-open-dialog="spotlight-{{ $tournament->id }}">Pratinjau poster</button>
-                @foreach([
-                    $tournament->status === 'published'
+                @php
+                    [$action, $label, $confirm] = $tournament->status === 'published'
                         ? ['draft', 'Jadikan draf', 'Publikasi dan pendaftaran tim baru akan ditutup. Data tim tetap tersimpan.']
-                        : ['publish', 'Terbitkan', null],
-                    $configuredOpen
-                        ? ['close', 'Tutup pendaftaran', 'Tim baru tidak bisa mendaftar. Pembayaran tim yang sudah masuk masih bisa diperiksa.']
-                        : ['open', 'Buka pendaftaran', null],
-                ] as [$action, $label, $confirm])
-                    <form method="POST" class="data-form" action="{{ route('admin.tournaments.state', $tournament) }}"
-                        @if($confirm) data-confirm-title="{{ $label }}?" data-confirm-text="{{ $confirm }}" data-confirm-action="{{ $label }}" @endif>
-                        @csrf <input type="hidden" name="action" value="{{ $action }}">
-                        <button class="btn {{ $action === 'open' ? 'primary' : '' }}" type="submit" @disabled($action === 'open' && !$tournament->canOpenTeamRegistration())>{{ $label }}</button>
-                    </form>
-                @endforeach
+                        : ['publish', 'Terbitkan', null];
+                @endphp
+                <form method="POST" class="data-form" action="{{ route('admin.tournaments.state', $tournament) }}"
+                    @if($confirm) data-confirm-title="{{ $label }}?" data-confirm-text="{{ $confirm }}" data-confirm-action="{{ $label }}" @endif>
+                    @csrf <input type="hidden" name="action" value="{{ $action }}">
+                    <button class="btn" type="submit">{{ $label }}</button>
+                </form>
             </div>
-            @if(!$configuredOpen && !$tournament->canOpenTeamRegistration())<p class="section-caption">Untuk membuka pendaftaran, terbitkan turnamen dan isi tanggal, periode pendaftaran, kategori, serta biaya per tim.</p>@endif
+            <p class="section-caption">
+                Pendaftaran tim otomatis terbuka hanya saat Status kegiatan = <strong>Berlangsung</strong>. Akan datang, Selesai, dan Dibatalkan menutup pendaftaran. Ubah lewat Edit detail.
+                @if($blockers) Saat ini tertutup karena {{ implode(', ', $blockers) }}. @endif
+            </p>
         </section>
         <section class="panel">
             <div class="panel-head"><h2>Ringkasan tim</h2></div>
@@ -115,7 +115,7 @@
     <dialog class="modal" id="add-team" aria-labelledby="add-team-heading" @if($errors->any() && old('_form') === 'add-team') data-restore-form @endif>
         <div class="modal-content">
             <h2 id="add-team-heading">Catat pendaftaran tim</h2>
-            <p>Jumlah yang ditagihkan adalah {{ $rupiah($info['entry_fee']) }}. Batas pembayaran 24 jam sejak dicatat.</p>
+            <p>@if(!empty($info['entry_fee']))Jumlah yang ditagihkan adalah {{ $rupiah($info['entry_fee']) }}.@else Biaya per tim belum diatur; nominal diisi saat konfirmasi pembayaran.@endif Batas pembayaran 24 jam sejak dicatat.</p>
             <form class="data-form" method="POST" action="{{ route('admin.tournaments.teams.store', $tournament) }}" aria-labelledby="add-team-heading">
                 @csrf <input type="hidden" name="_form" value="add-team">
                 @foreach(['club' => 'Nama SSB / klub', 'team' => 'Nama tim', 'contact_name' => 'Nama penanggung jawab', 'whatsapp' => 'Nomor WhatsApp PIC'] as $field => $label)
@@ -124,10 +124,16 @@
                         @if(old('_form') === 'add-team') @error($field)<small class="field-error">{{ $message }}</small>@enderror @endif
                     </div>
                 @endforeach
-                <div class="field wide"><label for="team-category">Kategori tim</label><select id="team-category" name="category" required>
-                    <option value="">Pilih kategori</option>
-                    @foreach($tournament->tournamentCategories() as $category)<option value="{{ $category }}" @selected(old('category') === $category)>{{ $category }}</option>@endforeach
-                </select>@if(old('_form') === 'add-team') @error('category')<small class="field-error">{{ $message }}</small>@enderror @endif</div>
+                <div class="field wide"><label for="team-category">Kategori tim</label>
+                    @if($tournament->tournamentCategories())
+                        <select id="team-category" name="category" required>
+                            <option value="">Pilih kategori</option>
+                            @foreach($tournament->tournamentCategories() as $category)<option value="{{ $category }}" @selected(old('category') === $category)>{{ $category }}</option>@endforeach
+                        </select>
+                    @else
+                        <input id="team-category" name="category" type="text" value="{{ old('_form') === 'add-team' ? old('category') : '' }}" required maxlength="40" placeholder="Contoh: U-12">
+                    @endif
+                    @if(old('_form') === 'add-team') @error('category')<small class="field-error">{{ $message }}</small>@enderror @endif</div>
                 <div class="wide form-actions"><button type="button" class="btn" data-close-dialog>Batal</button><button type="submit" class="btn primary">Catat pendaftaran</button></div>
             </form>
         </div>
