@@ -141,12 +141,14 @@ class PublicAndPortalTest extends TestCase
         $this->actingAs($admin)->post('/admin/tournaments', [
             'title' => 'Turnamen Terbit',
             'status' => 'published',
+            'content' => ['categories' => 'U-10', 'entry_fee' => '250000'],
             'cover' => UploadedFile::fake()->image('event.jpg'),
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($admin)->post('/admin/tournaments', [
             'title' => 'Turnamen Draf',
             'status' => 'draft',
+            'content' => ['categories' => 'U-10', 'entry_fee' => '250000'],
             'cover' => UploadedFile::fake()->image('draft.jpg'),
         ])->assertSessionHasNoErrors();
 
@@ -244,10 +246,20 @@ class PublicAndPortalTest extends TestCase
                     'closes_on' => now('Asia/Jayapura')->addDays(10)->toDateString(),
                     'categories' => 'U-10, U-12',
                     'entry_fee' => '250000',
-                    'registration_open' => true,
+                    'event_status' => 'ongoing',
                 ],
             ],
         ]);
+
+        $upcoming = AdminRecord::create([
+            'section' => 'tournaments', 'title' => 'Turnamen Akan Datang', 'status' => 'published',
+            'date' => now('Asia/Jayapura')->addDays(30)->toDateString(),
+            'payload' => ['content' => ['categories' => 'U-10', 'entry_fee' => '250000', 'event_status' => 'upcoming']],
+        ]);
+        $this->get("/turnamen/{$upcoming->id}")->assertOk()->assertSee('AKAN DATANG')
+            ->assertDontSee('DAFTAR TURNAMEN')->assertDontSee('id="daftar-tim"', false);
+        $this->post("/turnamen/{$upcoming->id}/daftar", ['club' => 'SSB X', 'team' => 'X', 'category' => 'U-10', 'contact_name' => 'PIC', 'whatsapp' => '081234567890'])
+            ->assertSessionHasErrors('tournament');
 
         $tournament->teamEntries()->create([
             'section' => 'team-registrations',
@@ -268,6 +280,8 @@ class PublicAndPortalTest extends TestCase
             ->assertSee('Championship 2026')
             ->assertSee('TENTANG TURNAMEN')
             ->assertSee('IKUTI TURNAMEN BERSAMA TIMORE')
+            ->assertSee('BERLANGSUNG')
+            ->assertSee('DAFTAR TURNAMEN')
             ->assertSee('KANAL RESMI')
             ->assertDontSee('JADWAL & AGENDA TURNAMEN')
             ->assertDontSee('Rahasia PIC')

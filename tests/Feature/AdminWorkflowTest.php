@@ -18,8 +18,10 @@ class AdminWorkflowTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $date = now('Asia/Jayapura')->addDays(10)->toDateString();
         $tournament = ['title' => 'Piala TSS', 'subtitle' => 'Lapangan A', 'status' => 'published', 'date' => $date];
+        $this->post('/admin/tournaments', $tournament + ['content' => ['summary' => 'Tanpa kategori dan biaya.']])
+            ->assertSessionHasErrors(['content.categories', 'content.entry_fee']);
         $this->post('/admin/tournaments', $tournament + ['content' => [
-            'summary' => 'Turnamen sepak bola kelompok usia.',
+            'summary' => 'Turnamen sepak bola kelompok usia.', 'categories' => 'U-10, U-12', 'entry_fee' => '250000',
         ]])->assertSessionHasNoErrors();
         $this->post('/admin/coaches', ['title' => 'Pelatih QA', 'status' => 'active', 'content' => [
             'visibility' => 'published', 'career' => [['role' => 'Asisten pelatih', 'organization' => 'Klub QA', 'period' => '2026']],
@@ -32,7 +34,7 @@ class AdminWorkflowTest extends TestCase
             ->assertSee('Kompetisi QA')->assertSee('Penghargaan sportivitas.')->assertSee('U12')
             ->assertDontSee('Daftar Prestasi')->assertDontSee('Tampilan daftar')->assertDontSee('Peringkat atau penghargaan');
         $this->post('/admin/tournaments', ['title' => 'Turnamen QA', 'status' => 'draft', 'date' => $date,
-            'content' => ['opens_on' => $date, 'closes_on' => '2000-01-01']])->assertSessionHasErrors('content.closes_on');
+            'content' => ['opens_on' => $date, 'closes_on' => '2000-01-01', 'categories' => 'U-10', 'entry_fee' => '250000']])->assertSessionHasErrors('content.closes_on');
         $this->get('/admin/tournaments')->assertOk()->assertSee('Turnamen sepak bola kelompok usia.')
             ->assertSee('Tanggal turnamen')->assertDontSee('Jam mulai')->assertDontSee('Tanggal selesai');
         $this->get('/admin/tournaments?view=table')->assertOk()->assertSee('Piala TSS');
@@ -79,7 +81,8 @@ class AdminWorkflowTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create(['is_admin' => true]);
-        $fields = ['title' => 'Timore QA Cup', 'status' => 'published', 'date' => '2026-12-20'];
+        $fields = ['title' => 'Timore QA Cup', 'status' => 'published', 'date' => '2026-12-20',
+            'content' => ['categories' => 'U-12', 'entry_fee' => '250000']];
 
         $this->actingAs($admin)->post('/admin/tournaments', $fields + ['cover' => UploadedFile::fake()->image('cover.jpg')])
             ->assertSessionHasNoErrors();
