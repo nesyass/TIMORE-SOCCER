@@ -271,7 +271,7 @@ class AdminController extends \App\Http\Controllers\Controller
                         }
                         continue;
                     }
-                    $contentRules['content.'.$key] = ['nullable', ...match ($type) {
+                    $contentRules['content.'.$key] = [AdminContentFields::isRequired($section, $key) ? 'required' : 'nullable', ...match ($type) {
                         'select' => [Rule::in(array_keys($argument))],
                         'date' => ['date_format:Y-m-d', 'after_or_equal:1000-01-01'],
                         'url' => ['url:http,https', 'max:'.$argument],
@@ -314,7 +314,11 @@ class AdminController extends \App\Http\Controllers\Controller
                     'remove_cover' => $supportsCover ? ['nullable', 'boolean'] : ['prohibited'],
                     'content' => $contentFields ? ['nullable', 'array:'.implode(',', array_keys($contentFields))] : ['prohibited'],
                     ...$contentRules,
-                ], ['group.required' => 'Pilih kelas usia.', 'group.in' => 'Pilih kelas yang masih aktif.']);
+                ], [
+                    'group.required' => 'Pilih kelas usia.', 'group.in' => 'Pilih kelas yang masih aktif.',
+                    'content.categories.required' => 'Kategori tim wajib diisi. Contoh: U-10, U-12.',
+                    'content.entry_fee.required' => 'Biaya pendaftaran per tim wajib diisi.',
+                ]);
 
                 if ($section === 'certificates') {
                     $studentId = array_key_exists('student_id', $data) ? $data['student_id'] : $record->student_id;
@@ -342,9 +346,6 @@ class AdminController extends \App\Http\Controllers\Controller
                 $dateFields = array_intersect_key($data['content'] ?? [], array_flip(['opens_on', 'closes_on']));
                 if ($section === 'tournaments' && (array_key_exists('date', $data) || $dateFields)) {
                     $this->validateTournamentDates($date, $payload['content'] ?? []);
-                }
-                if ($section === 'tournaments' && $data['status'] !== 'published') {
-                    $payload['content']['registration_open'] = false;
                 }
                 if ($request->hasFile('cover')) {
                     $newCover = $request->file('cover')->store('record-covers', 'local');

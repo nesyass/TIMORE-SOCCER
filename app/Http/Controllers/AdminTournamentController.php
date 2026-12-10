@@ -39,26 +39,16 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
 
     public function updateState(Request $request, int $id)
     {
-        $action = $request->validate(['action' => ['required', Rule::in(['publish', 'draft', 'open', 'close'])]])['action'];
+        // Buka/tutup pendaftaran tim kini mengikuti Status kegiatan (Berlangsung = dibuka).
+        $action = $request->validate(['action' => ['required', Rule::in(['publish', 'draft'])]])['action'];
         DB::transaction(function () use ($id, $action) {
             $tournament = AdminRecord::where('section', 'tournaments')->lockForUpdate()->findOrFail($id);
-            $content = data_get($tournament->payload, 'content', []);
-            if ($action === 'open' && (!$tournament->canOpenTeamRegistration())) {
-                throw ValidationException::withMessages(['action' => 'Terbitkan turnamen dan lengkapi tanggal, kategori, periode pendaftaran, dan biaya sebelum membuka pendaftaran.']);
-            }
-            if ($action === 'publish') $tournament->status = 'published';
-            if ($action === 'draft') $tournament->status = 'draft';
-            if (in_array($action, ['open', 'close', 'draft'], true)) {
-                $content['registration_open'] = $action === 'open';
-            }
-            $tournament->payload = [...($tournament->payload ?? []), 'content' => $content];
+            $tournament->status = $action === 'publish' ? 'published' : 'draft';
             $tournament->save();
         });
         return back()->with('success', match ($action) {
             'publish' => 'Turnamen diterbitkan.',
             'draft' => 'Turnamen disimpan sebagai draf dan pendaftaran ditutup.',
-            'open' => 'Pendaftaran diaktifkan sesuai periode yang ditetapkan.',
-            'close' => 'Pendaftaran tim baru ditutup. Pembayaran tim yang sudah masuk tetap bisa ditinjau.',
         });
     }
 
@@ -72,7 +62,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             $data = $request->validate([
                 'club' => ['required', 'string', 'max:120'],
                 'team' => ['required', 'string', 'max:120'],
-                'category' => ['required', Rule::in($tournament->tournamentCategories())],
+                'category' => $tournament->teamCategoryRules(),
                 'contact_name' => ['required', 'string', 'max:120'],
                 'whatsapp' => WhatsAppClickToChat::numberRules(),
             ]);

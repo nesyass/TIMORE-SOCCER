@@ -99,7 +99,12 @@ class AdminPresentationSeeder extends Seeder
                         : 'Simulasi Timore';
                     AdminRecord::firstOrCreate(['section' => $section, 'title' => $title, 'subtitle' => $subtitle], [
                         'status' => $status, 'date' => $now->copy()->addDays(3 + $index * 4)->toDateString(),
-                        'payload' => ['notes' => 'Data fiktif untuk presentasi.'],
+                        'payload' => ['notes' => 'Data fiktif untuk presentasi.']
+                            // Kategori & biaya wajib untuk turnamen.
+                            + ($section === 'tournaments' ? ['content' => [
+                                'categories' => preg_match('/\bU-?\d+\b/i', $title, $age) ? strtoupper($age[0]) : 'U-10, U-12',
+                                'entry_fee' => '250000',
+                            ]] : []),
                     ]);
                 }
             }

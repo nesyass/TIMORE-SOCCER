@@ -9,12 +9,8 @@
         : 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=1600&q=80';
     $aboutImage = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=900&q=80';
 
-    $statusBadge = match ($content['event_status'] ?? null) {
-        'ongoing' => 'BERLANGSUNG',
-        'finished' => 'SELESAI',
-        'cancelled' => 'DIBATALKAN',
-        default => $regState === 'open' ? 'PENDAFTARAN DIBUKA' : 'AKAN DATANG',
-    };
+    // Badge = Status kegiatan dari admin, sama dengan kartu di landing page.
+    $statusBadge = mb_strtoupper($tournament->eventStatusLabel());
 
     $words = preg_split('/\s+/u', trim($tournament->title)) ?: [$tournament->title];
     $splitAt = count($words) > 2 ? (int) ceil(count($words) / 2) : (count($words) === 2 ? 1 : 1);
@@ -129,9 +125,12 @@
 
             <!-- Right Actions -->
             <div class="flex items-center gap-2 shrink-0">
-                <a href="{{ url('/#daftar-online') }}" class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-[11px] xl:text-xs tracking-wider uppercase px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg transition shadow-[0_4px_16px_rgba(246,185,38,0.25)]">
-                    DAFTAR ONLINE
-                </a>
+                {{-- Di halaman turnamen, CTA header membuka form pendaftaran tim (bukan form siswa), hanya saat dibuka. --}}
+                @if ($regState === 'open')
+                    <a href="#daftar-tim" data-open-team-form class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-[11px] xl:text-xs tracking-wider uppercase px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg transition shadow-[0_4px_16px_rgba(246,185,38,0.25)]">
+                        DAFTAR TURNAMEN
+                    </a>
+                @endif
                 <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -312,27 +311,34 @@
                 </h2>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1.5 max-w-xl leading-relaxed">
                     @if ($regState === 'open')
-                        Pendaftaran tim dari sekolah sepak bola (SSB) dan klub luar sedang dibuka untuk kategori {{ implode(', ', $categories) }}.
+                        Pendaftaran tim dari sekolah sepak bola (SSB) dan klub luar sedang dibuka{{ $categories ? ' untuk kategori '.implode(', ', $categories) : '' }}.
                         @if ($entryFee) Biaya pendaftaran {{ $entryFee }} per tim (pembayaran manual via panitia). @endif
-                    @elseif ($regState === 'scheduled')
-                        Pendaftaran tim dijadwalkan dibuka mulai {{ $opensOn }}. Siapkan data tim dan penanggung jawab SSB Anda sebelum kuota terpenuhi.
                     @else
-                        Pendaftaran tim untuk turnamen ini sedang ditutup. Silakan hubungi panitia atau cek agenda turnamen lainnya.
+                        @switch($tournament->eventStatus())
+                            @case('upcoming')
+                                Turnamen ini akan datang. Pendaftaran tim dibuka saat turnamen berstatus berlangsung. Siapkan data tim dan penanggung jawab SSB Anda.
+                                @break
+                            @case('finished')
+                                Turnamen ini telah selesai. Terima kasih kepada seluruh tim yang telah berpartisipasi.
+                                @break
+                            @case('cancelled')
+                                Turnamen ini dibatalkan. Silakan hubungi panitia atau cek agenda turnamen lainnya.
+                                @break
+                            @default
+                                Pendaftaran tim untuk turnamen ini sedang ditutup. Silakan hubungi panitia atau cek agenda turnamen lainnya.
+                        @endswitch
                     @endif
                 </p>
             </div>
+            {{-- Tombol hanya muncul saat pendaftaran tim dibuka, dan membuka form pendaftaran tim (bukan form siswa). --}}
             @if ($regState === 'open')
                 <button type="button" id="toggleTeamFormBtn" class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs sm:text-sm tracking-wider uppercase px-6 py-3.5 rounded-lg transition shadow-[0_4px_20px_rgba(246,185,38,0.28)] shrink-0 cursor-pointer">
                     DAFTAR TURNAMEN &rarr;
                 </button>
-            @else
-                <a href="{{ url('/#daftar-online') }}" class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs sm:text-sm tracking-wider uppercase px-6 py-3.5 rounded-lg transition shadow-[0_4px_20px_rgba(246,185,38,0.28)] shrink-0">
-                    DAFTAR TURNAMEN &rarr;
-                </a>
             @endif
         </section>
 
-        <!-- Form Pendaftaran Tim Eksternal (muncul jika pendaftaran terbuka) -->
+        <!-- Form Pendaftaran Tim Eksternal (hanya saat pendaftaran dibuka) -->
         @if ($regState === 'open')
             <section id="daftar-tim" class="{{ $showTeamForm ? '' : 'hidden' }} bg-dark-surface border border-gold/40 rounded-2xl p-6 sm:p-8">
                 <h3 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mb-1">
@@ -370,12 +376,16 @@
                     </div>
                     <div>
                         <label for="category" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">KATEGORI PERTANDINGAN</label>
-                        <select id="category" name="category" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold">
-                            <option value="">Pilih kategori</option>
-                            @foreach ($categories as $cat)
-                                <option value="{{ $cat }}" @selected(old('category') === $cat)>{{ $cat }}</option>
-                            @endforeach
-                        </select>
+                        @if ($categories)
+                            <select id="category" name="category" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold">
+                                <option value="">Pilih kategori</option>
+                                @foreach ($categories as $cat)
+                                    <option value="{{ $cat }}" @selected(old('category') === $cat)>{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                        @else
+                            <input id="category" name="category" type="text" value="{{ old('category') }}" required maxlength="40" placeholder="Contoh: U-12" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">
+                        @endif
                     </div>
                     <div>
                         <label for="contact_name" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">NAMA PENANGGUNG JAWAB (PIC)</label>
@@ -415,13 +425,16 @@
                 });
             }
 
-            const toggleTeamBtn = document.getElementById('toggleTeamFormBtn');
             const teamFormSection = document.getElementById('daftar-tim');
-            if (toggleTeamBtn && teamFormSection) {
-                toggleTeamBtn.addEventListener('click', () => {
+            if (teamFormSection) {
+                const openTeamForm = (event) => {
+                    event?.preventDefault();
                     teamFormSection.classList.remove('hidden');
                     teamFormSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                });
+                };
+                document.querySelectorAll('#toggleTeamFormBtn, [data-open-team-form]')
+                    .forEach(trigger => trigger.addEventListener('click', openTeamForm));
+                if (location.hash === '#daftar-tim') openTeamForm();
             }
         });
     </script>

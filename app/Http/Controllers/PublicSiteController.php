@@ -25,9 +25,13 @@ class PublicSiteController extends Controller
             ->limit(6)
             ->get();
 
+        // Turnamen mendatang lebih dulu (terdekat di depan), lalu yang sudah lewat (terbaru di depan),
+        // supaya turnamen baru yang dipublikasikan admin tidak tergeser oleh turnamen lama.
         $tournaments = AdminRecord::where('section', 'tournaments')
             ->where('status', 'published')
-            ->orderBy('date')
+            ->orderByRaw('CASE WHEN date IS NULL THEN 2 WHEN date >= ? THEN 0 ELSE 1 END', [$today])
+            ->orderByRaw('CASE WHEN date >= ? THEN date END ASC', [$today])
+            ->orderByDesc('date')
             ->orderByDesc('id')
             ->limit(6)
             ->get();
@@ -110,7 +114,7 @@ class PublicSiteController extends Controller
             $data = $request->validate([
                 'club' => ['required', 'string', 'max:120'],
                 'team' => ['required', 'string', 'max:120'],
-                'category' => ['required', Rule::in($tournament->tournamentCategories())],
+                'category' => $tournament->teamCategoryRules(),
                 'contact_name' => ['required', 'string', 'max:120'],
                 'whatsapp' => WhatsAppClickToChat::numberRules(),
             ], [
