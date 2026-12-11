@@ -1,75 +1,186 @@
 (() => {
-    const system = window.matchMedia('(prefers-color-scheme: dark)');
-    const key = 'timore-theme';
-    const read = () => {
-        try {
-            const value = localStorage.getItem(key);
-            return ['light', 'dark', 'system'].includes(value) ? value : 'dark';
-        } catch {
-            return 'dark';
-        }
-    };
-    function applyTheme() {
-        const theme = choice === 'system'
-            ? (system.matches ? 'dark' : 'light')
-            : choice;
-        document.documentElement.dataset.theme = theme;
-        const dark = theme === 'dark';
-        toggles.forEach((toggle) => {
-            toggle.setAttribute('aria-pressed', String(dark));
-            toggle.title = dark ? 'Gunakan mode terang' : 'Gunakan mode gelap';
-        });
-    }
-    let choice = read();
-    let toggles = [];
-    applyTheme();
-    system.addEventListener('change', applyTheme);
-    window.addEventListener('storage', (event) => {
-        if (event.key !== key && event.key !== null) return;
-        choice = read();
-        applyTheme();
-    });
-
     document.addEventListener('DOMContentLoaded', () => {
-        document.querySelectorAll('[data-attendance-search]').forEach((section) => {
-            const form = section.querySelector('[data-attendance-search-form]');
-            const input = form.querySelector('input');
-            const rows = section.querySelectorAll('[data-attendance-row]');
-            form.hidden = false;
-            function filterRows() {
-                const term = input.value.trim().toLocaleLowerCase('id');
-                let count = 0;
-                rows.forEach((row) => {
-                    row.hidden = !row.querySelector('[data-attendance-name]').textContent.toLocaleLowerCase('id').includes(term);
-                    if (!row.hidden) count++;
+        function initializeContent(scope) {
+            scope.querySelectorAll('[data-attendance-search]').forEach((section) => {
+                const form = section.querySelector('[data-attendance-search-form]');
+                const input = form.querySelector('input');
+                const rows = section.querySelectorAll('[data-attendance-row]');
+                form.hidden = false;
+                function filterRows() {
+                    const term = input.value.trim().toLocaleLowerCase('id');
+                    let count = 0;
+                    rows.forEach((row) => {
+                        row.hidden = !row.querySelector('[data-attendance-name]').textContent.toLocaleLowerCase('id').includes(term);
+                        if (!row.hidden) count++;
+                    });
+                    section.querySelector('[data-attendance-empty]').hidden = count !== 0;
+                    section.querySelector('[data-attendance-results]').textContent = count + ' siswa ditemukan.';
+                }
+                form.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    filterRows();
                 });
-                section.querySelector('[data-attendance-empty]').hidden = count !== 0;
-                section.querySelector('[data-attendance-results]').textContent = count + ' siswa ditemukan.';
-            }
-            form.addEventListener('submit', (event) => {
-                event.preventDefault();
-                filterRows();
+                input.addEventListener('input', filterRows);
             });
-            input.addEventListener('input', () => {
-                if (!input.value) filterRows();
-            });
-        });
 
-        const classNav = document.querySelector('.student-class-nav');
-        const selectedClass = classNav?.querySelector('[aria-current="page"]');
-        if (selectedClass) {
-            const navBounds = classNav.getBoundingClientRect();
-            const tabBounds = selectedClass.getBoundingClientRect();
-            if (tabBounds.right > navBounds.right) classNav.scrollLeft += tabBounds.right - navBounds.right;
+            const classNav = scope.querySelector('.student-class-nav');
+            const selectedClass = classNav?.querySelector('[aria-current="page"]');
+            if (selectedClass) {
+                const navBounds = classNav.getBoundingClientRect();
+                const tabBounds = selectedClass.getBoundingClientRect();
+                if (tabBounds.right > navBounds.right) classNav.scrollLeft += tabBounds.right - navBounds.right;
+            }
+
+            scope.querySelectorAll('[data-upload]').forEach((area) => {
+                const input = area.querySelector('input[type="file"]');
+                const image = area.querySelector('img');
+                const error = area.querySelector('[data-upload-error]');
+                const original = image.getAttribute('src');
+                const remove = area.querySelector('input[type="checkbox"]');
+                const clear = area.querySelector('[data-upload-clear]');
+                const acceptedTypes = input.accept.split(',');
+                const fileTypeLabel = acceptedTypes.includes('application/pdf') ? 'JPG, PNG, WebP, atau PDF' : 'JPG, PNG, atau WebP';
+                const storedLimit = Number(area.dataset.uploadStoredKb ?? 2048) * 1024;
+                const sourceMb = Number(area.dataset.uploadSourceMb ?? 2);
+                const edge = Number(area.dataset.uploadEdge ?? 0);
+                const sizeLabel = bytes => new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2}).format(bytes / 1048576) + ' MB';
+                const statusId = input.id + '-upload-feedback';
+                error.id = statusId;
+                input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), statusId].filter(Boolean).join(' '));
+                let preview;
+                let selected = 0;
+
+                function renderPreview(file, message = '', state = 'error') {
+                    if (preview) URL.revokeObjectURL(preview);
+                    input.setCustomValidity(state === 'ready' ? '' : message);
+                    if (message && state === 'error') input.setAttribute('aria-invalid', 'true');
+                    else input.removeAttribute('aria-invalid');
+                    error.classList.toggle('field-error', state === 'error');
+                    error.classList.toggle('meta-count', state !== 'error');
+                    error.textContent = message;
+                    clear.hidden = !input.files.length;
+                    preview = file?.type.startsWith('image/') ? URL.createObjectURL(file) : null;
+                    if (preview && remove) remove.checked = false;
+                    const source = preview ?? original;
+                    if (source) image.src = source;
+                    else image.removeAttribute('src');
+                    image.hidden = !source;
+                }
+
+                async function updatePreview() {
+                    const version = ++selected;
+                    let file = input.files[0];
+                    if (!file) { renderPreview(null); return; }
+                    if (file.type && !acceptedTypes.includes(file.type)) {
+                        renderPreview(null, `Format file belum didukung. Pilih ${fileTypeLabel}.`);
+                        return;
+                    }
+                    if (file.size > sourceMb * 1024 * 1024) {
+                        renderPreview(null, `Ukuran file ${sizeLabel(file.size)}. Batasnya ${sourceMb} MB. Kecilkan file atau pilih yang lain.`);
+                        return;
+                    }
+                    if (!edge) { renderPreview(file, `File siap disimpan (${sizeLabel(file.size)}).`, 'ready'); return; }
+
+                    const sourceSize = file.size;
+                    renderPreview(null, `Menyiapkan foto ${sizeLabel(sourceSize)}. Tunggu sampai foto siap disimpan.`, 'processing');
+                    const url = URL.createObjectURL(file);
+                    try {
+                        const photo = new Image();
+                        photo.src = url;
+                        await photo.decode();
+                        if (version !== selected) return;
+                        const longest = Math.max(photo.naturalWidth, photo.naturalHeight);
+                        if (longest > edge || file.size > storedLimit) {
+                            const canvas = document.createElement('canvas');
+                            const scale = Math.min(1, edge / longest);
+                            canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+                            canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+                            const context = canvas.getContext('2d');
+                            context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+                            const encode = (type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
+                            let mime = 'image/webp';
+                            let resized;
+                            for (const quality of [0.86, 0.72, 0.55]) {
+                                resized = await encode(mime, quality);
+                                if (version !== selected) return;
+                                if (mime === 'image/webp' && resized?.type !== mime) {
+                                    mime = 'image/jpeg';
+                                    context.globalCompositeOperation = 'destination-over';
+                                    context.fillStyle = '#fff';
+                                    context.fillRect(0, 0, canvas.width, canvas.height);
+                                    resized = await encode(mime, quality);
+                                }
+                                if (version !== selected) return;
+                                if (resized?.type === mime && resized.size <= storedLimit) break;
+                            }
+                            if (!resized || resized.type !== mime || resized.size > storedLimit) {
+                                throw new Error('Unable to compress photo');
+                            }
+                            file = new File([resized], mime === 'image/webp' ? 'foto.webp' : 'foto.jpg', {type: mime});
+                            const transfer = new DataTransfer();
+                            transfer.items.add(file);
+                            input.files = transfer.files;
+                        }
+                        const message = file.size !== sourceSize
+                            ? `Foto siap disimpan. Ukuran diperkecil dari ${sizeLabel(sourceSize)} menjadi ${sizeLabel(file.size)}.`
+                            : `Foto siap disimpan (${sizeLabel(file.size)}).`;
+                        renderPreview(file, message, 'ready');
+                    } catch {
+                        if (version === selected) renderPreview(null, 'Foto tidak bisa disiapkan. Coba foto lain atau pilih JPG, PNG, atau WebP maksimal 2 MB.');
+                    } finally {
+                        URL.revokeObjectURL(url);
+                    }
+                }
+
+                input.addEventListener('change', updatePreview);
+                clear.addEventListener('click', () => {
+                    input.value = '';
+                    updatePreview();
+                    input.focus();
+                });
+                area.addEventListener('dragover', (event) => {
+                    if (!event.dataTransfer.types.includes('Files')) return;
+                    event.preventDefault();
+                    area.classList.add('drag-over');
+                });
+                area.addEventListener('dragleave', (event) => {
+                    if (!area.contains(event.relatedTarget)) area.classList.remove('drag-over');
+                });
+                area.addEventListener('drop', (event) => {
+                    event.preventDefault();
+                    area.classList.remove('drag-over');
+                    if (event.dataTransfer.files.length !== 1) {
+                        error.textContent = 'Seret satu file saja.';
+                        return;
+                    }
+                    input.files = event.dataTransfer.files;
+                    updatePreview();
+                });
+            });
+
+            const groupPayment = scope.querySelector('[data-dues-group]');
+            if (groupPayment) {
+                const total = groupPayment.querySelector('[data-dues-total]');
+                const updateTotal = () => {
+                    const cents = [...groupPayment.querySelectorAll('[data-dues-amount]:checked')]
+                        .reduce((sum, input) => sum + Number(input.dataset.duesAmount), 0);
+                    total.textContent = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'}).format(cents / 100);
+                };
+                groupPayment.addEventListener('change', updateTotal);
+                updateTotal();
+            }
+
         }
 
-        const menus = Array.from(document.querySelectorAll('[data-admin-menu]'));
-        if (menus.length) {
+        initializeContent(document);
+        document.addEventListener('admin:content-updated', (event) => initializeContent(event.detail));
+
+        if (document.querySelector('[data-admin-content]')) {
             let openMenu;
             const gap = 8;
             function positionMenu() {
                 const panel = openMenu?.querySelector('.action-menu-panel');
-                if (!panel) return;
+                if (!panel || !openMenu.isConnected) return;
                 const trigger = openMenu.querySelector('summary').getBoundingClientRect();
                 const viewport = document.documentElement;
                 const table = openMenu.closest('.table-wrap')?.getBoundingClientRect();
@@ -92,7 +203,9 @@
                 panel.style.setProperty('--menu-top', `${opensUp ? trigger.top - gap - panel.offsetHeight : trigger.bottom + gap}px`);
             }
 
-            menus.forEach((menu) => menu.addEventListener('toggle', () => {
+            document.addEventListener('toggle', (event) => {
+                const menu = event.target;
+                if (!menu.matches('[data-admin-menu]')) return;
                 if (menu.open) {
                     if (openMenu && openMenu !== menu) openMenu.open = false;
                     openMenu = menu;
@@ -100,16 +213,14 @@
                 } else if (openMenu === menu) {
                     openMenu = undefined;
                 }
-            }));
+            }, true);
             document.addEventListener('click', (event) => {
-                menus.forEach((menu) => {
-                    if (menu.open && !menu.contains(event.target)) menu.open = false;
-                });
+                if (openMenu?.open && !openMenu.contains(event.target)) openMenu.open = false;
             });
             document.addEventListener('keydown', (event) => {
                 if (event.key !== 'Escape') return;
                 const dialog = event.target.closest('dialog');
-                const menu = menus.find((item) => item.open && item.closest('dialog') === dialog);
+                const menu = openMenu?.open && openMenu.closest('dialog') === dialog ? openMenu : null;
                 if (!menu) return;
                 if (menu.contains(event.target)) menu.querySelector('summary').focus();
                 menu.open = false;
@@ -119,62 +230,6 @@
             document.addEventListener('scroll', positionMenu, { capture: true, passive: true });
         }
 
-        document.querySelectorAll('[data-upload]').forEach((area) => {
-            const input = area.querySelector('input[type="file"]');
-            const image = area.querySelector('img');
-            const error = area.querySelector('[data-upload-error]');
-            const original = image.getAttribute('src');
-            const remove = area.querySelector('input[type="checkbox"]');
-            const clear = area.querySelector('[data-upload-clear]');
-            const acceptedTypes = input.accept.split(',');
-            const fileTypeLabel = acceptedTypes.includes('application/pdf') ? 'JPG, PNG, WebP, atau PDF' : 'JPG, PNG, atau WebP';
-            let preview;
-
-            function updatePreview() {
-                if (preview) URL.revokeObjectURL(preview);
-                const file = input.files[0];
-                const invalid = file && (
-                    (file.type && !acceptedTypes.includes(file.type)) || file.size > 2 * 1024 * 1024
-                );
-                const message = invalid ? `Pilih file ${fileTypeLabel} maksimal 2 MB.` : '';
-                input.setCustomValidity(message);
-                error.textContent = message;
-                clear.hidden = !file;
-                preview = !invalid && file?.type.startsWith('image/') ? URL.createObjectURL(file) : null;
-                if (preview && remove) remove.checked = false;
-                const source = preview ?? original;
-                if (source) image.src = source;
-                else image.removeAttribute('src');
-                image.hidden = !source;
-            }
-
-            input.addEventListener('change', updatePreview);
-            clear.addEventListener('click', () => {
-                input.value = '';
-                updatePreview();
-                input.focus();
-            });
-            area.addEventListener('dragover', (event) => {
-                if (!event.dataTransfer.types.includes('Files')) return;
-                event.preventDefault();
-                area.classList.add('drag-over');
-            });
-            area.addEventListener('dragleave', (event) => {
-                if (!area.contains(event.relatedTarget)) area.classList.remove('drag-over');
-            });
-            area.addEventListener('drop', (event) => {
-                event.preventDefault();
-                area.classList.remove('drag-over');
-                if (event.dataTransfer.files.length !== 1) {
-                    error.textContent = 'Seret satu file saja.';
-                    return;
-                }
-                input.files = event.dataTransfer.files;
-                updatePreview();
-            });
-        });
-
-        const confirmation = document.querySelector('#confirm-action');
         let pendingForm = null;
         const submitStatus = document.createElement('div');
         submitStatus.className = 'sr-only';
@@ -237,6 +292,7 @@
         });
 
         document.querySelector('dialog[data-restore-form]')?.showModal();
+
         document.querySelector('dialog[open] [aria-invalid="true"]')?.focus();
 
         document.addEventListener('submit', (event) => {
@@ -245,6 +301,7 @@
                 event.preventDefault();
                 return;
             }
+            const confirmation = document.querySelector('#confirm-action');
             if (confirmation && form.hasAttribute('data-confirm-title') && form !== pendingForm) {
                 event.preventDefault();
                 const button = document.querySelector('#confirm-button');
@@ -269,10 +326,11 @@
             submitStatus.textContent = form.method === 'get' ? 'Memuat hasil…' : 'Memproses…';
         });
 
-        confirmation?.addEventListener('close', () => {
-            if (confirmation.returnValue === 'confirm') pendingForm?.requestSubmit(pendingForm.querySelector('button[type="submit"]'));
+        document.addEventListener('close', (event) => {
+            if (event.target.id !== 'confirm-action') return;
+            if (event.target.returnValue === 'confirm') pendingForm?.requestSubmit(pendingForm.querySelector('button[type="submit"]'));
             pendingForm = null;
-        });
+        }, true);
 
         window.addEventListener('pageshow', () => {
             submitStatus.textContent = '';
@@ -288,17 +346,6 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-        toggles = Array.from(document.querySelectorAll('[data-theme-toggle]'));
-        applyTheme();
-        toggles.forEach((toggle) => {
-            toggle.hidden = false;
-            toggle.addEventListener('click', () => {
-                choice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-                applyTheme();
-                try { localStorage.setItem(key, choice); } catch {}
-            });
-        });
-
         const drawer = document.querySelector('#navigation-drawer');
         const launcher = document.querySelector('#navigation-launcher');
         if (!drawer || !launcher) return;

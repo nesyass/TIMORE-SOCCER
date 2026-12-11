@@ -13,15 +13,13 @@
             ['Presensi Latihan', 'clipboard-check', ['attendances' => 'Presensi Latihan']],
             ['Turnamen TSS', 'trophy', ['tournaments' => 'Turnamen TSS']],
             ['Prestasi', 'award', ['achievements' => 'Prestasi']],
-            ['Sertifikat', 'certificate', ['certificates' => 'Daftar sertifikat']],
             ['Keuangan', 'wallet', ['cashbook' => 'Buku kas', 'dues' => 'Iuran siswa']],
         ];
         $current = match (true) {
             request()->routeIs('admin.registrations.payment-settings', 'admin.registrations.payment-instructions') => 'registrations',
-            request()->routeIs('admin.dues') => 'dues',
+            request()->routeIs('admin.dues', 'admin.dues.*') => 'dues',
             request()->routeIs('admin.attendances.index') => 'attendances',
             request()->routeIs('admin.students.classes') => 'students',
-            request()->routeIs('admin.certificates.overview', 'admin.tournaments.certificates.*') => 'certificates',
             request()->routeIs('admin.tournaments.show') => 'tournaments',
             default => request()->route('section'),
         };
@@ -29,7 +27,7 @@
     @foreach ($groups as [$group, $icon, $links])
         @if (count($links) === 1)
             @php($slug = array_key_first($links))
-            @php($url = match ($slug) { 'attendances' => route('admin.attendances.index'), 'certificates' => route('admin.certificates.overview'), default => route('admin.index', $slug) })
+            @php($url = match ($slug) { 'attendances' => route('admin.attendances.index'), default => route('admin.index', $slug) })
             <a href="{{ $url }}" class="nav-item {{ $current === $slug ? 'active' : '' }}" @if($current === $slug) aria-current="page" @endif><x-admin.icon :name="$icon" /> {{ $group }}</a>
         @else
             <details @if(isset($links[$current])) open @endif>

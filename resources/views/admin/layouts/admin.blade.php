@@ -21,7 +21,7 @@
         </div>
     </dialog>
     <main class="main" id="main-content" tabindex="-1">
-        <div class="content">
+        <div class="content" data-admin-content>
             <header class="page-heading">
                 <div class="page-heading-title">
                     @hasSection('header-return')

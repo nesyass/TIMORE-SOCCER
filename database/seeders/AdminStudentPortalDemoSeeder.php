@@ -48,16 +48,6 @@ class AdminStudentPortalDemoSeeder extends Seeder
             );
         }
 
-        AdminRecord::firstOrCreate(
-            ['section' => 'certificates', 'status' => 'published', 'title' => $student->title],
-            [
-                'student_id' => $student->id,
-                'subtitle' => 'Sertifikat Partisipasi Timore Grassroots Series U-10',
-                'date' => '2026-11-20',
-                'payload' => ['notes' => 'Diterbitkan resmi oleh Timore Soccer School.'],
-            ]
-        );
-
         if ($account = $student->account) {
             $account->forceFill([
                 'password' => 'SiswaTimore2026!',

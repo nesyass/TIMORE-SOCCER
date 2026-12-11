@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdminRecord;
 use App\Models\RegistrationPaymentSetting;
 use Illuminate\Http\Request;
+use App\Support\UploadLimits;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
@@ -15,17 +16,15 @@ class AdminManualPayment
 {
     public static function confirm(Request $request, AdminRecord $record, ?string &$receiptPath): array
     {
+        $waived = $record->section === 'registrations' && $record->amount === '0.00' && data_get($record->payload, 'registration_discount');
         $data = $request->validate([
             'paid_at' => ['required', 'date_format:Y-m-d\TH:i'],
-            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:999999999999.99'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', $waived ? 'min:0' : 'min:1', 'max:999999999999.99'],
             'confirmed' => ['accepted'],
-            'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
+            'receipt' => UploadLimits::receipt(),
             'payment_method' => $record->section === 'registrations'
                 ? ['nullable', Rule::in(array_keys(RegistrationPaymentSetting::METHODS))] : ['exclude'],
-        ], [
-            'receipt.mimes' => 'Unggah bukti bayar dalam format JPG, PNG, WebP, atau PDF.',
-            'receipt.max' => 'Ukuran bukti bayar maksimal 2 MB.',
-        ]);
+        ], UploadLimits::receiptMessages());
         if ($record->amount !== null && (float) $data['amount'] < (float) $record->amount) {
             throw ValidationException::withMessages(['amount' => 'Nominal diterima masih kurang dari biaya yang tercatat. Verifikasi dilakukan setelah lunas.']);
         }
@@ -33,8 +32,8 @@ class AdminManualPayment
         if ($paidAt->lt($record->created_at->copy()->startOfMinute()) || $paidAt->gt(now())) {
             throw ValidationException::withMessages(['paid_at' => 'Waktu pembayaran harus berada di antara pendaftaran masuk dan waktu sekarang.']);
         }
-        if ($paidAt->gt($record->created_at->copy()->addDay())) {
-            throw ValidationException::withMessages(['paid_at' => 'Pembayaran ini melewati batas 24 jam untuk pendaftaran tersebut.']);
+        if ($paidAt->gt($record->registrationDeadline())) {
+            throw ValidationException::withMessages(['paid_at' => 'Waktu pembayaran melewati tenggat pendaftaran.']);
         }
         $payload = [...($record->payload ?? []), 'paid_at' => $paidAt->toIso8601String(),
             'verified_at' => now()->toIso8601String(), 'verified_by' => $request->user('web')->id];
@@ -50,20 +49,26 @@ class AdminManualPayment
         return ['payload' => $payload, 'amount' => $data['amount'], 'date' => $paidAt->timezone('Asia/Jayapura')->toDateString()];
     }
 
-    public static function download(AdminRecord $record, string $prefix)
+    public static function download(AdminRecord $record, string $prefix, bool $inline = false)
     {
         $path = data_get($record->payload, 'payment_receipt');
         $disk = Storage::disk('local');
         abort_unless(is_string($path) && str_starts_with($path, 'payment-receipts/') && $disk->exists($path), 404);
 
-        return $disk->download($path, 'bukti-bayar-'.$prefix.'-'.$record->id.'.'.pathinfo($path, PATHINFO_EXTENSION), [
-            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        $name = 'bukti-bayar-'.$prefix.'-'.$record->id.'.'.pathinfo($path, PATHINFO_EXTENSION);
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+        $mime = $inline ? $disk->mimeType($path) : null;
+        if (in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true)) {
+            return $disk->response($path, $name, [...$headers, 'Content-Type' => $mime], 'inline');
+        }
+
+        return $disk->download($path, $name, $headers);
     }
 
     // The caller holds the source row lock throughout verification and posting.
     public static function postIncome(AdminRecord $source, array $payment): void
     {
+        if ((float) $payment['amount'] === 0.0) return;
         $team = $source->section === 'team-registrations';
         $key = $team ? 'team_registration_id' : 'registration_id';
         $reference = ($team ? 'TEAM-' : 'REG-').$source->id;

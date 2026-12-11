@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Str;
 
@@ -21,11 +22,34 @@ class AdminStudentAccount extends Authenticatable
     public static function issueFor(AdminRecord $student): array
     {
         $password = Str::password(18, symbols: false);
-        $account = self::updateOrCreate(
-            ['student_id' => $student->id],
-            ['username' => sprintf('tss-%06d', $student->id), 'password' => $password, 'must_change_password' => true],
-        );
+        $credentials = ['password' => $password, 'must_change_password' => true];
+        $account = $student->account()->first();
+        if ($account) {
+            $account->update($credentials);
+        } else {
+            $username = self::suggestedUsername($student);
+            for ($attempt = 0; ; $attempt++) {
+                try {
+                    $account = $student->account()->create(['username' => $username, ...$credentials]);
+                    break;
+                } catch (UniqueConstraintViolationException $error) {
+                    if ($attempt >= 4) throw $error;
+                    $username = rtrim(substr(self::suggestedUsername($student), 0, 27), '.-').'-'.strtoupper(Str::random(4));
+                }
+            }
+        }
 
         return ['name' => $student->title, 'username' => $account->username, 'password' => $password];
+    }
+
+    public static function suggestedUsername(AdminRecord $student): string
+    {
+        $stem = Str::slug($student->title, '.');
+        $stem = preg_replace('/[^a-z0-9.]+/', '', $stem);
+        $stem = preg_replace('/\.+/', '.', $stem);
+        $stem = ucwords(trim($stem, '.'), '.') ?: 'Siswa';
+        $suffix = '-'.strtoupper(base_convert((string) $student->id, 10, 36));
+
+        return rtrim(substr($stem, 0, 32 - strlen($suffix)), '.').$suffix;
     }
 }

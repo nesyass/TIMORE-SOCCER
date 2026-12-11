@@ -1,8 +1,9 @@
 @php
     $formId = 'verify-'.$record->id;
     $retry = $errors->any() && old('_form') === $formId;
-    $deadline = $record->created_at->copy()->addDay()->timezone('Asia/Jayapura');
+    $deadline = $record->registrationDeadline()->timezone('Asia/Jayapura');
     $isTeam = isset($tournament);
+    $waived = !$isTeam && $record->amount === '0.00' && data_get($record->payload, 'registration_discount');
     $verifyUrl = $isTeam
         ? route('admin.tournaments.teams.verify', [$tournament, $record])
         : route('admin.registrations.verify', $record);
@@ -23,12 +24,12 @@
             </div>
             <div class="field">
                 <label for="{{ $formId }}-amount">Nominal diterima (Rp)</label>
-                <input id="{{ $formId }}-amount" name="amount" type="number" min="{{ max(1, (float) $record->amount) }}" max="999999999999.99" step="0.01" required
+                <input id="{{ $formId }}-amount" name="amount" type="number" min="{{ $waived ? 0 : max(1, (float) $record->amount) }}" max="999999999999.99" step="0.01" required
                     value="{{ $retry ? old('amount') : $record->amount }}"
                     @if($retry && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $formId }}-amount-error" @endif>
                 @if($retry) @error('amount')<small id="{{ $formId }}-amount-error" class="field-error">{{ $message }}</small>@enderror @endif
             </div>
-            @unless($isTeam)
+            @unless($isTeam || $waived)
                 <div class="field wide">
                     <label for="{{ $formId }}-method">Metode pembayaran</label>
                     <select id="{{ $formId }}-method" name="payment_method" required>
@@ -56,7 +57,7 @@
                 </div>
             </div>
             <div class="field wide">
-                <label class="check-field"><input type="checkbox" name="confirmed" value="1" required @checked($retry && old('confirmed'))> Saya sudah memastikan dana diterima.</label>
+                <label class="check-field"><input type="checkbox" name="confirmed" value="1" required @checked($retry && old('confirmed'))> {{ $waived ? 'Saya sudah memastikan biaya pendaftaran dibebaskan.' : 'Saya sudah memastikan dana diterima.' }}</label>
                 @if($retry) @error('confirmed')<small class="field-error">{{ $message }}</small>@enderror @endif
             </div>
             <div class="wide form-actions">

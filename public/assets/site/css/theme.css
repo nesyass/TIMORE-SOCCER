@@ -1,0 +1,65 @@
+:root {
+    color-scheme: dark;
+    --site-bg: 11 14 20;
+    --site-surface: 19 22 31;
+    --site-card: 22 25 34;
+    --site-input: 30 34 43;
+    --site-border: 38 43 58;
+    --site-text: #fff;
+    --site-text-emphasis: 229 231 235;
+    --site-text-secondary: 209 213 219;
+    --site-muted: 156 163 175;
+    --site-accent-text: #f6b926;
+    --site-accent-hover: #ffcd59;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --site-bg: 248 249 252;
+    --site-surface: 238 241 246;
+    --site-card: 255 255 255;
+    --site-input: 250 251 253;
+    --site-border: 199 207 218;
+    --site-text: #172235;
+    --site-text-emphasis: 39 53 72;
+    --site-text-secondary: 52 65 85;
+    --site-muted: 80 95 115;
+    --site-accent-text: #765000;
+    --site-accent-hover: #553900;
+}
+
+[data-theme] .text-white,
+[data-theme] .hover\:text-white:hover { color: var(--site-text); }
+[data-theme] .text-gold,
+[data-theme] .hover\:text-gold:hover,
+[data-theme] .group:hover .group-hover\:text-gold { color: var(--site-accent-text); }
+[data-theme] .hover\:text-gold-hover:hover { color: var(--site-accent-hover); }
+[data-theme] .site-on-photo { color: #fff; }
+[data-theme="light"] .text-emerald-400,
+[data-theme="light"] .group:hover .group-hover\:text-emerald-400 { color: #14613d; }
+[data-theme="light"] :is(.text-red-300, .text-red-300\/80, .text-red-400) { color: #a52429; }
+[data-theme="light"] .text-sky-300 { color: #075889; }
+
+.site-theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgb(var(--site-border));
+    border-radius: 8px;
+    background: rgb(var(--site-card));
+    color: var(--site-text);
+    cursor: pointer;
+}
+.site-theme-toggle[hidden] { display: none; }
+.site-theme-toggle svg { width: 18px; height: 18px; }
+.site-theme-toggle:hover { background: #f6b926; border-color: #f6b926; color: #172235; }
+.site-theme-toggle:focus-visible { outline: 2px solid var(--site-accent-text); outline-offset: 2px; }
+.site-theme-toggle .site-theme-sun,
+[data-theme="light"] .site-theme-toggle .site-theme-moon { display: none; }
+[data-theme="light"] .site-theme-toggle .site-theme-sun { display: block; }
+
+@media (max-width: 639px) {
+    .site-theme-toggle { width: 36px; height: 36px; }
+}

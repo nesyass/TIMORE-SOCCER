@@ -1,6 +1,7 @@
 @php
-    $career = \App\Models\AdminContentFields::coachCareer($info);
-    $platforms = \App\Models\AdminContentFields::for('coaches')['social_links'][2]['platform'][2];
+    $careers = \App\Models\AdminContentFields::coachExperienceGroups($info);
+    $coachFields = \App\Models\AdminContentFields::for('coaches');
+    $platforms = $coachFields['social_links'][2]['platform'][2];
     $socials = $info['social_links'] ?? [];
 @endphp
 <div class="coach-poster">
@@ -32,9 +33,10 @@
         </div>
     </header>
 
-    @if($career)
-        <section class="coach-section" aria-labelledby="{{ $previewId }}-career">
-            <h3 id="{{ $previewId }}-career">Pengalaman bermain / melatih</h3>
+    @foreach($careers as $category => $career)
+        @continue(!$career)
+        <section class="coach-section" aria-labelledby="{{ $previewId }}-{{ $category }}">
+            <h3 id="{{ $previewId }}-{{ $category }}">{{ $coachFields[$category][0] }}</h3>
             <ol class="coach-timeline">
                 @foreach($career as $experience)
                     <li>
@@ -46,7 +48,7 @@
                 @endforeach
             </ol>
         </section>
-    @endif
+    @endforeach
     @if($socials)
         <section class="coach-section" aria-labelledby="{{ $previewId }}-social">
             <h3 id="{{ $previewId }}-social">Media sosial</h3>

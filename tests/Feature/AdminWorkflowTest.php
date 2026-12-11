@@ -44,13 +44,19 @@ class AdminWorkflowTest extends TestCase
     public function test_removed_content_routes_return_not_found(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        foreach (['events', 'articles', 'gallery', 'site-content'] as $section) {
+        foreach (['events', 'articles', 'gallery', 'site-content', 'certificates'] as $section) {
             $this->get("/admin/{$section}")->assertNotFound();
             $this->post("/admin/{$section}")->assertNotFound();
             $this->put("/admin/{$section}/1")->assertNotFound();
             $this->delete("/admin/{$section}/1")->assertNotFound();
             $this->get("/admin/{$section}/1/cover")->assertNotFound();
         }
+        $this->get('/admin/tournaments/1/certificates')->assertNotFound();
+        $this->put('/admin/tournaments/1/certificates/signer')->assertNotFound();
+        $this->post('/admin/tournaments/1/certificates/preview')->assertNotFound();
+        $this->post('/admin/tournaments/1/certificates')->assertNotFound();
+        $this->get('/admin/tournaments/1/certificates/1/pdf')->assertNotFound();
+        $this->get('/portal/certificates/1/pdf')->assertNotFound();
     }
 
     public function test_coach_poster_supports_multiple_experiences_and_safe_social_links(): void
@@ -75,6 +81,21 @@ class AdminWorkflowTest extends TestCase
         $this->put("/admin/coaches/{$coach->id}", $fields + ['content' => ['career' => null, 'social_links' => null]])->assertSessionHasNoErrors();
         $this->assertSame([], $coach->refresh()->payload['content']['career']);
         $this->assertSame([], $coach->payload['content']['social_links']);
+
+        $experience = [
+            'visibility' => 'published',
+            'playing_experience' => [['role' => 'Penjaga gawang', 'organization' => 'Klub Bermain QA']],
+            'teaching_experience' => [['role' => 'Pelatih kiper', 'organization' => 'Akademi Mengajar QA']],
+        ];
+        $this->put("/admin/coaches/{$coach->id}", $fields + ['content' => $experience])->assertSessionHasNoErrors();
+        $this->get('/admin/coaches?view=table')->assertOk()->assertDontSee('data-label="Nominal"', false)
+            ->assertSee('Tambah pengalaman bermain')->assertSee('Tambah pengalaman mengajar');
+        $this->get('/')->assertOk()->assertSeeInOrder([
+            'Pengalaman bermain', 'Penjaga gawang', 'Pengalaman mengajar', 'Pelatih kiper',
+        ]);
+        $this->put("/admin/coaches/{$coach->id}", $fields + ['content' => ['playing_experience' => null]])->assertSessionHasNoErrors();
+        $this->assertSame([], $coach->refresh()->payload['content']['playing_experience']);
+        $this->assertSame($experience['teaching_experience'][0]['role'], $coach->payload['content']['teaching_experience'][0]['role']);
     }
 
     public function test_admin_can_upload_replace_and_delete_an_event_cover(): void
@@ -118,12 +139,23 @@ class AdminWorkflowTest extends TestCase
         $this->assertSame('150000.50', $due->amount);
         $this->get('/admin/dues?month=2026-11&status=unpaid&q=Siswa')->assertOk()->assertSee('Siswa QA');
         $this->get('/admin/dues?month=2026-11&class=U-12')->assertOk()->assertSee('Siswa QA')->assertSee('U12');
-        $this->get('/admin/dues?month=2026-11&class=U-10')->assertOk()->assertDontSee('Siswa QA')->assertSee('Tidak ada tagihan yang cocok');
+        $this->get('/admin/dues?month=2026-11&class=U-10')->assertOk()->assertDontSee('Siswa QA')->assertSee('Tidak ada siswa yang cocok');
 
-        $paidOn = now('Asia/Jayapura')->toDateString();
-        $this->post("/admin/dues/{$due->id}/pay", ['paid_on' => $paidOn, 'class' => 'U-12'])
+        Storage::fake('local');
+        $url = "/admin/dues/{$due->id}/pay";
+        $this->post($url, [])->assertSessionHasErrors('amount_received');
+        $this->post($url, ['amount_received' => '150000', 'receipt' => UploadedFile::fake()->image('bukti.png')])
+            ->assertSessionHasErrors('amount_received');
+        $this->assertSame([], Storage::disk('local')->files('payment-receipts'));
+
+        $payment = ['amount_received' => '150000.50', 'payment_method' => 'E-Wallet', 'class' => 'U-12'];
+        $this->post($url, $payment + ['receipt' => UploadedFile::fake()->image('bukti.png')])
             ->assertRedirect(route('admin.dues', ['month' => '2026-11', 'class' => 'U-12']))->assertSessionHasNoErrors();
-        $this->post("/admin/dues/{$due->id}/pay", ['paid_on' => $paidOn])->assertSessionHasNoErrors();
+        $this->post($url, $payment + ['receipt' => UploadedFile::fake()->image('duplikat.png')])->assertSessionHasNoErrors();
+        $receipt = $due->refresh()->payload['payment_receipt'];
+        $this->assertSame('E-Wallet', $due->payload['payment_method']);
+        $this->assertSame([$receipt], Storage::disk('local')->files('payment-receipts'));
+        $this->get(route('admin.dues.receipt', ['id' => $due->id, 'preview' => 1]))->assertOk();
         $ledger = AdminRecord::where('section', 'cashbook')->sole();
         $this->assertSame('paid', $due->refresh()->status);
         $this->assertSame('150000.50', $ledger->amount);

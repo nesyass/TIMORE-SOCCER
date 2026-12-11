@@ -7,8 +7,11 @@ use App\Models\AdminContentFields;
 use App\Models\AdminStudentAccount;
 use App\Models\AdminStudentClass;
 use App\Services\AdminManualPayment;
+use App\Services\StudentDuesBilling;
+use App\Services\StudentFamily;
 use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
+use App\Support\UploadLimits;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +32,6 @@ class AdminController extends \App\Http\Controllers\Controller
         'team-registrations'=>['Pendaftaran Tim SSB','shield','Nama tim / SSB','pending'],
         'cashbook'=>['Buku Kas','wallet','Keterangan transaksi','income'],
         'dues'=>['Iuran Siswa','receipt','Nama siswa / periode','unpaid'],
-        'certificates'=>['Sertifikat','award','Nama penerima','draft'],
         'achievements'=>['Prestasi','medal','Nama prestasi','published'],
     ];
     private const SECTION_STATUSES = [
@@ -40,7 +42,6 @@ class AdminController extends \App\Http\Controllers\Controller
         'tournaments' => ['draft', 'published', 'archived'],
         'team-registrations' => AdminRecord::TEAM_REGISTRATION_STATUSES,
         'cashbook' => ['income', 'expense'],
-        'certificates' => ['draft', 'published', 'cancelled'],
         'achievements' => ['draft', 'published'],
     ];
     private function section(string $section):array { abort_unless(isset(self::SECTIONS[$section]),404); return self::SECTIONS[$section]; }
@@ -88,7 +89,9 @@ class AdminController extends \App\Http\Controllers\Controller
             AdminRecord::where('section', 'achievements')->where('status', 'published')->orderByDesc('date')->orderByDesc('id')->first(),
         ])->filter();
 
-        return view('admin.dashboard', compact('counts', 'pending', 'holidays', 'routine', 'recent', 'sectionLabels', 'period', 'months', 'trend', 'spotlights'));
+        $duesNotice = DB::table('dues_notices')->orderByDesc('published_at')->orderByDesc('billing_month')->first();
+
+        return view('admin.dashboard', compact('duesNotice', 'counts', 'pending', 'holidays', 'routine', 'recent', 'sectionLabels', 'period', 'months', 'trend', 'spotlights'));
     }
     public function index(Request $request,string $section)
     {
@@ -141,7 +144,6 @@ class AdminController extends \App\Http\Controllers\Controller
         }
         $tabStatuses = match ($section) {
             'registrations' => AdminRecord::REGISTRATION_STATUSES,
-            'certificates' => ['draft', 'published', 'cancelled'],
             default => [],
         };
         $statusTabs = [];
@@ -207,10 +209,7 @@ class AdminController extends \App\Http\Controllers\Controller
         $allowedStatuses = self::SECTION_STATUSES[$section] ?? [];
         $covers = in_array($section, AdminRecord::COVER_SECTIONS, true);
         $contentFields = AdminContentFields::for($section);
-        $studentOptions = $section === 'certificates'
-            ? AdminRecord::where('section', 'students')->orderBy('title')->orderBy('id')->get(['id', 'title', 'status'])
-            : collect();
-        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentStats','studentClass','studentClasses','contentFields','scheduleDate','studentOptions'));
+        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentStats','studentClass','studentClasses','contentFields','scheduleDate'));
     }
     public function store(Request $request, string $section)
     {
@@ -241,7 +240,6 @@ class AdminController extends \App\Http\Controllers\Controller
                 $record = $id === null ? new AdminRecord(['section' => $section])
                     : AdminRecord::where('section', $section)->lockForUpdate()->findOrFail($id);
                 abort_if(($section === 'cashbook' && $record->isLinkedPayment()) || $section === 'team-registrations', 403);
-                abort_if($section === 'certificates' && $record->tournament_id, 403);
                 $statuses = self::SECTION_STATUSES[$section];
                 if ($record->exists) $statuses[] = $record->status;
                 if ($section === 'students' && $record->status !== 'active' && !$record->account()->exists()) {
@@ -256,6 +254,9 @@ class AdminController extends \App\Http\Controllers\Controller
                 };
                 if (!$hasStudentDetails && is_string($previousGroup)) $studentGroups[] = $previousGroup;
                 $contentFields = AdminContentFields::for($section);
+                if ($section === 'coaches' && array_key_exists('career', (array) $request->input('content'))) {
+                    $contentFields['career'] = $contentFields['playing_experience'];
+                }
                 foreach ($contentFields as $key => $field) {
                     $type = $field[1];
                     $argument = $field[2] ?? null;
@@ -271,7 +272,10 @@ class AdminController extends \App\Http\Controllers\Controller
                         }
                         continue;
                     }
-                    $contentRules['content.'.$key] = [AdminContentFields::isRequired($section, $key) ? 'required' : 'nullable', ...match ($type) {
+                    $presence = AdminContentFields::isRequired($section, $key)
+                        ? ($record->exists ? ['sometimes', 'required'] : ['required'])
+                        : ['nullable'];
+                    $contentRules['content.'.$key] = [...$presence, ...match ($type) {
                         'select' => [Rule::in(array_keys($argument))],
                         'date' => ['date_format:Y-m-d', 'after_or_equal:1000-01-01'],
                         'url' => ['url:http,https', 'max:'.$argument],
@@ -296,9 +300,8 @@ class AdminController extends \App\Http\Controllers\Controller
                     'birth_date' => $hasStudentDetails ? ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()] : ['prohibited'],
                     'guardian_name' => $hasStudentDetails ? ['nullable', 'string', 'max:255'] : ['prohibited'],
                     'whatsapp' => $hasStudentDetails ? WhatsAppClickToChat::numberRules(required: false) : ['prohibited'],
-                    'student_id' => $section === 'certificates'
-                        ? ['nullable', 'integer', Rule::exists('records', 'id')->where('section', 'students')]
-                        : ['prohibited'],
+                    'nomor_kk' => $section === 'students' ? ['nullable', 'digits:16'] : ['prohibited'],
+                    'student_id' => ['prohibited'],
                     'group' => match ($section) {
                         'achievements' => ['nullable', Rule::in($studentGroups)],
                         'students', 'registrations' => [
@@ -309,7 +312,7 @@ class AdminController extends \App\Http\Controllers\Controller
                         default => ['prohibited'],
                     },
                     'cover' => $supportsCover
-                        ? ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096']
+                        ? UploadLimits::photo(UploadLimits::COVER_EDGE)
                         : ['prohibited'],
                     'remove_cover' => $supportsCover ? ['nullable', 'boolean'] : ['prohibited'],
                     'content' => $contentFields ? ['nullable', 'array:'.implode(',', array_keys($contentFields))] : ['prohibited'],
@@ -318,16 +321,12 @@ class AdminController extends \App\Http\Controllers\Controller
                     'group.required' => 'Pilih kelas usia.', 'group.in' => 'Pilih kelas yang masih aktif.',
                     'content.categories.required' => 'Kategori tim wajib diisi. Contoh: U-10, U-12.',
                     'content.entry_fee.required' => 'Biaya pendaftaran per tim wajib diisi.',
+                    ...UploadLimits::photoMessages('cover', UploadLimits::COVER_EDGE),
                 ]);
 
-                if ($section === 'certificates') {
-                    $studentId = array_key_exists('student_id', $data) ? $data['student_id'] : $record->student_id;
-                    if ($studentId === null && $data['status'] === 'published') {
-                        throw ValidationException::withMessages(['student_id' => 'Pilih siswa yang terkait.']);
-                    }
-                    if ($studentId !== null && !AdminRecord::where('section', 'students')->lockForUpdate()->find($studentId)) {
-                        throw ValidationException::withMessages(['student_id' => 'Data siswa sudah tidak tersedia.']);
-                    }
+                $familyKey = $record->kk_key;
+                if ($section === 'students' && isset($data['nomor_kk'])) {
+                    $record->kk_key = StudentFamily::key($data['nomor_kk']);
                 }
 
                 $payload = $record->payload ?? [];
@@ -335,7 +334,7 @@ class AdminController extends \App\Http\Controllers\Controller
                 if ($section === 'achievements' && array_key_exists('notes', $data)) unset($payload['content']['summary']);
                 $payload = [...$payload, ...Arr::only($data, ['birth_date', 'guardian_name', 'whatsapp', 'group'])];
                 if (isset($data['content'])) {
-                    foreach (['career', 'social_links'] as $key) {
+                    foreach (['career', 'playing_experience', 'teaching_experience', 'social_links'] as $key) {
                         if (array_key_exists($key, $data['content'])) {
                             $data['content'][$key] = array_values($data['content'][$key] ?? []);
                         }
@@ -358,7 +357,7 @@ class AdminController extends \App\Http\Controllers\Controller
                     $oldCover = $payload['cover'] ?? null;
                     unset($payload['cover']);
                 }
-                if (array_key_exists('amount', $data) && ($section !== 'registrations' || ($record->status !== 'active' && !data_get($record->payload, 'verified_at')))) {
+                if (array_key_exists('amount', $data) && ($section !== 'registrations' || ($record->status !== 'active' && !data_get($record->payload, 'verified_at') && !data_get($record->payload, 'registration_discount')))) {
                     $record->amount = $data['amount'];
                 }
                 $title = $section === 'schedules'
@@ -379,9 +378,6 @@ class AdminController extends \App\Http\Controllers\Controller
                     $hours = str_replace(':', '.', $slot['start_time'].'–'.$slot['end_time']);
                     $subtitle = $weekday.' '.$hours.' WIT'.(!empty($slot['location']) ? ' · '.$slot['location'] : '');
                 }
-                if (array_key_exists('student_id', $data)) {
-                    $record->student_id = $data['student_id'];
-                }
                 $record->fill([
                     'title' => $title,
                     'subtitle' => $subtitle,
@@ -393,6 +389,9 @@ class AdminController extends \App\Http\Controllers\Controller
                     },
                     'date' => $date, 'payload' => $payload,
                 ])->save();
+                if ($record->kk_key && $record->kk_key !== $familyKey) {
+                    StudentDuesBilling::reconcileFamily($record->kk_key);
+                }
             });
         } catch (\Throwable $error) {
             if ($newCover) Storage::disk('local')->delete($newCover);
@@ -438,12 +437,11 @@ class AdminController extends \App\Http\Controllers\Controller
         abort_if(in_array($section, ['cashbook', 'registrations', 'dues', 'team-registrations'], true), 403);
         $cover = DB::transaction(function () use ($section, $id) {
             $record = AdminRecord::where('section', $section)->lockForUpdate()->findOrFail($id);
-            abort_if($section === 'certificates' && $record->tournament_id, 403);
             if ($section === 'tournaments' && $record->teamEntries()->exists()) {
                 throw ValidationException::withMessages(['tournament' => 'Turnamen sudah punya pendaftar. Tutup pendaftaran atau arsipkan turnamennya.']);
             }
             if ($section === 'tournaments' && AdminRecord::where('section', 'certificates')->where('tournament_id', $id)->exists()) {
-                throw ValidationException::withMessages(['tournament' => 'Turnamen sudah memiliki sertifikat. Arsipkan untuk menyimpan riwayatnya.']);
+                throw ValidationException::withMessages(['tournament' => 'Turnamen masih terhubung ke arsip lama. Arsipkan turnamen untuk mempertahankan riwayatnya.']);
             }
             if ($section === 'students' && (AdminRecord::where('student_id', $id)->exists() || $record->account()->exists())) {
                 throw ValidationException::withMessages(['student' => 'Siswa punya akun atau riwayat terkait. Ubah statusnya menjadi Nonaktif untuk menyimpan riwayat tersebut.']);
@@ -462,6 +460,28 @@ class AdminController extends \App\Http\Controllers\Controller
         return AdminManualPayment::download($registration, 'REG');
     }
 
+    public function registrationDetails(int $id)
+    {
+        $registration = AdminRecord::where('section', 'registrations')->findOrFail($id);
+        $encrypted = data_get($registration->payload, 'identity_details');
+        $identity = $encrypted ? Crypt::decrypt($encrypted) : [];
+
+        return response()->view('admin.registration-details', compact('registration', 'identity'), 200, ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function registrationDocument(int $id, string $document)
+    {
+        $registration = AdminRecord::where('section', 'registrations')->findOrFail($id);
+        $path = data_get($registration->payload, 'registration_documents.'.$document);
+        $disk = Storage::disk('local');
+        abort_unless(is_string($path) && str_starts_with($path, 'registration-documents/') && $disk->exists($path), 404);
+
+        return $disk->download($path, str_replace('_', '-', $document).'.'.pathinfo($path, PATHINFO_EXTENSION), [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function verifyRegistration(Request $request, int $id)
     {
         $receiptPath = null;
@@ -471,7 +491,7 @@ class AdminController extends \App\Http\Controllers\Controller
                 $record = AdminRecord::where('section', 'registrations')->lockForUpdate()->findOrFail($id);
                 if (!in_array($record->status, AdminRecord::OPEN_REGISTRATION_STATUSES, true)) return $record->status;
                 if (data_get($record->payload, 'verified_at')) return 'paid';
-                if ($record->created_at->lte(now()->subDay())) {
+                if ($record->registrationDeadline()->lte(now())) {
                     $record->update(['status' => 'expired']);
                     return 'expired';
                 }
@@ -488,10 +508,11 @@ class AdminController extends \App\Http\Controllers\Controller
                 $student = AdminRecord::where('student_registration_source', (string) $record->id)->first()
                     ?? AdminRecord::create([
                         'section' => 'students', 'subtitle' => 'REG-'.$record->id, 'title' => $record->title, 'status' => 'active',
+                        'kk_key' => StudentFamily::fromRegistration(data_get($record->payload, 'identity_details')),
                         'date' => Carbon::today('Asia/Jayapura')->toDateString(),
                         'payload' => [
                             'registration_id' => $record->id,
-                            ...Arr::only($record->payload ?? [], ['birth_date', 'guardian_name', 'whatsapp', 'notes']),
+                            ...Arr::only($record->payload ?? [], ['birth_date', 'guardian_name', 'whatsapp', 'notes', 'billing_family_id']),
                             'group' => $group,
                         ],
                     ]);
@@ -512,7 +533,7 @@ class AdminController extends \App\Http\Controllers\Controller
         if ($status === 'paid') {
             return redirect()->route('admin.registrations.access', $id)->with('success', 'Pembayaran sudah dikonfirmasi. Langkah berikutnya, kirim akses portal ke siswa atau wali.');
         }
-        abort_unless($status === 'active', 409, 'Batas 24 jam untuk konfirmasi pendaftaran sudah habis.');
+        abort_unless($status === 'active', 409, 'Batas '.AdminRecord::STUDENT_REGISTRATION_DAYS.' hari untuk konfirmasi pendaftaran sudah habis.');
 
         return back()->with('success', 'Pendaftaran ini sudah terverifikasi.');
     }

@@ -7,22 +7,36 @@
     @endif
 @endpush
 @section('header-action')
-    <form class="inline-filter" action="{{ route('admin.dashboard') }}">
+    <form class="inline-filter" data-auto-filter="navigate" action="{{ route('admin.dashboard') }}">
         <input type="hidden" name="months" value="{{ $months }}">
         <label for="period">Periode</label>
         <select id="period" name="period">
             <option value="current" @selected($period === 'current')>Bulan ini</option>
             <option value="previous" @selected($period === 'previous')>Bulan lalu</option>
         </select>
-        <button class="btn" type="submit">Terapkan</button>
+        <noscript><button class="btn" type="submit">Lihat periode</button></noscript>
     </form>
 @endsection
 @section('content')
+    @if($duesNotice)
+        @php
+            $duesMonth = \Illuminate\Support\Carbon::parse($duesNotice->billing_month);
+        @endphp
+        <section class="panel">
+            <div class="activity">
+                <div class="activity-copy">
+                    <strong>Pemberitahuan SPP {{ $duesMonth->locale('id')->translatedFormat('F Y') }}</strong>
+                    <small>{{ $duesNotice->message }}</small>
+                </div>
+                <a class="btn mini" href="{{ route('admin.dues', ['month' => $duesMonth->format('Y-m')]) }}">Lihat iuran</a>
+            </div>
+        </section>
+    @endif
     @php
         $cards = [
             ['users', 'Siswa aktif', $counts['students'], 'Siswa dengan status aktif', 'students', ['status' => 'active']],
             ['file', 'Pendaftaran dalam proses', $counts['registrations'], 'Pendaftaran, pembayaran, dan pengiriman akses', 'registrations', ['status' => 'attention', 'period' => $period]],
-            ['clock', 'Kedaluwarsa', $counts['expired'], 'Pendaftaran melewati batas 24 jam', 'registrations', ['status' => 'expired', 'period' => $period]],
+            ['clock', 'Kedaluwarsa', $counts['expired'], 'Pendaftaran melewati batas '.\App\Models\AdminRecord::STUDENT_REGISTRATION_DAYS.' hari', 'registrations', ['status' => 'expired', 'period' => $period]],
             ['trophy', 'Turnamen', $counts['tournaments'], 'Turnamen terbit yang mendatang', 'tournaments', ['status' => 'upcoming']],
         ];
     @endphp
@@ -93,7 +107,7 @@
         <section class="panel" aria-labelledby="trend-title">
             <div class="panel-head trend-header">
                 <h2 id="trend-title">Tren Pendaftaran</h2>
-                <form class="inline-filter" action="{{ route('admin.dashboard') }}">
+                <form class="inline-filter" data-auto-filter="navigate" action="{{ route('admin.dashboard') }}">
                     <input type="hidden" name="period" value="{{ $period }}">
                     <label for="months" class="sr-only">Rentang tren</label>
                     <select id="months" name="months">
@@ -101,7 +115,7 @@
                             <option value="{{ $range }}" @selected($months === $range)>{{ $range }} bulan</option>
                         @endforeach
                     </select>
-                    <button class="btn mini" type="submit">Tampilkan</button>
+                    <noscript><button class="btn mini" type="submit">Lihat tren</button></noscript>
                 </form>
             </div>
             <p class="section-caption">Jumlah pendaftaran yang diterima per bulan.</p>

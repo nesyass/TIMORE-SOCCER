@@ -2,7 +2,7 @@
 @section('title', 'Presensi Latihan')
 @section('content')
     <section class="panel" aria-labelledby="page-title">
-        <form method="GET" action="{{ route('admin.attendances.index') }}" class="filters" aria-label="Pilih kelas dan tanggal">
+        <form method="GET" data-auto-filter action="{{ route('admin.attendances.index') }}" class="filters" aria-label="Pilih kelas dan tanggal">
             <div class="field">
                 <label for="attendance-class">Kelas</label>
                 <select id="attendance-class" name="class" required>
@@ -16,7 +16,7 @@
                 <label for="attendance-date">Tanggal latihan (WIT)</label>
                 <input id="attendance-date" type="date" name="date" value="{{ $date }}" min="1000-01-01" max="{{ today('Asia/Jayapura')->toDateString() }}" required>
             </div>
-            <button class="btn" type="submit">Tampilkan siswa</button>
+            <noscript><button class="btn" type="submit">Lihat siswa</button></noscript>
         </form>
 
         @if($students->isNotEmpty())
@@ -30,10 +30,9 @@
                         <label for="attendance-search" class="sr-only">Cari nama siswa</label>
                         <input type="search" id="attendance-search" placeholder="Cari nama siswa">
                     </div>
-                    <button class="btn" type="submit">Cari</button>
                 </form>
                 <p class="sr-only" role="status" data-attendance-results></p>
-                <form method="POST" action="{{ route('admin.attendances.store') }}" class="data-form">
+                <form method="POST" action="{{ route('admin.attendances.store') }}" class="data-form" data-attendance-entry>
                     @csrf
                     <input type="hidden" name="class" value="{{ $selected->code() }}">
                     <input type="hidden" name="date" value="{{ $date }}">

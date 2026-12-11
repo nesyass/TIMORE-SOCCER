@@ -36,7 +36,6 @@ Route::middleware(EnsureStudent::class)->prefix('portal')->name('portal.')->grou
     Route::post('/password', [StudentPortalController::class, 'updatePassword'])->name('password');
     Route::post('/profile', [StudentPortalController::class, 'updateProfile'])->name('profile.update');
     Route::get('/photo', [StudentPortalController::class, 'photo'])->name('photo');
-    Route::get('/certificates/{id}/pdf', [StudentPortalController::class, 'certificate'])->whereNumber('id')->name('certificates.download');
     Route::post('/dues/{id}/receipt', [StudentPortalController::class, 'uploadDuesReceipt'])
         ->whereNumber('id')
         ->name('dues.receipt');

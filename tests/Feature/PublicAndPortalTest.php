@@ -15,8 +15,21 @@ class PublicAndPortalTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function registrationIdentity(): array
+    {
+        return [
+            'nik' => '0000000000000001', 'nomor_kk' => '0000000000000002',
+            'tempat_lahir' => 'Tidore', 'alamat' => 'Alamat uji',
+            'nama_ayah' => 'Nama Ayah QA', 'nama_ibu' => 'Nama Ibu QA', 'hubungan_wali' => 'Ibu',
+            'asal_sekolah' => 'Sekolah QA', 'catatan' => 'Tidak ada',
+            'dokumen_kk' => UploadedFile::fake()->create('kk.pdf', 20, 'application/pdf'),
+            'dokumen_akta' => UploadedFile::fake()->create('akta.pdf', 20, 'application/pdf'),
+        ];
+    }
+
     public function test_public_home_displays_published_content_only_and_handles_registration(): void
     {
+        Storage::fake('local');
         AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Rutin U-12', 'subtitle' => 'Sabtu 08.00', 'status' => 'active']);
         AdminRecord::create(['section' => 'events', 'title' => 'Event Tersembunyi', 'status' => 'published', 'date' => '2027-01-09']);
         AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Terbit', 'status' => 'published', 'date' => '2027-01-10']);
@@ -43,10 +56,14 @@ class PublicAndPortalTest extends TestCase
             ->assertSee('Latihan Rutin U-12')
             ->assertDontSee('Event Tersembunyi')
             ->assertSee('Turnamen Terbit')
+            ->assertDontSee('HUBUNGI SEKRETARIAT TURNAMEN')
+            ->assertDontSee('KONSULTASI PENEMPATAN')
+            ->assertDontSee('KONSULTASIKAN PILIHAN KELAS LATIHAN')
+            ->assertDontSee('Konsultasi perkembangan')
             ->assertDontSee('Turnamen Draf Rahasia')
             ->assertSee('Coach Terbit')
             ->assertSee('Tidore, 01 Januari 1986')
-            ->assertSee('PENGALAMAN BERMAIN')
+            ->assertSee('Pengalaman bermain')
             ->assertSee('Persiter Ternate')
             ->assertDontSee('Coach Draf')
             ->assertSee('Juara 1 Nasional')
@@ -62,13 +79,22 @@ class PublicAndPortalTest extends TestCase
             'nama_wali' => 'Budi Santoso',
             'no_whatsapp' => '081234567890',
             'catatan' => 'Pernah ikut SSB lokal',
-        ])->assertRedirect(url('/#daftar-online'))->assertSessionHas('success');
+        ] + $this->registrationIdentity())->assertRedirect(url('/#daftar-online'))->assertSessionHas('success');
 
         $registration = AdminRecord::where('section', 'registrations')->where('title', 'Budi Santoso Junior')->sole();
         $this->assertSame('new', $registration->status);
         $this->assertSame('250000.00', $registration->amount);
         $this->assertSame('U-12', $registration->payload['group']);
         $this->assertSame('Budi Santoso', $registration->payload['guardian_name']);
+        $this->assertStringNotContainsString('0000000000000001', json_encode($registration->payload));
+        $documentUrl = "/admin/registrations/{$registration->id}/documents/dokumen_kk";
+        $details = "/admin/registrations/{$registration->id}/details";
+        $this->get($documentUrl)->assertRedirect('/admin/login');
+        $this->actingAs(User::factory()->create())->get($documentUrl)->assertForbidden();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get($details)->assertOk()->assertSee('0000000000000001')->assertSee('Nama Ibu QA');
+        $this->get($documentUrl)->assertDownload('dokumen-kk.pdf');
+        $this->get("/admin/registrations/{$registration->id}/documents/dokumen_ijazah")->assertNotFound();
     }
 
     public function test_public_schedule_shows_admin_slot_and_holiday(): void
@@ -89,17 +115,22 @@ class PublicAndPortalTest extends TestCase
 
     public function test_registration_confirms_submission_and_asks_applicant_to_wait(): void
     {
+        Storage::fake('local');
         $form = [
             'nama_siswa' => 'Raka Pratama', 'tanggal_lahir' => '2015-05-10', 'program_usia' => 'U-12',
             'nama_wali' => 'Ibu Sari', 'no_whatsapp' => '081234567890',
         ];
 
-        $response = $this->post('/pendaftaran', $form)->assertRedirect(url('/#daftar-online'));
+        $this->post('/pendaftaran', $form)->assertSessionHasErrors([
+            'nik', 'nomor_kk', 'nama_ayah', 'nama_ibu', 'asal_sekolah', 'catatan', 'dokumen_kk', 'dokumen_akta',
+        ]);
+        $response = $this->post('/pendaftaran', $form + $this->registrationIdentity())->assertRedirect(url('/#daftar-online'));
         $this->followRedirects($response)->assertOk()
-            ->assertSee('Admin akan menghubungi Anda melalui nomor WhatsApp yang didaftarkan.')
+            ->assertSee('Informasi selanjutnya akan dikirim ke nomor WhatsApp yang didaftarkan.')
             ->assertDontSee('LANJUT VIA WHATSAPP')->assertDontSee('Salin pesan')
             ->assertDontSee('REG-');
-        $this->post('/pendaftaran', [...$form, 'no_whatsapp' => '0812----'])->assertSessionHasErrors('no_whatsapp');
+        $this->post('/pendaftaran', [...$form, 'no_whatsapp' => '0812----'] + $this->registrationIdentity())
+            ->assertSessionHasErrors('no_whatsapp')->assertSessionMissing('_old_input.nik')->assertSessionMissing('_old_input.nomor_kk');
 
         $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('+62 812-3456-7890'));
         $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('81234567890'));
@@ -379,9 +410,10 @@ class PublicAndPortalTest extends TestCase
             ->assertSee('Jadwal Latihan')
             ->assertSee('Pembayaran Bulanan')
             ->assertSee('Absensi Latihan')
-            ->assertDontSee('Turnamen &amp; Event', false)
+            ->assertDontSee('data-tab-panel="sertifikat"', false)
+            ->assertDontSee('data-tab-link="turnamen"', false)
+            ->assertDontSee('data-tab-panel="turnamen"', false)
             ->assertSee('Lapangan basah setelah hujan')
-            ->assertSee('Sertifikat')
             ->assertSee('Latihan Dasar U-10')
             ->assertDontSee('Info Detail Turnamen')
             ->assertDontSee('PRESTASI AKADEMI')
@@ -432,7 +464,10 @@ class PublicAndPortalTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin)->get("/admin/dues/{$myDue->id}/receipt")->assertOk();
         $this->actingAs($admin)->get('/admin/attendances?class=U-10&date=2026-12-01')->assertOk()->assertSee('Sesi Pagi U-10');
-        $this->post("/admin/dues/{$myDue->id}/pay", ['paid_on' => now('Asia/Jayapura')->toDateString()])->assertSessionHasNoErrors();
+        $this->post("/admin/dues/{$myDue->id}/pay", [
+            'paid_on' => now('Asia/Jayapura')->toDateString(),
+            'receipt_version' => hash('sha256', $myDue->refresh()->payload['payment_receipt']),
+        ])->assertSessionHasNoErrors();
         $this->assertSame($admin->id, $myDue->refresh()->payload['verified_by']);
         $this->post("/portal/dues/{$myDue->id}/receipt", [
             'payment_method' => 'Transfer Bank BRI', 'receipt' => UploadedFile::fake()->image('late.jpg'),

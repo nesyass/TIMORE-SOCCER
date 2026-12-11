@@ -14,7 +14,7 @@ class AdminRegistrationPaymentController extends Controller
     {
         AdminRecord::expireRegistrations($id);
         $registration = AdminRecord::where('section', 'registrations')->findOrFail($id);
-        if ($registration->status !== 'new') {
+        if (!in_array($registration->status, AdminRecord::OPEN_REGISTRATION_STATUSES, true) || data_get($registration->payload, 'verified_at')) {
             return redirect()->route('admin.index', 'registrations');
         }
         $settings = RegistrationPaymentSetting::current();
@@ -56,7 +56,7 @@ class AdminRegistrationPaymentController extends Controller
             $registration = AdminRecord::where('section', 'registrations')->lockForUpdate()->findOrFail($id);
             if ($registration->status === 'expired') return false;
             if ($registration->status !== 'new') return true;
-            if ($registration->created_at->lte(now()->subDay())) {
+            if ($registration->registrationDeadline()->lte(now())) {
                 $registration->update(['status' => 'expired']);
                 return false;
             }

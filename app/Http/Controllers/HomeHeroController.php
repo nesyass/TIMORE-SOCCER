@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AdminStudentClass;
 use App\Models\HomeHero;
 use Illuminate\Http\Request;
+use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -23,9 +24,9 @@ class HomeHeroController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
+            'photo' => UploadLimits::photo(UploadLimits::HERO_EDGE),
             'remove_photo' => ['sometimes', 'boolean'],
-        ]);
+        ], UploadLimits::photoMessages('photo', UploadLimits::HERO_EDGE));
         $disk = Storage::disk('local');
         $photo = null;
         if ($request->hasFile('photo')) {

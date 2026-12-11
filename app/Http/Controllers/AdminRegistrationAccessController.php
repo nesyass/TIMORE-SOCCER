@@ -41,7 +41,7 @@ class AdminRegistrationAccessController extends Controller
             'Ubah kata sandi setelah masuk pertama kali. Terima kasih!',
         ]);
         $alreadyUsed = $account && !$account->must_change_password && $encrypted;
-        $version = $encrypted && $number ? hash('sha256', $encrypted.'|'.$number) : null;
+        $version = $encrypted && $number && $account ? $this->version($encrypted, $number, $account->username) : null;
 
         return response()->view('admin.registration-access', compact('registration', 'student', 'number', 'message', 'alreadyUsed', 'version'), 200, [
             'Cache-Control' => 'private, no-store',
@@ -71,11 +71,12 @@ class AdminRegistrationAccessController extends Controller
             if ($registration->status !== 'waiting_payment' || !data_get($registration->payload, 'verified_at') || !$encrypted || !$number) {
                 throw ValidationException::withMessages(['access' => 'Siapkan akses dan pastikan nomor WhatsApp valid sebelum menandai pesan sudah dikirim.']);
             }
-            if (hash('sha256', $encrypted.'|'.$number) !== $request->input('access_version')) {
-                throw ValidationException::withMessages(['access' => 'Akses atau nomor WhatsApp sudah berubah. Buka kembali pesan dan kirim ke nomor terbaru.']);
-            }
-            if (!$this->student($id, lock: true)->account()->exists()) {
+            $account = $this->student($id, lock: true)->account()->first();
+            if (!$account) {
                 throw ValidationException::withMessages(['access' => 'Akun portal belum tersedia. Siapkan kembali akses siswa.']);
+            }
+            if ($this->version($encrypted, $number, $account->username) !== $request->input('access_version')) {
+                throw ValidationException::withMessages(['access' => 'Akses atau nomor WhatsApp sudah berubah. Buka kembali pesan dan kirim akses terbaru.']);
             }
             $payload = $registration->payload;
             unset($payload['pending_access_password']);
@@ -86,6 +87,11 @@ class AdminRegistrationAccessController extends Controller
 
         return redirect()->route('admin.index', ['section' => 'registrations', 'status' => 'active'])
             ->with('success', 'Akses ditandai sudah dikirim. Pendaftaran sekarang aktif.');
+    }
+
+    private function version(string $encrypted, string $number, string $username): string
+    {
+        return hash('sha256', $encrypted.'|'.$number.'|'.$username);
     }
 
     private function registration(int $id, bool $lock = false): AdminRecord
