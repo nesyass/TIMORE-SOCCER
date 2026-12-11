@@ -55,10 +55,6 @@ class AdminDemoSeeder extends Seeder
                 ['Nara Maheswari · iuran bulan ini', 'U-12 · menunggu pembayaran', 'unpaid', 5, 150000],
                 ['Bima Adikara · iuran bulan ini', 'U-12 · pembayaran tercatat', 'paid', -4, 150000],
             ],
-            'certificates' => [
-                ['Bima Adikara', 'Partisipasi Timore Friendly Series · TSS-DEMO-001', 'published', -18],
-                ['Sena Wicaksana', 'Partisipasi Timore Friendly Series · TSS-DEMO-002', 'draft', -17],
-            ],
             'achievements' => [
                 ['Juara II Festival Sepak Bola Usia Dini', 'Skuad U-12 · Festival Lapangan Merdeka', 'published', -28],
                 ['Penghargaan Fair Play', 'Skuad U-14 · Timore Friendly Series', 'published', -21],

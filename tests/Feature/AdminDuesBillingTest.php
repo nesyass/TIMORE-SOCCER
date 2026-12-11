@@ -1,0 +1,219 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdminRecord;
+use App\Models\AdminStudentAccount;
+use App\Models\BillingFamily;
+use App\Models\User;
+use App\Services\StudentDuesBilling;
+use App\Services\StudentFamily;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminDuesBillingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_scheduled_dues_snapshot_discounts_and_accept_one_family_payment(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 12:00:00', 'Asia/Jayapura'));
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get('/admin/dues/settings')->assertOk();
+        $this->put('/admin/dues/settings', [
+            'amount' => '150000', 'start_month' => '2026-12', 'interval_months' => 3, 'issue_day' => 5,
+            'due_day' => 10, 'automatic' => 1, 'bank' => 'Rekening iuran QA',
+        ])->assertSessionHasNoErrors();
+        $this->post('/admin/dues/families', ['name' => 'Keluarga QA'])->assertSessionHasNoErrors();
+        $family = BillingFamily::sole();
+        $first = AdminRecord::create(['section' => 'students', 'title' => 'Shinji QA', 'status' => 'active']);
+        $second = AdminRecord::create(['section' => 'students', 'title' => 'Akbar QA', 'status' => 'active']);
+        $this->get('/admin/dues/settings')->assertOk()->assertDontSee('Keluarga QA');
+        foreach ([$first, $second] as $student) {
+            $rule = $student->is($second)
+                ? ['kind' => 'percent', 'value' => 100, 'reason' => 'Diskon saudara', 'from' => '2026-12', 'until' => '2027-02']
+                : ['kind' => 'none'];
+            $this->post('/admin/dues/adjustments/students', ['record_id' => $student->id, 'family_id' => $family->id] + $rule)->assertSessionHasNoErrors();
+        }
+        StudentDuesBilling::issueScheduled();
+        StudentDuesBilling::issueScheduled();
+        $bills = AdminRecord::where('section', 'dues')->get()->keyBy('student_id');
+        $this->assertCount(2, $bills);
+        $this->assertSame('2027-02-28', $bills[$second->id]->payload['period_end']);
+        $this->assertSame('2026-12-10', $bills[$second->id]->payload['due_on']);
+        $this->assertSame('waived', $bills[$second->id]->status);
+        $this->assertSame('0.00', $bills[$second->id]->amount);
+        $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
+        $this->post('/admin/dues/generate', ['month' => '2027-01', 'amount' => 100000])->assertSessionHasErrors('month');
+        $this->post('/admin/dues/generate', ['month' => '2027-03', 'amount' => 160000])->assertSessionHasNoErrors();
+        $later = AdminRecord::where('section', 'dues')->where('student_id', $second->id)->where('billing_month', '2027-03-01')->sole();
+        $this->assertSame('160000.00', $later->amount);
+        $this->assertSame('waived', $bills[$second->id]->refresh()->status);
+
+        $url = '/admin/dues/'.$bills[$first->id]->id.'/group-payment';
+        $this->get($url)->assertOk()->assertSee('Akbar QA');
+        $payment = ['bills' => [$bills[$first->id]->id, $later->id], 'paid_on' => '2026-12-09', 'payment_method' => 'Tunai'];
+        $this->post($url, $payment + ['amount_received' => 150000])->assertSessionHasErrors('amount_received');
+        $this->post($url, $payment + ['amount_received' => 310000])->assertSessionHasNoErrors();
+        $this->post($url, $payment + ['amount_received' => 310000])->assertSessionHasNoErrors();
+        $this->assertSame('310000.00', AdminRecord::where('section', 'cashbook')->sole()->amount);
+        $this->assertSame('paid', $later->refresh()->status);
+        $this->assertSame('paid', $bills[$first->id]->refresh()->status);
+    }
+
+    public function test_kk_family_pays_once_per_period_and_both_portals_show_the_result(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $key = StudentFamily::key('0123456789012345');
+        $makeStudent = fn ($name, $kk) => AdminRecord::create([
+            'section' => 'students', 'title' => $name, 'status' => 'active', 'kk_key' => $kk,
+        ]);
+        $first = $makeStudent('Shinji QA', $key);
+        $second = $makeStudent('Akbar QA', $key);
+        $other = $makeStudent('Siswa QA', null);
+        AdminStudentAccount::issueFor($first);
+        AdminStudentAccount::issueFor($second);
+        $firstAccount = $first->account()->sole();
+        $secondAccount = $second->account()->sole();
+
+        $this->actingAs($admin, 'web')->get('/admin/dues/settings?month=2026-12')->assertOk()->assertSee('50000.00');
+        $publish = ['month' => '2026-12', 'notice' => 'SPP Desember sudah tersedia untuk wali.'];
+        $this->post('/admin/dues/generate', $publish)->assertSessionHasNoErrors();
+        $this->get('/admin')->assertOk()->assertSee($publish['notice']);
+        $this->get('/admin/dues?month=2026-12')->assertOk()
+            ->assertViewHas('stats', fn ($stats) => (float) $stats['outstanding'] === 100000.0)
+            ->assertSee('Nominal belum lunas');
+
+        $this->put('/admin/dues/settings', [
+            'amount' => 60000, 'start_month' => '2026-12', 'interval_months' => 1, 'issue_day' => 1, 'due_day' => 10,
+        ])->assertSessionHasNoErrors();
+        $this->post('/admin/dues/generate', ['month' => '2027-01'])->assertSessionHasNoErrors();
+
+        $bill = fn ($student, $month = '2026-12-01') => StudentDuesBilling::bills()
+            ->where('student_id', $student->id)->where('billing_month', $month)->sole();
+        $firstDue = $bill($first);
+        $secondDue = $bill($second);
+        $this->assertSame('50000.00', $secondDue->amount);
+        $this->assertSame('60000.00', $bill($first, '2027-01-01')->amount);
+
+        $upload = fn () => ['payment_method' => 'Transfer Bank', 'receipt' => UploadedFile::fake()->create('bukti.pdf', 15, 'application/pdf')];
+        $this->actingAs($secondAccount, 'student')->get('/portal?tab=pembayaran')->assertOk()->assertSee($publish['notice']);
+        $this->post(route('portal.dues.receipt', $secondDue), $upload())->assertSessionHasNoErrors();
+        $this->actingAs($firstAccount, 'student')->get('/portal?tab=pembayaran')->assertOk()
+            ->assertSee('Bukti pembayaran keluarga sudah diunggah');
+        $this->post(route('portal.dues.receipt', $firstDue), $upload())->assertSessionHasErrors('receipt');
+
+        $payment = ['paid_on' => today('Asia/Jayapura')->toDateString()];
+        $this->actingAs($admin, 'web')->post(route('admin.dues.pay', $secondDue), $payment + [
+            'receipt_version' => hash('sha256', $secondDue->refresh()->payload['payment_receipt']),
+        ])->assertSessionHasNoErrors();
+        $this->post(route('admin.dues.pay', $firstDue), $payment + ['amount_received' => 50000])->assertSessionHasNoErrors();
+        $this->assertSame('50000.00', AdminRecord::where('section', 'cashbook')->sole()->amount);
+        $this->assertSame('paid', $firstDue->refresh()->status);
+        $this->assertSame($secondDue->id, $firstDue->payload['covered_by_due_id']);
+        $this->assertSame('unpaid', $bill($other)->status);
+        $this->assertSame('unpaid', $bill($first, '2027-01-01')->status);
+
+        $later = $makeStudent('Adik QA', $key);
+        $this->post('/admin/dues/generate', $publish)->assertSessionHasNoErrors();
+        $this->assertSame('paid', $bill($later)->status);
+        $this->actingAs($firstAccount, 'student')->get('/portal?tab=pembayaran')->assertOk()
+            ->assertSee('Dibayar bersama keluarga');
+    }
+
+    public function test_uploaded_proof_is_rejected_and_replaced_before_being_accepted(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Siswa Bukti QA', 'status' => 'active']);
+        AdminStudentAccount::issueFor($student);
+        $account = $student->account()->sole();
+        $bill = AdminRecord::create(['section' => 'dues', 'title' => $student->title, 'student_id' => $student->id, 'status' => 'unpaid', 'amount' => 150000, 'billing_month' => '2026-11-01']);
+        $upload = fn () => ['payment_method' => 'Transfer Bank', 'receipt' => UploadedFile::fake()->image('bukti.png', 48, 48)];
+        $path = '/portal/dues/'.$bill->id.'/receipt';
+        $this->actingAs($account, 'student')->post($path, $upload())->assertSessionHasNoErrors();
+        $pre = hash('sha256', $bill->refresh()->payload['payment_receipt']);
+        $this->actingAs($admin, 'web')->get('/admin/dues?status=review')->assertOk()->assertViewHas('dues', fn ($dues) => $dues->total() === 1);
+        $url = '/admin/dues/'.$bill->id;
+        $this->get('/admin/dues?status=review')->assertSee('Validasi pembayaran')->assertSee('Buka bukti di tab baru');
+        $this->get(route('admin.dues.receipt', ['id' => $bill->id, 'preview' => 1]))
+            ->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Content-Disposition', 'inline; filename=bukti-bayar-IURAN-'.$bill->id.'.png');
+        $this->post($url.'/reject', ['receipt_version' => $pre])->assertSessionHasErrors('reason');
+        $this->post($url.'/reject', ['receipt_version' => $pre, 'reason' => 'Mutasi belum masuk'])->assertSessionHasNoErrors();
+        $this->get('/admin/dues?status=review')->assertViewHas('dues', fn ($dues) => $dues->total() === 0);
+        $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')->assertSee('Pembayaran gagal')->assertSee('Mutasi belum masuk');
+        $this->post($path, $upload())->assertSessionHasNoErrors();
+        $next = hash('sha256', $bill->refresh()->payload['payment_receipt']);
+        $payment = ['paid_on' => today('Asia/Jayapura')->toDateString()];
+        $this->actingAs($admin, 'web')->post($url.'/pay', $payment + ['receipt_version' => $pre])->assertSessionHasErrors('receipt_version');
+        $this->post($url.'/pay', $payment + ['receipt_version' => $next])->assertSessionHasNoErrors();
+        $this->assertSame('paid', $bill->refresh()->status);
+        $this->assertSame('accepted', $bill->receiptReviewStatus());
+        $this->assertSame('150000.00', AdminRecord::where('section', 'cashbook')->sole()->amount);
+    }
+
+    public function test_monthly_roster_scheduled_publication_and_waiver_reason(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 09:00:00', 'Asia/Jayapura'));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Siswa Januari', 'status' => 'active', 'payload' => ['group' => 'U-12']]);
+        $sibling = AdminRecord::create(['section' => 'students', 'title' => 'Siswa November', 'status' => 'active', 'payload' => ['group' => 'U-10']]);
+        AdminStudentAccount::issueFor($student);
+        $account = $student->account()->sole();
+        $this->actingAs($admin, 'web')->get('/admin/dues?month=2027-01')->assertOk()
+            ->assertSee('Siswa Januari')->assertSee('Siswa November')->assertSee('Tagihan belum terbit')
+            ->assertViewHas('stats', fn ($stats) => $stats['unpaid'] === 2 && (float) $stats['outstanding'] === 0.0);
+        $this->get('/admin/dues?month=2027-01&class=U-12&status=unpaid')->assertSee('Siswa Januari')->assertDontSee('Siswa November');
+
+        $this->post(route('admin.dues.settings.publish'), [
+            'month' => '2027-01', 'publish_on' => '2027-01-04', 'amount' => 50000,
+            'cash' => 'Bayar tunai di lapangan.', 'bank' => 'Rekening QA', 'wallet' => 'E-wallet QA',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.dues', ['month' => '2027-01']));
+        StudentDuesBilling::publishReady();
+        $this->assertDatabaseMissing('records', ['section' => 'dues']);
+        $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')->assertDontSee(StudentDuesBilling::DEFAULT_NOTICE);
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-04 00:02:00', 'Asia/Jayapura'));
+        StudentDuesBilling::publishReady();
+        StudentDuesBilling::publishReady();
+        $this->assertSame(2, StudentDuesBilling::bills()->count());
+        $this->assertDatabaseCount('dues_notices', 1);
+        $this->get('/portal?tab=pembayaran')->assertSee(StudentDuesBilling::DEFAULT_NOTICE)->assertSee('Rekening QA');
+
+        $path = route('admin.dues.waive', $student);
+        $this->actingAs($admin, 'web')->post($path, ['month' => '2027-01', 'reason' => '  '])->assertSessionHasErrors('reason');
+        $this->post($path, ['month' => '2027-01', 'reason' => 'Beasiswa Januari'])->assertSessionHasNoErrors();
+        $this->get('/admin/dues?month=2027-01&status=paid')->assertOk()
+            ->assertSee('SPP dibebaskan bersyarat')->assertDontSee('Siswa November')
+            ->assertViewHas('stats', fn ($stats) => $stats['paid'] === 1 && $stats['unpaid'] === 1
+                && (float) $stats['received'] === 0.0 && (float) $stats['outstanding'] === 50000.0);
+        $this->get('/admin/dues?month=2027-02')->assertOk()
+            ->assertViewHas('stats', fn ($stats) => $stats['paid'] === 0 && $stats['unpaid'] === 2 && (float) $stats['outstanding'] === 0.0);
+        $this->assertSame('unpaid', StudentDuesBilling::bills()->where('student_id', $sibling->id)->sole()->status);
+        $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
+        $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')->assertSee('Beasiswa Januari');
+    }
+
+    public function test_registration_waiver_carries_family_without_posting_income(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $family = BillingFamily::create(['name' => 'Keluarga QA']);
+        $registration = AdminRecord::create([
+            'section' => 'registrations', 'title' => 'Pendaftar QA', 'status' => 'waiting_payment', 'amount' => 250000,
+            'payload' => ['group' => 'U-12', 'whatsapp' => '081234567890'],
+        ]);
+        $this->post('/admin/dues/adjustments/registrations', [
+            'record_id' => $registration->id, 'family_id' => $family->id, 'kind' => 'percent', 'value' => 100, 'reason' => 'Potongan saudara',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('0.00', $registration->refresh()->amount);
+        $this->post('/admin/registrations/'.$registration->id.'/verify', [
+            'paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => 0, 'confirmed' => 1,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame($family->id, AdminRecord::where('section', 'students')->sole()->payload['billing_family_id']);
+        $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
+    }
+}

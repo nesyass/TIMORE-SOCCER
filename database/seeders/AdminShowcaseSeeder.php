@@ -204,8 +204,6 @@ class AdminShowcaseSeeder extends Seeder
         $this->saveFixture('achievements', 'Penghargaan Tim Paling Sportif', 'Festival Bola Pesisir', 'published', content: [
             'category' => 'U-12',
         ], notes: 'Apresiasi untuk sportivitas dan kerja sama tim selama festival.');
-        $this->saveFixture('certificates', 'Laras Amartya', 'Penyelesaian program U-16 · TSS-DEMO-101', 'published');
-        $this->saveFixture('certificates', 'Tania Pranala', 'Partisipasi klinik U-12 · TSS-DEMO-102', 'draft');
     }
 
     private function fixture(string $section, string $title): AdminRecord

@@ -11,33 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Barlow Condensed', 'sans-serif'],
-                    },
-                    colors: {
-                        dark: {
-                            bg: '#0B0E14',
-                            surface: '#13161F',
-                            card: '#161922',
-                            input: '#1E222B',
-                            border: '#262B3A',
-                        },
-                        gold: {
-                            DEFAULT: '#F6B926',
-                            hover: '#E0A415',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.site-theme')
 </head>
 <body class="bg-dark-bg text-white font-sans antialiased overflow-x-hidden selection:bg-gold selection:text-black">
 
@@ -61,7 +35,7 @@
                     </div>
                 </div>
                 <div class="leading-tight min-w-0">
-                    <span class="block font-display font-extrabold text-[13px] sm:text-base xl:text-lg tracking-wide text-white uppercase truncate">
+                    <span class="block font-display font-extrabold text-[13px] sm:text-base xl:text-lg leading-tight tracking-wide text-white uppercase sm:truncate">
                         TIMORE SOCCER SCHOOL
                     </span>
                     <span class="hidden sm:block text-[8px] sm:text-[9px] font-semibold tracking-[0.1em] text-gold uppercase truncate">
@@ -97,7 +71,7 @@
             <!-- Right Actions -->
             <div class="flex items-center gap-2 shrink-0">
                 <a href="#daftar-online" class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-[11px] xl:text-xs tracking-wider uppercase px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg transition shadow-[0_4px_16px_rgba(246,185,38,0.25)]">
-                    DAFTAR ONLINE
+                    <span class="sm:hidden">DAFTAR</span><span class="hidden sm:inline">DAFTAR ONLINE</span>
                 </a>
                 <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -105,6 +79,7 @@
                         <circle cx="12" cy="7" r="4"></circle>
                     </svg>
                 </a>
+                @include('partials.site-theme-toggle')
                 <!-- Mobile Menu Button -->
                 <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border text-gray-300 flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -128,7 +103,7 @@
     <!-- =========================================================
          1. BERANDA (HERO SECTION)
     ========================================================== -->
-    <section id="beranda" class="relative overflow-hidden border-b border-dark-border/60">
+    <section id="beranda" class="bg-dark-bg relative overflow-hidden border-b border-dark-border/60">
         <!-- Background Image + Gradient Overlay -->
         <div class="absolute inset-0 z-0" data-live="hero-photo">
             <img
@@ -136,8 +111,8 @@
                 alt=""
                 class="w-full h-full object-cover object-center opacity-45"
             >
-            <div class="absolute inset-0 bg-gradient-to-r from-[#0B0E14] via-[#0B0E14]/90 to-[#0B0E14]/35"></div>
-            <div class="absolute inset-0 bg-gradient-to-t from-[#0B0E14] via-transparent to-[#0B0E14]/50"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-dark-bg via-dark-bg/90 to-dark-bg/35"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-dark-bg via-transparent to-dark-bg/50"></div>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-12 sm:pt-20 sm:pb-16">
@@ -353,7 +328,7 @@
                                 <span class="bg-gold text-black text-[10px] font-extrabold uppercase px-2.5 py-1 rounded">
                                     TURNAMEN
                                 </span>
-                                <span class="bg-black/75 backdrop-blur-sm text-white text-[10px] font-medium px-2.5 py-1 rounded border border-white/15">
+                                <span class="bg-black/75 backdrop-blur-sm text-white site-on-photo text-[10px] font-medium px-2.5 py-1 rounded border border-white/15">
                                     {{ $statusBadge }}
                                 </span>
                             </div>
@@ -395,21 +370,10 @@
             </div>
 
             <!-- Bottom Section Bar -->
-            <div class="mt-7 pt-5 border-t border-dark-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="mt-7 pt-5 border-t border-dark-border/60">
                 <p class="text-xs text-gray-400">
                     Semua jadwal turnamen resmi diumumkan secara berkala oleh Sekretariat SSB Timore.
                 </p>
-                @php
-                    // Konteks turnamen tidak boleh mengarah ke form pendaftaran siswa.
-                    $tournamentAdminNumber = \App\Services\WhatsAppClickToChat::normalize(config('services.whatsapp.admin_number'));
-                    $tournamentContactHref = $tournamentAdminNumber
-                        ? 'https://wa.me/'.$tournamentAdminNumber.'?text='.rawurlencode('Halo Sekretariat Timore Soccer School, saya ingin bertanya tentang turnamen.')
-                        : '#turnamen';
-                @endphp
-                <a href="{{ $tournamentContactHref }}" @if($tournamentAdminNumber) target="_blank" rel="noopener noreferrer" @endif class="inline-flex items-center justify-center gap-2 border border-gold/50 text-gold hover:bg-gold hover:text-black font-display font-bold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition shrink-0">
-                    <span>HUBUNGI SEKRETARIAT TURNAMEN</span>
-                    <span>&rarr;</span>
-                </a>
             </div>
         </div>
     </section>
@@ -421,7 +385,7 @@
         <div data-live="profil-pelatih" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
             <!-- Header -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-6 border-b border-dark-border mb-8">
+            <div class="pb-6 border-b border-dark-border mb-8">
                 <div>
                     <h2 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">
                         PROFIL COACH / PELATIH
@@ -430,10 +394,6 @@
                         Dipandu langsung oleh jajaran pelatih berlisensi resmi federasi (AFC &amp; PSSI) dengan rekam jejak profesional dalam membentuk disiplin, karakter, dan teknik dasar calon atlet sepak bola masa depan.
                     </p>
                 </div>
-                <a href="#daftar-online" class="inline-flex items-center justify-center gap-2 border border-gold/50 text-gold hover:bg-gold hover:text-black font-display font-bold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition shrink-0">
-                    <span>KONSULTASI PENEMPATAN</span>
-                    <span>&rarr;</span>
-                </a>
             </div>
 
             <!-- Coach Cards -->
@@ -450,7 +410,8 @@
                             ? \Illuminate\Support\Carbon::parse($cInfo['birth_date'])->locale('id')->translatedFormat('d F Y')
                             : null;
                         $cBirthLine = trim(($cInfo['birth_place'] ?? '').(!empty($cInfo['birth_place']) && $cBirthDate ? ', ' : '').($cBirthDate ?? ''));
-                        $cCareer = \App\Models\AdminContentFields::coachCareer($cInfo);
+                        $cCareers = array_filter(\App\Models\AdminContentFields::coachExperienceGroups($cInfo));
+                        $coachFields = \App\Models\AdminContentFields::for('coaches');
                     @endphp
                     <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl p-4 sm:p-5 flex gap-4 sm:gap-5 items-start transition">
                         <img
@@ -477,9 +438,9 @@
                                 </div>
                             @endif
 
-                            @if ($cCareer)
+                            @forelse ($cCareers as $category => $cCareer)
                                 <div class="mt-3 pt-3 border-t border-dark-border/70">
-                                    <p class="text-[10px] font-bold tracking-wider text-gold uppercase mb-1.5">PENGALAMAN BERMAIN</p>
+                                    <p class="text-[10px] font-bold tracking-wider text-gold uppercase mb-1.5">{{ $coachFields[$category][0] }}</p>
                                     <ul class="space-y-1 text-xs text-gray-300">
                                         @foreach (array_slice($cCareer, 0, 3) as $exp)
                                             <li class="flex items-start gap-2">
@@ -497,11 +458,13 @@
                                         @endforeach
                                     </ul>
                                 </div>
-                            @elseif (!empty($cInfo['summary']))
-                                <p class="text-xs text-gray-400 leading-relaxed mt-3 pt-3 border-t border-dark-border/70">
-                                    {{ $cInfo['summary'] }}
-                                </p>
-                            @endif
+                            @empty
+                                @if (!empty($cInfo['summary']))
+                                    <p class="text-xs text-gray-400 leading-relaxed mt-3 pt-3 border-t border-dark-border/70">
+                                        {{ $cInfo['summary'] }}
+                                    </p>
+                                @endif
+                            @endforelse
                         </div>
                     </div>
                 @empty
@@ -512,14 +475,10 @@
             </div>
 
             <!-- Bottom Section Bar -->
-            <div class="mt-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="mt-7">
                 <p class="text-xs text-gray-400">
                     * Seluruh pelatih telah tersertifikasi resmi dan menerapkan kurikulum pembinaan terstandar nasional.
                 </p>
-                <a href="#daftar-online" class="inline-flex items-center justify-center gap-2 bg-dark-card border border-dark-border hover:border-gold text-gray-200 hover:text-gold font-display font-bold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition shrink-0">
-                    <span>KONSULTASIKAN PILIHAN KELAS LATIHAN</span>
-                    <span>&rsaquo;</span>
-                </a>
             </div>
         </div>
     </section>
@@ -640,12 +599,6 @@
                             </li>
                             <li class="flex items-center gap-3">
                                 <span class="w-6 h-6 rounded-md bg-gold/15 border border-gold/40 text-gold flex items-center justify-center shrink-0">
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                </span>
-                                <span>Konsultasi perkembangan potensi fisik dan bakat anak</span>
-                            </li>
-                            <li class="flex items-center gap-3">
-                                <span class="w-6 h-6 rounded-md bg-gold/15 border border-gold/40 text-gold flex items-center justify-center shrink-0">
                                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                                 </span>
                                 <span>Konfirmasi langsung &amp; pembayaran manual via WhatsApp</span>
@@ -672,7 +625,7 @@
                             </div>
                         @endif
 
-                        <form action="{{ route('public.registrations.store') }}" method="POST" class="space-y-4">
+                        <form action="{{ route('public.registrations.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                             @csrf
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -755,17 +708,73 @@
                                 </div>
                             </div>
 
+                            <fieldset class="grid grid-cols-1 gap-4 border-t border-dark-border pt-3 sm:grid-cols-2">
+                                <legend class="text-sm font-bold text-white">Identitas siswa dan keluarga</legend>
+                                @foreach([
+                                    'nik' => ['NIK siswa', 16],
+                                    'nomor_kk' => ['Nomor kartu keluarga', 16],
+                                    'tempat_lahir' => ['Tempat lahir', 100],
+                                    'asal_sekolah' => ['Sekolah asal', 150],
+                                    'nama_ayah' => ['Nama lengkap ayah', 120],
+                                    'nama_ibu' => ['Nama lengkap ibu', 120],
+                                ] as $field => [$label, $length])
+                                    <div>
+                                        <label for="{{ $field }}" class="mb-1.5 block text-xs font-semibold text-gray-300">{{ $label }}</label>
+                                        <input id="{{ $field }}" name="{{ $field }}" type="text" maxlength="{{ $length }}" required
+                                            @if($length === 16) inputmode="numeric" pattern="[0-9]{16}" autocomplete="off" aria-describedby="{{ $field }}-hint"
+                                            @else value="{{ old($field) }}" @endif
+                                            @error($field) aria-invalid="true" @enderror
+                                            class="w-full rounded-lg border border-dark-border bg-dark-input px-3.5 py-2.5 text-sm text-white focus:border-gold">
+                                        @if($length === 16)<small id="{{ $field }}-hint" class="text-xs text-gray-400">Masukkan 16 digit sesuai dokumen.</small>@endif
+                                        @error($field)<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                                    </div>
+                                @endforeach
+                                <div class="sm:col-span-2">
+                                    <label for="hubungan_wali" class="mb-1.5 block text-xs font-semibold text-gray-300">Hubungan kontak WhatsApp dengan siswa</label>
+                                    <select id="hubungan_wali" name="hubungan_wali" required class="w-full rounded-lg border border-dark-border bg-dark-input px-3.5 py-2.5 text-sm text-white">
+                                        <option value="">Pilih hubungan</option>
+                                        @foreach(['Ayah', 'Ibu', 'Wali lainnya'] as $relationship)
+                                            <option @selected(old('hubungan_wali') === $relationship)>{{ $relationship }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('hubungan_wali')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="alamat" class="mb-1.5 block text-xs font-semibold text-gray-300">Alamat domisili lengkap</label>
+                                    <textarea id="alamat" name="alamat" required rows="2" maxlength="500" class="w-full rounded-lg border border-dark-border bg-dark-input px-3.5 py-2.5 text-sm text-white">{{ old('alamat') }}</textarea>
+                                    @error('alamat')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
+                                </div>
+                            </fieldset>
+                            <fieldset class="space-y-3 border-t border-dark-border pt-3">
+                                <legend class="text-sm font-bold text-white">Dokumen pendaftaran</legend>
+                                <p class="text-xs text-gray-400">Unggah scan atau foto yang jelas. PDF, JPG, PNG, atau WebP, maksimal 2 MB per file. Dokumen hanya dapat diakses admin untuk pendaftaran.</p>
+                                @foreach(['dokumen_kk' => 'Kartu keluarga', 'dokumen_akta' => 'Akta kelahiran', 'dokumen_ijazah' => 'Ijazah terakhir (opsional)'] as $field => $label)
+                                    <div>
+                                        <label for="{{ $field }}" class="mb-1.5 block text-xs font-semibold text-gray-300">{{ $label }}</label>
+                                        <input id="{{ $field }}" name="{{ $field }}" type="file" @required($field !== 'dokumen_ijazah')
+                                            accept="application/pdf,image/jpeg,image/png,image/webp" data-registration-document aria-describedby="{{ $field }}-feedback"
+                                            @error($field) aria-invalid="true" @enderror
+                                            class="w-full rounded-lg border border-dark-border bg-dark-input p-2 text-sm text-gray-300">
+                                        <p id="{{ $field }}-feedback" class="mt-1 text-xs text-red-400" role="status">{{ $errors->first($field) }}</p>
+                                    </div>
+                                @endforeach
+                            </fieldset>
                             <div>
                                 <label for="catatan" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">
-                                    CATATAN KHUSUS / PENGALAMAN BOLA SEBELUMNYA (OPSIONAL)
+                                    CATATAN KHUSUS / PENGALAMAN BOLA SEBELUMNYA
                                 </label>
                                 <textarea
                                     id="catatan"
                                     name="catatan"
+                                    required
+                                    maxlength="1000"
+                                    aria-describedby="catatan-hint"
                                     rows="3"
                                     placeholder="Misal: Posisi bermain gelandang, pernah ikut ekstrakurikuler SD"
                                     class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition"
                                 >{{ old('catatan') }}</textarea>
+                                <small id="catatan-hint" class="text-xs text-gray-400">Jika tidak ada catatan, tulis “Tidak ada”.</small>
+                                @error('catatan')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                             </div>
 
                             <button
@@ -791,6 +800,24 @@
     </section>
 
     @include('partials.footer')
+    <script>
+        document.addEventListener('change', event => {
+            const input = event.target;
+            if (!input.matches('[data-registration-document]')) return;
+            const file = input.files[0];
+            let message = '';
+            if (file?.type && !input.accept.split(',').includes(file.type)) {
+                message = 'Pilih file PDF, JPG, PNG, atau WebP.';
+            } else if (file?.size > {{ \App\Support\UploadLimits::STORED_KB }} * 1024) {
+                const size = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2}).format(file.size / 1048576);
+                message = `Ukuran file ${size} MB. Batasnya 2 MB. Kecilkan dokumen atau pilih file lain.`;
+            }
+            input.setCustomValidity(message);
+            if (message) input.setAttribute('aria-invalid', 'true');
+            else input.removeAttribute('aria-invalid');
+            document.getElementById(input.id + '-feedback').textContent = message;
+        });
+    </script>
     @include('partials.live-refresh')
 
     <!-- =========================================================

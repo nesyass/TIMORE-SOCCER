@@ -22,13 +22,13 @@
             </div>
             <div class="field wide">
                 <label for="hero-photo">Foto latar</label>
-                <div class="upload-area" data-upload>
+                <div class="upload-area" data-upload data-upload-edge="{{ \App\Support\UploadLimits::HERO_EDGE }}" data-upload-source-mb="{{ \App\Support\UploadLimits::SOURCE_MB }}" data-upload-stored-kb="{{ \App\Support\UploadLimits::STORED_KB }}">
                     <img class="upload-preview" src="{{ $hero['photo_url'] }}" alt="Pratinjau foto latar">
                     <div class="field">
                         <input id="hero-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp"
                             aria-describedby="hero-photo-hint{{ $errors->has('photo') ? ' hero-photo-error' : '' }}"
                             @error('photo') aria-invalid="true" @enderror>
-                        <small id="hero-photo-hint">JPG, PNG, atau WebP. Maksimal 2 MB dan 4096 × 4096 piksel.</small>
+                        <small id="hero-photo-hint">JPG, PNG, atau WebP hingga {{ \App\Support\UploadLimits::SOURCE_MB }} MB. Foto akan dikecilkan ke maksimal {{ \App\Support\UploadLimits::HERO_EDGE }} piksel pada sisi terpanjang dan 2 MB.</small>
                         <small class="field-error" data-upload-error role="status"></small>
                         <button class="btn mini upload-clear" type="button" data-upload-clear hidden>Batalkan pilihan foto</button>
                         @error('photo') <small id="hero-photo-error" class="field-error">{{ $message }}</small> @enderror

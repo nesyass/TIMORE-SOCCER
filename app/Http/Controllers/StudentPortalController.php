@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
+use App\Services\StudentDuesBilling;
 use App\Services\AdminManualPayment;
-use App\Services\TournamentCertificatePdf;
 use Illuminate\Http\Request;
+use App\Support\UploadLimits;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +22,6 @@ class StudentPortalController extends Controller
         'jadwal',
         'pembayaran',
         'absensi',
-        'turnamen',
-        'sertifikat',
     ];
 
     private const TAB_ALIASES = [
@@ -30,6 +29,8 @@ class StudentPortalController extends Controller
     ];
 
     private const PAYMENT_METHODS = [
+        'Transfer Bank',
+        'E-Wallet',
         'Transfer Bank BRI',
         'Transfer Bank BCA',
         'Transfer Bank Mandiri',
@@ -55,7 +56,10 @@ class StudentPortalController extends Controller
         ]);
 
         $username = trim($credentials['login']);
-        if (!Auth::guard('student')->attempt(['username' => $username, 'password' => $credentials['password']])) {
+        if (!Auth::guard('student')->attemptWhen(
+            ['username' => $username, 'password' => $credentials['password']],
+            fn ($account) => $account->username === $username,
+        )) {
             return back()->withErrors([
                 'login' => 'Username siswa atau password tidak sesuai.',
             ])->onlyInput('login');
@@ -118,15 +122,24 @@ class StudentPortalController extends Controller
             ->take(10)
             ->values();
 
-        $dues = AdminRecord::where('section', 'dues')
+        $duesQuery = AdminRecord::where('section', 'dues')
             ->where('student_id', $student->id)
             ->orderByDesc('billing_month')
-            ->orderByDesc('id')
-            ->limit(24)
-            ->get();
+            ->orderByDesc('id');
 
-        $unpaidDues = $dues->where('status', 'unpaid')->values();
+        $unpaidDues = (clone $duesQuery)->where('status', 'unpaid')->get();
+        $dues = (clone $duesQuery)->where('status', '!=', 'unpaid')->limit(24)->get()
+            ->concat($unpaidDues)->sortByDesc('billing_month')->values();
         $paidDues = $dues->where('status', 'paid')->values();
+        $unpaidDues->each(fn ($due) => $due->setRelation('student', $student));
+        $familySummary = StudentDuesBilling::familySummary($unpaidDues);
+        $rejectedIds = $familySummary->pluck('rejected_id')->filter()->unique();
+        $familyRejections = StudentDuesBilling::bills()->whereKey($rejectedIds->all())->get(['id', 'payload'])
+            ->mapWithKeys(fn ($due) => [$due->id => data_get($due->payload, 'receipt_rejection_reason')]);
+        $duesNotices = DB::table('dues_notices')
+            ->whereIn('billing_month', $dues->pluck('billing_month')->filter()->map->toDateString())
+            ->orderByDesc('published_at')->limit(3)->get();
+        $duesSettings = \App\Models\DuesSetting::find(1);
 
         $registrationRecord = null;
         if ($registrationId = data_get($student->payload, 'registration_id')) {
@@ -151,22 +164,7 @@ class StudentPortalController extends Controller
             'absent' => (int) $attendanceCounts->get('absent', 0),
         ];
 
-        $tournaments = AdminRecord::where('section', 'tournaments')
-            ->where('status', 'published')
-            ->orderByRaw('CASE WHEN date IS NULL THEN 1 ELSE 0 END')
-            ->orderBy('date')
-            ->orderByDesc('id')
-            ->limit(12)
-            ->get();
-
-        $certificates = AdminRecord::where('section', 'certificates')
-            ->where('status', 'published')
-            ->where('student_id', $student->id)
-            ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->get();
-
-        $paymentMethods = self::PAYMENT_METHODS;
+        $paymentMethods = ['Transfer Bank', 'E-Wallet'];
         $schedules = $matchingSchedules;
 
         return view('portal.index', compact(
@@ -180,11 +178,13 @@ class StudentPortalController extends Controller
             'dues',
             'unpaidDues',
             'paidDues',
+            'duesSettings',
+            'familySummary',
+            'familyRejections',
+            'duesNotices',
             'registrationRecord',
             'attendances',
             'attendanceSummary',
-            'tournaments',
-            'certificates',
             'paymentMethods'
         ));
     }
@@ -197,13 +197,12 @@ class StudentPortalController extends Controller
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1995-01-01', 'before:today'],
             'address' => ['nullable', 'string', 'max:500'],
             'whatsapp' => ['nullable', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
+            'photo' => UploadLimits::photo(UploadLimits::PROFILE_EDGE),
             'remove_photo' => ['nullable', 'boolean'],
         ], [
             'whatsapp.regex' => 'Masukkan nomor WhatsApp yang valid.',
             'birth_date.before' => 'Tanggal lahir harus sebelum hari ini.',
-            'photo.mimes' => 'Unggah foto profil dalam format JPG, PNG, atau WebP.',
-            'photo.max' => 'Ukuran foto profil maksimal 2 MB.',
+            ...UploadLimits::photoMessages('photo', UploadLimits::PROFILE_EDGE),
         ]);
 
         $payload = $student->payload ?? [];
@@ -246,14 +245,6 @@ class StudentPortalController extends Controller
         return redirect()->route('portal.index', ['tab' => 'profil'])->with('success', 'Profil siswa berhasil diperbarui.');
     }
 
-    public function certificate(Request $request, int $id)
-    {
-        $certificate = AdminRecord::where('section', 'certificates')->where('status', 'published')
-            ->where('student_id', $request->user('student')->student_id)->whereNotNull('tournament_id')->findOrFail($id);
-
-        return TournamentCertificatePdf::download($certificate);
-    }
-
     public function photo(Request $request)
     {
         $student = $request->user('student')->student;
@@ -281,12 +272,8 @@ class StudentPortalController extends Controller
         $data = $request->validate([
             'payment_method' => ['required', Rule::in(self::PAYMENT_METHODS)],
             'transfer_note' => ['nullable', 'string', 'max:120'],
-            'receipt' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
-        ], [
-            'receipt.required' => 'Pilih file bukti transfer terlebih dahulu.',
-            'receipt.mimes' => 'Unggah bukti bayar dalam format JPG, PNG, WebP, atau PDF.',
-            'receipt.max' => 'Ukuran bukti bayar maksimal 2 MB.',
-        ]);
+            'receipt' => UploadLimits::receipt(required: true),
+        ], UploadLimits::receiptMessages());
 
         $newReceipt = $request->file('receipt')->store('payment-receipts', 'local') ?: null;
         if (!$newReceipt) {
@@ -295,10 +282,16 @@ class StudentPortalController extends Controller
 
         try {
             $oldReceipt = DB::transaction(function () use ($due, $student, $data, $newReceipt) {
-                $current = AdminRecord::where('section', 'dues')->where('student_id', $student->id)
-                    ->lockForUpdate()->findOrFail($due->id);
-                if ($current->status !== 'unpaid') {
+                $key = AdminRecord::whereKey($student->id)->lockForUpdate()->value('kk_key');
+                $bills = $due->billing_month
+                    ? StudentDuesBilling::paymentSet($due, $key)->orderBy('id')->lockForUpdate()->get()
+                    : AdminRecord::whereKey($due->id)->lockForUpdate()->get();
+                $current = $bills->find($due->id);
+                if (!$current || $current->status !== 'unpaid') {
                     throw ValidationException::withMessages(['receipt' => 'Bukti transfer hanya bisa diunggah untuk tagihan belum lunas.']);
+                }
+                if ($bills->contains(fn ($bill) => $bill->id !== $current->id && $bill->status === 'unpaid' && $bill->receiptReviewStatus() === 'pending')) {
+                    throw ValidationException::withMessages(['receipt' => 'Bukti pembayaran untuk iuran keluarga ini sudah diunggah dan sedang diperiksa admin.']);
                 }
 
                 $payload = $current->payload ?? [];
@@ -309,10 +302,14 @@ class StudentPortalController extends Controller
                     'payment_method' => $data['payment_method'],
                     'transfer_note' => trim((string) ($data['transfer_note'] ?? '')),
                     'receipt_uploaded_at' => now('Asia/Jayapura')->toIso8601String(),
+                    'receipt_review' => 'pending',
+                    'receipt_rejection_reason' => null,
+                    'receipt_reviewed_at' => null,
+                    'receipt_reviewed_by' => null,
                 ]]);
 
                 return $oldReceipt;
-            });
+            }, 3);
         } catch (\Throwable $error) {
             Storage::disk('local')->delete($newReceipt);
             throw $error;

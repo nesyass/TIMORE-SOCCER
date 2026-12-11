@@ -6,9 +6,12 @@ use App\Models\AdminRecord;
 use App\Models\AdminStudentAccount;
 use App\Models\AdminStudentClass;
 use App\Services\WhatsAppClickToChat;
+use App\Services\StudentFamily;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AdminStudentAccountController extends \App\Http\Controllers\Controller
@@ -21,6 +24,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
             'group' => ['required', 'string', 'regex:/^U-[1-9]\d{0,4}$/'],
             'guardian_name' => ['nullable', 'string', 'max:255'],
             'whatsapp' => WhatsAppClickToChat::numberRules(required: false),
+            'nomor_kk' => ['nullable', 'digits:16'],
             'notes' => ['nullable', 'string', 'max:3000'],
         ]);
 
@@ -38,6 +42,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
                 'section' => 'students',
                 'title' => $data['title'],
                 'status' => 'active',
+                'kk_key' => StudentFamily::key($data['nomor_kk'] ?? null),
                 'date' => today('Asia/Jayapura')->toDateString(),
                 'payload' => [
                     ...Arr::only($data, ['birth_date', 'group', 'guardian_name', 'whatsapp', 'notes']),
@@ -74,5 +79,29 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
         });
 
         return back()->with('success', 'Akses siswa siap disalin.')->with('student_access', $access);
+    }
+
+    public function rename(Request $request, int $id)
+    {
+        try {
+            $username = DB::transaction(function () use ($request, $id) {
+                $student = AdminRecord::where('section', 'students')->lockForUpdate()->findOrFail($id);
+                $account = $student->account()->firstOrFail();
+                $data = $request->validate([
+                    'username' => ['required', 'string', 'min:3', 'max:32', 'regex:/^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/D',
+                        Rule::unique('student_accounts', 'username')->ignore($account->id)],
+                ], [
+                    'username.regex' => 'Gunakan huruf, angka, dan pemisah titik, garis bawah, atau tanda hubung.',
+                    'username.unique' => 'Username ini sudah digunakan.',
+                ]);
+                $account->update($data);
+
+                return $account->username;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['username' => 'Username ini sudah digunakan.']);
+        }
+
+        return back()->with('success', "Username diganti menjadi {$username}. Sampaikan username baru kepada siswa atau wali.");
     }
 }

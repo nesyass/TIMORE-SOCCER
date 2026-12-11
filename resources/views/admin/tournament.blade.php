@@ -9,9 +9,6 @@
     $date = fn ($day) => $day ? \Illuminate\Support\Carbon::parse($day)->locale('id')->translatedFormat('d M Y') : '—';
 @endphp
 @section('title', $tournament->title)
-@section('header-action')
-    <a class="btn primary" href="{{ route('admin.tournaments.certificates.index', $tournament) }}">Sertifikat</a>
-@endsection
 @section('header-return')
     <a class="btn page-return-button" href="{{ route('admin.index', 'tournaments') }}" aria-label="Kembali ke Turnamen TSS" title="Kembali ke Turnamen TSS"><x-admin.icon name="arrow-left" /></a>
 @endsection
@@ -63,14 +60,13 @@
             <div><h2 id="team-list-heading">Tim pendaftar</h2><p class="section-caption">Daftar tim dari SSB atau klub eksternal.</p></div>
             @if($state === 'open')<button type="button" class="btn primary" data-open-dialog="add-team">Catat tim</button>@endif
         </div>
-        <form class="filters" method="GET" action="{{ route('admin.tournaments.show', $tournament) }}" aria-label="Filter tim pendaftar">
+        <form class="filters" method="GET" data-auto-filter action="{{ route('admin.tournaments.show', $tournament) }}" aria-label="Filter tim pendaftar">
             <div class="field"><label for="team-query" class="sr-only">Cari tim atau SSB</label><input id="team-query" type="search" name="q" placeholder="Cari tim atau SSB" value="{{ $filters['q'] ?? '' }}"></div>
             <div class="field"><label for="team-status" class="sr-only">Status pembayaran</label><select id="team-status" name="status">
                 <option value="">Semua status</option>
                 @foreach($teamStatuses as $value => $label)<option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>@endforeach
             </select></div>
-            <button type="submit" class="btn">Cari</button>
-            @if(array_filter($filters))<a class="btn ghost" href="{{ route('admin.tournaments.show', $tournament) }}">Reset</a>@endif
+            <noscript><button type="submit" class="btn">Cari</button></noscript>
         </form>
         @if($teams->isEmpty())
             <div class="empty compact"><p>{{ array_filter($filters) ? 'Tidak ada tim yang cocok dengan filter.' : 'Belum ada tim yang tercatat di turnamen ini.' }}</p></div>

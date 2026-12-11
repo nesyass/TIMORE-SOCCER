@@ -23,8 +23,6 @@
     --danger-bg: #fef0ee;
     --info: #175cd3;
     --info-bg: #eff6ff;
-    --certificate-bg: #faf5e8;
-    --certificate-gold: #c9a54c;
     --focus-ring: #4f77b8;
     --chart-bar: #9a6a16;
     --overlay: rgb(25 34 46 / 56%);
@@ -297,7 +295,6 @@ tbody tr:hover { background: var(--surface-soft); }
 .empty p, .meta-count { color: var(--text-muted); }
 .empty-icon { width: 32px; height: 32px; color: var(--text-muted); }
 .pagination { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; color: var(--text-muted); }
-.finance-period { margin-bottom: 16px; }
 .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
 .tabs a { padding: 10px 14px; border-bottom: 2px solid transparent; color: var(--text-muted); }
 .tabs a:not([aria-current]):is(:hover, :focus-visible) { background: var(--brand-hover); color: var(--brand-contrast); }
@@ -317,21 +314,8 @@ tbody tr:hover { background: var(--surface-soft); }
 .modal-content { padding: 24px; }
 .modal h2 { margin-bottom: 16px; overflow-wrap: anywhere; }
 .modal p { margin-bottom: 20px; color: var(--text-muted); }
-.modal.certificate-modal { width: min(760px, calc(100vw - 32px)); }
-.certificate-paper { display: flex; flex-direction: column; gap: 10px; justify-content: center; align-items: center; aspect-ratio: 1.414; padding: clamp(16px, 4vw, 32px); text-align: center; background: var(--certificate-bg); color: #625b4b; border: 2px solid var(--certificate-gold); border-radius: 12px; overflow-wrap: anywhere; }
-.certificate-paper .icon { width: 42px; height: 42px; color: #80672c; }
-.certificate-paper small, .certificate-paper h3 { text-transform: uppercase; }
-.certificate-paper small { font-weight: 600; color: #6b5520; }
-.certificate-paper h3 { font-size: clamp(15px, 3vw, 24px); line-height: 1.25; color: #493912; }
-.certificate-paper strong { font-size: clamp(15px, 2.6vw, 20px); color: #493912; }
-.certificate-paper footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; width: 100%; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--certificate-gold); font-size: 12px; }
-.modal .certificate-hint { margin-top: 12px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .form-actions > .btn { align-self: center; }
-.certificate-recipients { max-height: 240px; overflow: auto; }
-.certificate-recipients .check-field { min-height: 40px; }
-.certificate-issued { margin-top: 20px; }
-.certificate-template-preview { display: block; width: 100%; height: clamp(420px, 68vw, 740px); border: 1px solid var(--certificate-gold); border-radius: 8px; background: #fff; }
 [data-attendance-search-form][hidden], [data-attendance-row][hidden] { display: none; }
 .attendance-status-options { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .attendance-status-option { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 6px; cursor: pointer; white-space: nowrap; }
@@ -349,15 +333,61 @@ tbody tr:hover { background: var(--surface-soft); }
 .check-field input[type="checkbox"] { width: 18px; min-height: 18px; accent-color: var(--brand); }
 .record-identity { display: flex; align-items: center; gap: 9px; }
 .record-thumbnail { flex: 0 0 auto; object-fit: cover; border-radius: 6px; }
-.dues-filters .field:not(:first-of-type) { flex: 1 1 145px; }
-.dues-filters .dues-month-field { display: flex; align-items: center; flex: 0 1 245px; padding-inline: 10px 3px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--surface); }
-.dues-month-field span { color: var(--text-muted); white-space: nowrap; }
-.dues-month-field input[type="month"] { flex: 1; min-width: 0; min-height: 38px; padding-inline: 4px; border: 0; background: transparent; }
-.dues-month-field:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.dues-month-field input[type="month"]:focus-visible { outline: none; }
-.legacy-dues { margin-top: 16px; }
-.legacy-dues summary { font-weight: 600; }
-.legacy-dues p { margin: 8px 0 12px; color: var(--text-muted); }
+.finance-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+.dues-period-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.dues-period-form label { color: var(--text-muted); font-weight: 600; }
+.dues-period-form input { width: auto; min-width: 170px; }
+.finance-toolbar > p { flex-basis: 100%; margin: 0; }
+.dues-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.dues-stat { min-width: 0; padding: 15px 18px; }
+.dues-stat + .dues-stat { border-inline-start: 1px solid var(--border); }
+.dues-stat span { display: block; color: var(--text-muted); font-size: 13px; }
+.dues-stat strong { display: block; margin-top: 4px; font-size: 23px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dues-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.dues-filters .field:first-child, .dues-filters .field:first-of-type { flex: 1 1 210px; }
+.dues-filters .field { flex: 0 1 152px; }
+.dues-table th:last-child, .dues-table td:last-child { padding-inline-start: 22px; }
+.dues-table td.money { font-variant-numeric: tabular-nums; }
+.dues-student-name { padding: 3px 0; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.dues-student-name:hover { text-decoration: underline; text-underline-offset: 4px; }
+.dues-action-note { color: var(--text-muted); font-size: 13px; }
+.dues-row-action { display: flex; align-items: flex-start; flex-direction: column; gap: 3px; }
+:is(.dues-roster, .dues-dialog, .dues-settings-panel) .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-contrast); }
+:is(.dues-roster, .dues-dialog, .dues-settings-panel) .btn.primary:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+:is(.dues-roster, .dues-dialog, .dues-settings-panel) .btn.primary[data-submitting] { color: transparent; }
+:is(.dues-roster, .dues-dialog, .dues-settings-panel) .btn:not(.primary, .danger, :disabled, [data-submitting]):is(:hover, :focus-visible),
+.btn.dues-settings-link:is(:hover, :focus-visible) { color: var(--text); border-color: var(--input-border); background: var(--surface-hover); }
+.dues-dialog .modal-content { display: grid; gap: 16px; }
+.dues-dialog-header h2, .dues-dialog-header p { margin: 0; }
+.dues-dialog-header h2 { font-size: 21px; line-height: 1.3; }
+.dues-dialog-header p { margin-top: 5px; }
+.dues-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 14px; border-radius: 10px; background: var(--surface-soft); }
+.dues-facts dt { font-size: 12px; color: var(--text-muted); }
+.dues-facts dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.dues-message { padding: 12px 14px; border-radius: 8px; background: var(--surface-soft); }
+.dues-message-error { background: var(--danger-bg); color: var(--danger); }
+.dues-message p { margin: 3px 0 0; color: inherit; }
+.dues-dialog-form { display: grid; gap: 12px; }
+.dues-payment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dues-proof-field input { min-width: 0; }
+.dues-disclosure > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.dues-disclosure > summary::-webkit-details-marker { display: none; }
+.dues-disclosure[open] > form { margin-top: 12px; }
+.dues-dialog-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.dues-dialog-footer, .dues-settings-footer { border-top: 1px solid var(--border); padding-top: 14px; }
+.dues-disclosure[open] + .dues-dialog-footer .dues-payment-submit { display: none; }
+.dues-proof { display: grid; gap: 8px; }
+.dues-proof-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.dues-proof-heading h3 { margin: 0; font-size: 14px; }
+.dues-text-link { color: var(--info); text-decoration: underline; text-underline-offset: 3px; }
+.dues-receipt-preview { display: block; width: 100%; height: min(38vh, 310px); border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); }
+.dues-review-dialog { width: min(660px, calc(100vw - 32px)); }
+.dues-settings-panel { max-width: 840px; margin-bottom: 16px; }
+.dues-settings-form { display: grid; gap: 24px; }
+.dues-settings-section { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.dues-settings-section legend { padding: 0; margin-bottom: 10px; font-size: 16px; font-weight: 650; }
+.dues-settings-section p, .dues-settings-section small { margin: 0; color: var(--text-muted); }
+.dues-settings-dates, .dues-settings-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .students-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .student-class-nav { display: flex; gap: 4px; margin-bottom: 16px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: thin; }
 .student-class-nav a { display: inline-flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 6px 12px; border-bottom: 2px solid transparent; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
@@ -365,10 +395,7 @@ tbody tr:hover { background: var(--surface-soft); }
 .student-class-nav a:focus-visible { outline-offset: -3px; }
 .student-class-nav a[aria-current] { border-bottom-color: var(--brand); color: var(--accent-text); }
 .student-filters { margin-bottom: 16px; }
-.student-filter-actions { display: flex; flex-wrap: wrap; gap: 4px; }
-.student-filter-actions .btn { min-height: 40px; }
 @media (max-width: 575.98px) {
-    .student-filter-actions .btn { min-height: 44px; }
 }
 .student-details { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin: 0 0 20px; }
 .student-details dt { color: var(--text-muted); font-size: 12px; }
@@ -474,21 +501,29 @@ tbody tr:hover { background: var(--surface-soft); }
     .records-table .record-actions { padding-top: 8px; }
     .actions { flex-wrap: wrap; }
     .data-form { grid-template-columns: minmax(0, 1fr); }
-    .dues-month-field input[type="month"] { min-height: 42px; }
+    .dues-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dues-stat { padding: 12px; }
+    .dues-stat strong { font-size: 19px; }
+    .dues-stat:nth-child(odd) { border-inline-start: 0; }
+    .dues-stat:nth-child(n+3) { border-top: 1px solid var(--border); }
+    .dues-table td:last-child { padding-inline-start: 0; }
+    .dues-table .dues-student-name { min-height: 36px; }
+    .dues-settings-dates, .dues-settings-methods { grid-template-columns: minmax(0, 1fr); }
     .modal-content { padding: 16px; }
     .modal .form-actions { position: sticky; bottom: -16px; padding: 10px 0; background: var(--surface); }
     .tabs a { min-height: 44px; }
 }
 @media (max-width: 419px) {
+    .dues-period-form { align-items: flex-start; flex-direction: column; }
+    .finance-toolbar { align-items: flex-end; column-gap: 8px; }
+    .dues-period-form input { min-width: 146px; }
+    .dues-payment-fields { grid-template-columns: minmax(0, 1fr); }
     .stats { grid-template-columns: minmax(0, 1fr); }
     .coach-hero { grid-template-columns: minmax(0, 1fr); }
     .coach-portrait { width: min(56%, 155px); }
     .students-stats .stat { min-height: auto; }
     .chart { gap: 3px; }
-    .dues-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .dues-stats .stat { padding: 10px; }
-    .dues-stats .stat-icon { display: none; }
-    .dues-stats .stat strong { font-size: 23px; }
+
 }
 @media (prefers-reduced-motion: no-preference) {
     .btn, .nav-item, a.stat, .account .avatar, .theme-control {
@@ -525,3 +560,5 @@ tbody tr:hover { background: var(--surface-soft); }
     .theme-control:hover { background: var(--brand-hover); color: var(--brand-contrast); }
     .upload-area:hover { border-color: var(--brand); }
 }
+
+[data-admin-content][aria-busy="true"] { cursor: progress; }

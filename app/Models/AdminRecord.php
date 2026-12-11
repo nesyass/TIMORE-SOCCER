@@ -11,10 +11,12 @@ class AdminRecord extends Model
     protected $table='records';
     public const COVER_SECTIONS = ['schedules', 'tournaments', 'achievements', 'coaches'];
     public const OPEN_REGISTRATION_STATUSES = ['new', 'waiting_payment'];
+    public const STUDENT_REGISTRATION_DAYS = 7;
     public const TEAM_REGISTRATION_STATUSES = ['waiting_payment', 'active', 'expired'];
     public const REGISTRATION_STATUSES = ['new', ...self::TEAM_REGISTRATION_STATUSES];
 
-    protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key'];
+    protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key','kk_key'];
+    protected $hidden = ['kk_key'];
     protected $casts=['payload'=>'array','date'=>'date','amount'=>'decimal:2','billing_month'=>'date'];
 
     public function scheduleHolidays(): HasMany
@@ -119,6 +121,12 @@ class AdminRecord extends Model
         return isset($this->payload['registration_id']) || isset($this->payload['dues_id']) || isset($this->payload['team_registration_id']);
     }
 
+    public function receiptReviewStatus(): ?string
+    {
+        return data_get($this->payload, 'receipt_review')
+            ?? ($this->status === 'unpaid' && data_get($this->payload, 'payment_receipt') ? 'pending' : null);
+    }
+
     public function account()
     {
         return $this->hasOne(AdminStudentAccount::class, 'student_id');
@@ -154,7 +162,12 @@ class AdminRecord extends Model
         return self::where('section', 'registrations')->whereIn('status', self::OPEN_REGISTRATION_STATUSES)
             ->when($id !== null, fn ($query) => $query->whereKey($id))
             ->whereNull('payload->verified_at')
-            ->where('created_at', '<=', now()->subDay())->update(['status' => 'expired']);
+            ->where('created_at', '<=', now()->subDays(self::STUDENT_REGISTRATION_DAYS))->update(['status' => 'expired']);
+    }
+
+    public function registrationDeadline(): Carbon
+    {
+        return $this->created_at->copy()->addDays($this->section === 'registrations' ? self::STUDENT_REGISTRATION_DAYS : 1);
     }
 
     public static function expireTeamRegistrations(?int $tournamentId = null): int

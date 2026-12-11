@@ -15,8 +15,6 @@
         ['id' => 'jadwal', 'label' => 'Jadwal Latihan'],
         ['id' => 'pembayaran', 'label' => 'Pembayaran Bulanan', 'badge' => $unpaidActionCount > 0 ? $unpaidActionCount : null],
         ['id' => 'absensi', 'label' => 'Absensi Latihan'],
-        ['id' => 'turnamen', 'label' => 'Turnamen'],
-        ['id' => 'sertifikat', 'label' => 'Sertifikat'],
     ];
 @endphp
 <!DOCTYPE html>
@@ -31,32 +29,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Barlow Condensed', 'sans-serif'],
-                    },
-                    colors: {
-                        dark: {
-                            bg: '#0B0E14',
-                            surface: '#13161F',
-                            card: '#161922',
-                            input: '#1E222B',
-                            border: '#262B3A',
-                        },
-                        gold: {
-                            DEFAULT: '#F6B926',
-                            hover: '#E0A415',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.site-theme')
+    <script src="{{ asset('assets/site/js/profile-photo.js') }}" defer></script>
     <style>
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -89,6 +63,7 @@
                         <span class="block text-[10px] text-gold font-medium">{{ $ageGroup ?? 'Umum' }} &bull; {{ $account->username }}</span>
                     </div>
                 </div>
+                @include('partials.site-theme-toggle')
                 <button type="button" id="portalMobileMenuBtn" aria-label="Buka menu portal" aria-expanded="false" aria-controls="portalMobileMenu" class="lg:hidden w-10 h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -242,14 +217,34 @@
 <!-- =========================================================
              TAB 1: DASHBOARD RINGKASAN SISWA
         ========================================================== -->
+        @php
+            $dueFamily = fn ($due) => $familySummary->get($student->kk_key.':'.$due->billing_month?->toDateString());
+            $reviewStatus = function ($due) use ($dueFamily) {
+                if ($due->status !== 'unpaid') return $due->receiptReviewStatus();
+
+                $family = $dueFamily($due);
+                if ($family?->pending_id) return 'pending';
+
+                return $family?->rejected_id ? 'rejected' : $due->receiptReviewStatus();
+            };
+        @endphp
         <div data-tab-panel="dashboard" data-live="portal-dashboard" class="{{ $activeTab === 'dashboard' ? '' : 'hidden' }} space-y-6">
+            @if($notice = $duesNotices->first())
+                <section class="bg-dark-surface border border-gold/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-semibold text-white">Pemberitahuan SPP {{ \Illuminate\Support\Carbon::parse($notice->billing_month)->locale('id')->translatedFormat('F Y') }}</h2>
+                        <p class="mt-1 whitespace-pre-line text-sm text-gray-300">{{ $notice->message }}</p>
+                    </div>
+                    <a href="{{ route('portal.index', ['tab' => 'pembayaran']) }}" class="text-sm font-semibold text-gold hover:underline">Lihat pembayaran</a>
+                </section>
+            @endif
             <!-- Greeting & Identity Card -->
             <section class="relative overflow-hidden bg-dark-surface border border-dark-border rounded-2xl p-6 sm:p-8 shadow-xl">
                 <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-gold/5 blur-3xl"></div>
 
                 <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div class="flex items-center gap-4 sm:gap-5">
-                        <button type="button" data-switch-tab="profil" title="Unggah atau ubah foto profil" class="relative group shrink-0 cursor-pointer">
+                        <button type="button" data-profile-photo-open title="Unggah atau ubah foto profil" aria-label="Unggah atau ubah foto profil" class="relative group shrink-0 cursor-pointer">
                             @if ($hasPhoto)
                                 <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top border-2 border-gold/40 group-hover:border-gold bg-dark-card transition">
                             @else
@@ -286,7 +281,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0">
                         <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[11px] text-gray-400">Kelompok</span>
@@ -317,15 +312,6 @@
                             <strong class="block font-display text-2xl text-emerald-400 mt-1.5 leading-none">{{ $attendanceSummary['present'] }}</strong>
                         </div>
 
-                        <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] text-gray-400">Sertifikat</span>
-                                <span class="w-6 h-6 rounded-lg bg-gold/10 text-gold flex items-center justify-center">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
-                                </span>
-                            </div>
-                            <strong class="block font-display text-2xl text-white mt-1.5 leading-none">{{ $certificates->count() }}</strong>
-                        </div>
                     </div>
                 </div>
             </section>
@@ -403,32 +389,15 @@
                             <h2 class="font-display font-extrabold text-xl tracking-wide text-white uppercase leading-none">
                                 AKSES CEPAT PORTAL
                             </h2>
-                            <p class="text-xs text-gray-400 mt-1">Pintasan langsung ke halaman profil, turnamen, dan sertifikat.</p>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="grid gap-3">
                             <button type="button" data-switch-tab="profil" class="group text-left bg-dark-card border border-dark-border hover:border-gold/50 rounded-xl p-3.5 transition cursor-pointer">
                                 <span class="w-8 h-8 rounded-lg bg-gold/10 border border-gold/30 text-gold flex items-center justify-center mb-2.5">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                                 </span>
                                 <span class="block text-xs font-bold text-white group-hover:text-gold transition">Profil &amp; Foto</span>
                                 <span class="block text-[11px] text-gray-400 mt-0.5">Kelola biodata siswa</span>
-                            </button>
-
-                            <button type="button" data-switch-tab="turnamen" class="group text-left bg-dark-card border border-dark-border hover:border-emerald-500/40 rounded-xl p-3.5 transition cursor-pointer">
-                                <span class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mb-2.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-                                </span>
-                                <span class="block text-xs font-bold text-white group-hover:text-emerald-400 transition">Turnamen</span>
-                                <span class="block text-[11px] text-gray-400 mt-0.5">Agenda kejuaraan TSS</span>
-                            </button>
-
-                            <button type="button" data-switch-tab="sertifikat" class="group text-left bg-dark-card border border-dark-border hover:border-sky-500/40 rounded-xl p-3.5 transition cursor-pointer">
-                                <span class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 flex items-center justify-center mb-2.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                </span>
-                                <span class="block text-xs font-bold text-white group-hover:text-sky-300 transition">Sertifikat</span>
-                                <span class="block text-[11px] text-gray-400 mt-0.5">{{ $certificates->count() }} dokumen terbit</span>
                             </button>
                         </div>
                     </section>
@@ -454,20 +423,23 @@
 
                         <div class="space-y-2.5">
                             @forelse ($dues->take(5) as $due)
-                                @php $hasProof = (bool) data_get($due->payload, 'payment_receipt'); @endphp
                                 <div class="bg-dark-card border border-dark-border rounded-xl p-3.5 flex items-center justify-between gap-3">
                                     <div>
                                         <p class="text-xs font-semibold text-white">
                                             {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? $due->date?->locale('id')->translatedFormat('F Y') ?? 'Periode Iuran' }}
                                         </p>
-                                        <p class="text-[11px] text-gray-400 mt-0.5">{{ $rupiah($due->amount) }}</p>
+                                        <p class="text-[11px] text-gray-400 mt-0.5">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</p>
                                     </div>
                                     @if ($due->status === 'paid')
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                                             <span>Lunas</span>
                                         </span>
-                                    @elseif ($hasProof)
+                                    @elseif ($due->status === 'waived')
+                                        <span class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Dibebaskan</span>
+                                    @elseif ($reviewStatus($due) === 'rejected')
+                                        <button type="button" data-switch-tab="pembayaran" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-300">Pembayaran gagal</button>
+                                    @elseif ($reviewStatus($due) === 'pending')
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 border border-sky-500/30 text-sky-300">
                                             <span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
                                             <span>Menunggu Verifikasi</span>
@@ -555,9 +527,7 @@
         <div data-tab-panel="profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 lg:grid-cols-12 gap-6">
             <section class="lg:col-span-5 bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-5">
                 <div class="flex items-center gap-4">
-                    <form method="POST" action="{{ route('portal.profile.update') }}" enctype="multipart/form-data" class="relative shrink-0">
-                        @csrf
-                        <label for="quick_profile_photo" title="Klik untuk unggah foto profil" class="block relative cursor-pointer group">
+                    <button type="button" data-profile-photo-open aria-label="Unggah atau ubah foto profil" class="relative block shrink-0 cursor-pointer group">
                             @if ($hasPhoto)
                                 <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-20 h-20 rounded-2xl object-cover object-top border border-gold/40 bg-dark-card">
                             @else
@@ -568,17 +538,15 @@
                             <span class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-gold hover:bg-gold-hover text-neutral-950 flex items-center justify-center shadow-md transition">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                             </span>
-                        </label>
-                        <input id="quick_profile_photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only" onchange="if (this.files && this.files[0]) this.form.submit();">
-                    </form>
+                    </button>
                     <div class="min-w-0">
                         <span class="inline-block bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold uppercase px-2.5 py-0.5 rounded">{{ $ageGroup ?? 'Siswa Aktif' }}</span>
                         <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mt-1 truncate">{{ $student->title }}</h2>
                         <div class="flex flex-wrap items-center gap-2 mt-0.5">
                             <p class="text-xs text-gray-400 font-mono">{{ $account->username }}</p>
-                            <label for="quick_profile_photo" class="text-[11px] font-semibold text-gold hover:underline cursor-pointer">
-                                &bull; {{ $hasPhoto ? 'Ganti Foto' : 'Unggah Foto' }}
-                            </label>
+                            <button type="button" data-profile-photo-open class="text-[11px] font-semibold text-gold hover:underline cursor-pointer">
+                                {{ $hasPhoto ? 'Ganti Foto' : 'Unggah Foto' }}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -634,24 +602,7 @@
                             <textarea id="profile_address" name="address" rows="2" maxlength="500" placeholder="Alamat domisili siswa saat ini" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">{{ old('address', $addressValue) }}</textarea>
                         </div>
                         <div class="sm:col-span-2 min-w-0">
-                            <label for="profile_photo" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">FOTO PROFIL SISWA (JPG/PNG/WEBP, MAKS 2 MB)</label>
-                            <div class="flex flex-col sm:flex-row sm:items-center gap-3.5 bg-dark-input/60 border border-dark-border rounded-xl p-3.5">
-                                <div class="w-16 h-16 rounded-xl overflow-hidden bg-dark-card border border-dark-border flex items-center justify-center shrink-0">
-                                    <img
-                                        id="profilePhotoPreviewImg"
-                                        src="{{ $hasPhoto ? route('portal.photo') : '' }}"
-                                        alt="Pratinjau foto siswa"
-                                        class="w-full h-full object-cover object-top {{ $hasPhoto ? '' : 'hidden' }}"
-                                    >
-                                    <span id="profilePhotoPreviewInitials" class="font-display font-extrabold text-xl text-gold {{ $hasPhoto ? 'hidden' : '' }}">
-                                        {{ $initials }}
-                                    </span>
-                                </div>
-                                <div class="min-w-0 flex-1 space-y-2">
-                                    <input id="profile_photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="w-full max-w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-gold/15 file:text-gold file:font-semibold hover:file:bg-gold/25 cursor-pointer">
-                                    <p class="text-[11px] text-gray-400">Pilih foto wajah/setengah badan siswa yang jelas. Pratinjau tampil otomatis sebelum disimpan.</p>
-                                </div>
-                            </div>
+                            <button type="button" data-profile-photo-open class="rounded-lg border border-dark-border bg-dark-card px-4 py-2 text-sm text-gold hover:border-gold">Atur foto profil</button>
                             @if ($hasPhoto)
                                 <label class="inline-flex items-center gap-2 text-xs text-gray-400 mt-2">
                                     <input type="checkbox" name="remove_photo" value="1" class="rounded bg-dark-input border-dark-border">
@@ -767,31 +718,30 @@
              TAB 4: PEMBAYARAN BULANAN & RIWAYAT PEMBAYARAN
         ========================================================== -->
         <div data-tab-panel="pembayaran" data-live="portal-pembayaran" class="{{ $activeTab === 'pembayaran' ? '' : 'hidden' }} space-y-6">
+            @foreach ($duesNotices as $notice)
+                <section class="bg-dark-surface border border-gold/30 rounded-xl p-4">
+                    <h2 class="font-semibold text-white">Pemberitahuan SPP {{ \Illuminate\Support\Carbon::parse($notice->billing_month)->locale('id')->translatedFormat('F Y') }}</h2>
+                    <p class="mt-1 whitespace-pre-line text-sm text-gray-300">{{ $notice->message }}</p>
+                </section>
+            @endforeach
             <!-- Metode Pembayaran -->
             <section class="bg-dark-surface border border-gold/25 rounded-2xl p-6">
                 <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                    METODE PEMBAYARAN IURAN BULANAN
+                    METODE PEMBAYARAN IURAN
                 </h2>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1 mb-5">
-                    Lakukan pembayaran iuran bulanan melalui salah satu kanal resmi di bawah, lalu unggah bukti transfer pada tagihan terkait untuk verifikasi admin.
+                    Lakukan pembayaran iuran melalui metode yang ditampilkan di bawah, lalu unggah bukti transfer pada tagihan terkait untuk verifikasi admin.
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="bg-dark-card border border-dark-border rounded-xl p-4">
-                        <span class="text-[10px] font-bold tracking-wider text-gold uppercase">TRANSFER BANK BRI</span>
-                        <p class="font-mono font-bold text-base text-white mt-1">0094-01-002845-53-1</p>
-                        <p class="text-xs text-gray-400 mt-1">a.n. Timore Soccer School</p>
-                    </div>
-                    <div class="bg-dark-card border border-dark-border rounded-xl p-4">
-                        <span class="text-[10px] font-bold tracking-wider text-gold uppercase">TRANSFER BANK BCA / MANDIRI</span>
-                        <p class="font-mono font-bold text-base text-white mt-1">7880-1122-904</p>
-                        <p class="text-xs text-gray-400 mt-1">a.n. Bendahara SSB Timore</p>
-                    </div>
-                    <div class="bg-dark-card border border-dark-border rounded-xl p-4">
-                        <span class="text-[10px] font-bold tracking-wider text-gold uppercase">PEMBAYARAN QRIS / SEKRETARIAT</span>
-                        <p class="font-bold text-sm text-white mt-1">Meja Administrasi Lapangan</p>
-                        <p class="text-xs text-gray-400 mt-1">Jumat &ndash; Minggu saat sesi latihan</p>
-                    </div>
+                    @forelse (array_filter(['Tunai' => $duesSettings?->cash, 'Transfer bank' => $duesSettings?->bank, 'E-wallet' => $duesSettings?->wallet]) as $label => $instruction)
+                        <div class="bg-dark-card border border-dark-border rounded-xl p-4">
+                            <span class="text-xs font-bold text-gold">{{ $label }}</span>
+                            <p class="text-sm text-white mt-1 whitespace-pre-line">{{ $instruction }}</p>
+                        </div>
+                    @empty
+                        <p class="text-sm text-gray-300">Hubungi admin untuk instruksi pembayaran iuran.</p>
+                    @endforelse
                 </div>
             </section>
 
@@ -800,9 +750,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                            TAGIHAN IURAN BULANAN AKTIF
+                            TAGIHAN IURAN AKTIF
                         </h2>
-                        <p class="text-xs text-gray-400 mt-0.5">Unggah bukti transfer untuk mempercepat verifikasi pembayaran bulanan Anda.</p>
+                        <p class="text-xs text-gray-400 mt-0.5">Unggah bukti transfer untuk mempercepat verifikasi pembayaran Anda.</p>
                     </div>
                     <a href="#riwayat-pembayaran" class="text-xs font-semibold text-gold hover:text-gold-hover transition">
                         Lihat Riwayat di Bawah &darr;
@@ -815,6 +765,12 @@
                         $dueMethod = data_get($due->payload, 'payment_method');
                         $dueNote = data_get($due->payload, 'transfer_note');
                         $uploadedAt = data_get($due->payload, 'receipt_uploaded_at');
+                        $review = $due->receiptReviewStatus();
+                        $family = $dueFamily($due);
+                        $pendingInFamily = ($family->pending_id ?? null) && (int) $family->pending_id !== $due->id && $review !== 'pending';
+                        $failure = $review === 'rejected'
+                            ? data_get($due->payload, 'receipt_rejection_reason')
+                            : $familyRejections->get($family?->rejected_id);
                     @endphp
                     <div class="bg-dark-card border {{ $dueProof ? 'border-sky-500/40' : 'border-gold/30' }} rounded-xl p-5 space-y-4">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -823,17 +779,35 @@
                                     <h3 class="font-display font-extrabold text-xl text-white uppercase">
                                         Iuran {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Bulanan' }}
                                     </h3>
-                                    @if ($dueProof)
+                                    @if ($review === 'pending' || $pendingInFamily)
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-sky-500/15 text-sky-300 border border-sky-500/30">
                                             Bukti Diunggah &bull; Menunggu Verifikasi Admin
                                         </span>
+                                    @elseif ($reviewStatus($due) === 'rejected')
+                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-300">Pembayaran gagal</span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-gold border border-gold/30">
                                             Belum Lunas
                                         </span>
                                     @endif
                                 </div>
-                                <p class="text-sm font-bold text-gold mt-1">Nominal: {{ $rupiah($due->amount) }}</p>
+                                <p class="text-sm font-bold text-gold mt-1">Nominal: {{ $rupiah($family->amount ?? $due->amount) }}</p>
+                                @if (($family->member_count ?? 0) > 1)
+                                    <p class="text-xs text-gray-400">Satu pembayaran untuk seluruh tagihan keluarga pada periode ini.</p>
+                                @endif
+                                @if ($until = data_get($due->payload, 'period_end'))
+                                    <p class="text-xs text-gray-400">Periode {{ $due->billing_month?->locale('id')->translatedFormat('F Y') }} sampai {{ \Illuminate\Support\Carbon::parse($until)->locale('id')->translatedFormat('F Y') }}</p>
+                                @endif
+                                @if ($deadline = data_get($due->payload, 'due_on'))
+                                    <p class="text-xs text-gray-400">Jatuh tempo {{ \Illuminate\Support\Carbon::parse($deadline)->locale('id')->translatedFormat('d M Y') }}</p>
+                                @endif
+                                @if ((float) data_get($due->payload, 'discount_amount') > 0)
+                                    <p class="text-xs text-gray-400">Potongan {{ $rupiah($due->payload['discount_amount']) }} · {{ $due->payload['discount_reason'] }}</p>
+                                @endif
+                                @if ($reviewStatus($due) === 'rejected')
+                                    <p class="text-sm text-red-300"><strong>Pesan admin:</strong> {{ $failure }}</p>
+                                    <p class="text-xs text-gray-400">Silakan unggah bukti pembayaran yang baru.</p>
+                                @endif
                                 @if ($dueProof)
                                     <p class="text-xs text-gray-400 mt-1">
                                         Metode: <span class="text-gray-200">{{ $dueMethod ?: 'Transfer' }}</span>
@@ -850,34 +824,40 @@
                             @endif
                         </div>
 
-                        <form method="POST" action="{{ route('portal.dues.receipt', $due) }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-dark-border/70 items-end">
-                            @csrf
-                            <div class="sm:col-span-3">
-                                <label for="method-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">METODE PEMBAYARAN</label>
-                                <select id="method-{{ $due->id }}" name="payment_method" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-gold">
-                                    @foreach ($paymentMethods as $method)
-                                        <option value="{{ $method }}" @selected($dueMethod === $method)>{{ $method }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="sm:col-span-3">
-                                <label for="note-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">NAMA PENGIRIM / CATATAN</label>
-                                <input id="note-{{ $due->id }}" type="text" name="transfer_note" value="{{ $dueNote }}" maxlength="120" placeholder="Nama rekening pengirim" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-gold">
-                            </div>
-                            <div class="sm:col-span-4">
-                                <label for="receipt-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">FILE BUKTI TRANSFER (JPG/PNG/PDF)</label>
-                                <input id="receipt-{{ $due->id }}" type="file" name="receipt" required accept="image/jpeg,image/png,image/webp,application/pdf" class="w-full bg-dark-input border border-dark-border rounded-lg px-2.5 py-1.5 text-xs text-gray-300 file:mr-2.5 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-gold/15 file:text-gold file:font-semibold">
-                            </div>
-                            <div class="sm:col-span-2">
-                                <button type="submit" class="w-full bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition cursor-pointer">
-                                    {{ $dueProof ? 'Kirim Ulang' : 'Unggah Bukti' }}
-                                </button>
-                            </div>
-                        </form>
+                        @if ($pendingInFamily)
+                            <p class="text-sm text-gray-300">Bukti pembayaran keluarga sudah diunggah dan sedang diperiksa admin.</p>
+                        @else
+                            <form method="POST" action="{{ route('portal.dues.receipt', $due) }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-dark-border/70 items-end">
+                                @csrf
+                                <div class="sm:col-span-3">
+                                    <label for="method-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">METODE PEMBAYARAN</label>
+                                    <select id="method-{{ $due->id }}" name="payment_method" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-gold">
+                                        @foreach ($paymentMethods as $method)
+                                            <option value="{{ $method }}" @selected($dueMethod === $method)>{{ $method }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label for="note-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">NAMA PENGIRIM / CATATAN</label>
+                                    <input id="note-{{ $due->id }}" type="text" name="transfer_note" value="{{ $dueNote }}" maxlength="120" placeholder="Nama rekening pengirim" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-gold">
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label for="receipt-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">BUKTI TRANSFER · MAKS. 2 MB</label>
+                                    <input id="receipt-{{ $due->id }}" type="file" name="receipt" required data-receipt-kb="{{ \App\Support\UploadLimits::STORED_KB }}" aria-describedby="receipt-hint-{{ $due->id }} receipt-feedback-{{ $due->id }}" accept="image/jpeg,image/png,image/webp,application/pdf" class="w-full bg-dark-input border border-dark-border rounded-lg px-2.5 py-1.5 text-xs text-gray-300 file:mr-2.5 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-gold/15 file:text-gold file:font-semibold">
+                                    <small id="receipt-hint-{{ $due->id }}" class="text-xs text-gray-400">JPG, PNG, WebP, atau PDF.</small>
+                                    <p id="receipt-feedback-{{ $due->id }}" class="text-xs text-red-400 mt-1" role="status"></p>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <button type="submit" class="w-full bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition cursor-pointer">
+                                        {{ $dueProof ? 'Kirim Ulang' : 'Unggah Bukti' }}
+                                    </button>
+                                </div>
+                            </form>
+                        @endif
                     </div>
                 @empty
                     <div class="bg-dark-card border border-emerald-500/30 rounded-xl p-6 text-center">
-                        <p class="text-sm font-semibold text-emerald-400">Semua tagihan iuran bulanan Anda saat ini sudah lunas.</p>
+                        <p class="text-sm font-semibold text-emerald-400">{{ $paidDues->isEmpty() ? 'Belum ada tagihan yang perlu dibayar.' : 'Semua tagihan iuran bulanan Anda saat ini sudah lunas.' }}</p>
                         <p class="text-xs text-gray-400 mt-1">Riwayat pembayaran lengkap dapat dilihat di bawah.</p>
                     </div>
                 @endforelse
@@ -907,13 +887,18 @@
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
                                         <p class="text-xs font-bold text-white">
-                                            Iuran Bulanan &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
+                                            Iuran &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
                                         </p>
-                                        <p class="text-sm font-bold text-gold mt-0.5">{{ $rupiah($due->amount) }}</p>
+                                        <p class="text-sm font-bold text-gold mt-0.5">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</p>
                                     </div>
                                     @if ($due->status === 'paid')
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 shrink-0">Lunas</span>
-                                    @elseif ($hasProof)
+                                    @elseif ($due->status === 'waived')
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Dibebaskan</span>
+                                        <p class="text-xs text-gray-400">{{ data_get($due->payload, 'waiver_reason') ?? data_get($due->payload, 'discount_reason') }}</p>
+                                    @elseif ($reviewStatus($due) === 'rejected')
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-300">Pembayaran gagal</span>
+                                    @elseif ($reviewStatus($due) === 'pending')
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 shrink-0">Menunggu Verifikasi</span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-gold shrink-0">Belum Lunas</span>
@@ -974,7 +959,7 @@
                                     @endphp
                                     <tr>
                                         <td class="py-3.5 pr-4 font-semibold text-white">
-                                            Iuran Bulanan &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
+                                            Iuran &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
                                         </td>
                                         <td class="py-3.5 pr-4 text-gray-300">
                                             {{ data_get($due->payload, 'payment_method') ?: 'Administrasi Timore' }}
@@ -988,11 +973,16 @@
                                                 {{ $due->date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
                                             @endif
                                         </td>
-                                        <td class="py-3.5 pr-4 font-semibold text-white">{{ $rupiah($due->amount) }}</td>
+                                        <td class="py-3.5 pr-4 font-semibold text-white">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</td>
                                         <td class="py-3.5 pr-4">
                                             @if ($due->status === 'paid')
                                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">Lunas</span>
-                                            @elseif ($hasProof)
+                                            @elseif ($due->status === 'waived')
+                                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Dibebaskan</span>
+                                                <p class="text-xs text-gray-400">{{ data_get($due->payload, 'waiver_reason') ?? data_get($due->payload, 'discount_reason') }}</p>
+                                            @elseif ($reviewStatus($due) === 'rejected')
+                                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-300">Pembayaran gagal</span>
+                                            @elseif ($reviewStatus($due) === 'pending')
                                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Menunggu Verifikasi</span>
                                             @else
                                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-gold">Belum Lunas</span>
@@ -1106,115 +1096,6 @@
             </section>
         </div>
 
-        <!-- =========================================================
-             TAB 6: TURNAMEN & EVENT
-        ========================================================== -->
-        <div data-tab-panel="turnamen" data-live="portal-turnamen" class="{{ $activeTab === 'turnamen' ? '' : 'hidden' }} space-y-6">
-            <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-5">
-                <div>
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl tracking-wide text-white uppercase">
-                        TURNAMEN RESMI TIMORE SOCCER SCHOOL
-                    </h2>
-                    <p class="text-xs sm:text-sm text-gray-400 mt-1">
-                        Daftar turnamen aktif dan mendatang beserta kategori usia peserta.
-                    </p>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    @forelse ($tournaments as $tournament)
-                        @php
-                            $tContent = data_get($tournament->payload, 'content', []);
-                            $tCover = data_get($tournament->payload, 'cover');
-                            $tCats = $tournament->tournamentCategories();
-                            $tReg = $tournament->teamRegistrationState();
-                        @endphp
-                        <article class="bg-dark-card border {{ $ageGroup && $tournament->matchesAgeGroup($ageGroup) ? 'border-gold/50' : 'border-dark-border' }} rounded-xl overflow-hidden flex flex-col">
-                            <div class="h-40 bg-dark-input relative overflow-hidden">
-                                <img
-                                    src="{{ $tCover ? $tournament->publicCoverUrl() : 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=800&q=80' }}"
-                                    alt="{{ $tournament->title }}"
-                                    class="w-full h-full object-cover"
-                                >
-                                <span class="absolute top-3 left-3 bg-gold text-neutral-950 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded">
-                                    Turnamen TSS
-                                </span>
-                                @if ($tReg === 'open')
-                                    <span class="absolute top-3 right-3 bg-emerald-500 text-neutral-950 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded">
-                                        Pendaftaran Dibuka
-                                    </span>
-                                @endif
-                            </div>
-                            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
-                                <div>
-                                    <p class="text-[11px] font-semibold text-gold">
-                                        {{ $tournament->date?->locale('id')->translatedFormat('d M Y') ?? 'Segera Diumumkan' }}
-                                    </p>
-                                    <h3 class="font-display font-extrabold text-xl text-white uppercase mt-1">{{ $tournament->title }}</h3>
-                                    @if ($tournament->subtitle)
-                                        <p class="text-xs text-gray-400 mt-0.5">{{ $tournament->subtitle }}</p>
-                                    @endif
-                                    @if ($tCats)
-                                        <div class="flex flex-wrap gap-1.5 mt-2.5">
-                                            @foreach ($tCats as $cat)
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ $ageGroup === strtoupper($cat) ? 'bg-gold/20 border border-gold/50 text-gold' : 'bg-dark-input text-gray-300' }}">
-                                                    {{ $cat }}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    @endif
-                                    @if (!empty($tContent['summary']))
-                                        <p class="text-xs text-gray-400 leading-relaxed mt-2.5 line-clamp-2">{{ $tContent['summary'] }}</p>
-                                    @endif
-                                </div>
-                            </div>
-                        </article>
-                    @empty
-                        <div class="md:col-span-2 lg:col-span-3 bg-dark-card border border-dark-border rounded-xl p-6 text-center text-xs text-gray-400">
-                            Belum ada turnamen yang dipublikasikan saat ini.
-                        </div>
-                    @endforelse
-                </div>
-            </section>
-
-        </div>
-
-        <!-- =========================================================
-             TAB 7: SERTIFIKAT SAYA
-        ========================================================== -->
-        <div data-tab-panel="sertifikat" data-live="portal-sertifikat" class="{{ $activeTab === 'sertifikat' ? '' : 'hidden' }} space-y-6">
-            <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-4">
-                <div>
-                    <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                        SERTIFIKAT SAYA
-                    </h2>
-                    <p class="text-xs text-gray-400 mt-0.5">Dokumentasi sertifikat resmi yang diterbitkan untuk {{ $student->title }}.</p>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    @forelse ($certificates as $certificate)
-                        <div class="bg-dark-card border border-gold/30 rounded-xl p-4 space-y-1">
-                            <span class="text-[10px] font-bold tracking-wider text-gold uppercase">Sertifikat Resmi TSS</span>
-                            <h3 class="font-bold text-sm text-white">{{ $certificate->subtitle ?: 'Sertifikat Program Timore Soccer School' }}</h3>
-                            @if ($certificate->tournament_id)
-                                <p class="text-xs text-gray-300">{{ data_get($certificate->payload, 'tournament_title') }}</p>
-                                <a class="inline-block mt-2 text-sm font-semibold text-gold hover:underline" href="{{ route('portal.certificates.download', $certificate) }}">Unduh PDF</a>
-                            @endif
-                            @if ($certificate->date)
-                                <p class="text-[11px] text-gray-400">Terbit {{ $certificate->date->locale('id')->translatedFormat('d M Y') }}</p>
-                            @endif
-                            @if (data_get($certificate->payload, 'notes'))
-                                <p class="text-xs text-gray-400 pt-1">{{ data_get($certificate->payload, 'notes') }}</p>
-                            @endif
-                        </div>
-                    @empty
-                        <div class="md:col-span-2 bg-dark-card border border-dark-border rounded-xl p-6 text-center text-xs text-gray-400">
-                            Belum ada sertifikat yang diterbitkan untuk akun Anda.
-                        </div>
-                    @endforelse
-                </div>
-            </section>
-        </div>
-
     </main>
 
     <footer class="border-t border-dark-border/60 py-4 px-4 text-center text-[11px] text-gray-500">
@@ -1315,22 +1196,27 @@
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             });
 
-            const photoInput = document.getElementById('profile_photo');
-            const previewImg = document.getElementById('profilePhotoPreviewImg');
-            const previewInitials = document.getElementById('profilePhotoPreviewInitials');
-            if (photoInput && previewImg) {
-                photoInput.addEventListener('change', function () {
-                    const file = this.files && this.files[0];
-                    if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = function (ev) {
-                        previewImg.src = ev.target.result;
-                        previewImg.classList.remove('hidden');
-                        if (previewInitials) previewInitials.classList.add('hidden');
-                    };
-                    reader.readAsDataURL(file);
-                });
+        });
+    </script>
+    @include('portal.profile-photo-editor')
+    <script>
+        document.addEventListener('change', event => {
+            const input = event.target;
+            if (!input.matches('input[data-receipt-kb]')) return;
+            const file = input.files[0];
+            const limit = Number(input.dataset.receiptKb);
+            const feedback = document.getElementById('receipt-feedback-' + input.id.slice('receipt-'.length));
+            let message = '';
+            if (file?.type && !input.accept.split(',').includes(file.type)) {
+                message = 'Format file belum didukung. Pilih JPG, PNG, WebP, atau PDF.';
+            } else if (file?.size > limit * 1024) {
+                const size = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2}).format(file.size / 1048576);
+                message = `Ukuran file ${size} MB. Batasnya ${limit / 1024} MB. Kecilkan file atau pilih yang lain.`;
             }
+            input.setCustomValidity(message);
+            if (message) input.setAttribute('aria-invalid', 'true');
+            else input.removeAttribute('aria-invalid');
+            feedback.textContent = message;
         });
     </script>
     @include('partials.live-refresh')

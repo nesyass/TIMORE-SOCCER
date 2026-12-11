@@ -8,7 +8,7 @@
     $defaultStatus = $isEditing ? $record->status : $meta[3];
     $options = array_unique([$defaultStatus, ...$allowedStatuses]);
     if ($section === 'students' && $defaultStatus === 'inactive' && !$record?->account) $options = ['inactive'];
-    $hasAmount = $section !== 'achievements' && (in_array($section, ['registrations', 'cashbook', 'team-registrations'], true) || ($record->amount ?? null) !== null);
+    $hasAmount = !in_array($section, ['achievements', 'coaches'], true) && (in_array($section, ['registrations', 'cashbook', 'team-registrations'], true) || ($record->amount ?? null) !== null);
     $existingCover = data_get($record ?? null, 'payload.cover');
     $subtitleLabel = match ($section) {
         'tournaments' => 'Nama lokasi / lapangan', 'achievements' => 'Nama kompetisi',
@@ -48,18 +48,6 @@
     <input id="{{ $prefix }}-subtitle" name="subtitle" value="{{ $value('subtitle', $record->subtitle ?? '') }}" maxlength="255" @if($recover && $errors->has('subtitle')) aria-invalid="true" aria-describedby="{{ $prefix }}-subtitle-error" @endif>
     @if($recover && $errors->has('subtitle'))<small class="field-error" id="{{ $prefix }}-subtitle-error">{{ $errors->first('subtitle') }}</small>@endif
 </div>
-@endif
-@if($section === 'certificates')
-    <div class="field">
-        <label for="{{ $prefix }}-student-id">Siswa terkait</label>
-        <select id="{{ $prefix }}-student-id" name="student_id">
-            <option value="">Pilih siswa</option>
-            @foreach($studentOptions as $studentOption)
-                <option value="{{ $studentOption->id }}" @selected((string)$value('student_id', $record->student_id ?? '') === (string)$studentOption->id)>{{ $studentOption->title }} (#{{ $studentOption->id }}){{ $studentOption->status === 'inactive' ? ' · Nonaktif' : '' }}</option>
-            @endforeach
-        </select>
-        @if($recover) @error('student_id')<small class="field-error">{{ $message }}</small>@enderror @endif
-    </div>
 @endif
 @if($hasStudentDetails)
     <div class="field">
@@ -105,6 +93,14 @@
         @if($recover) @error('whatsapp')<small class="field-error" id="{{ $prefix }}-whatsapp-error">{{ $message }}</small>@enderror @endif
     </div>
 @endif
+@if($section === 'students')
+    <div class="field">
+        <label for="{{ $prefix }}-kk">Nomor KK</label>
+        <input id="{{ $prefix }}-kk" name="nomor_kk" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" placeholder="16 digit">
+        <small>{{ ($record ?? null)?->kk_key ? 'Nomor KK sudah tersimpan. Isi hanya jika ingin memperbaruinya.' : 'Isi agar iuran saudara dengan KK yang sama bisa digabung.' }}</small>
+        @if($recover) @error('nomor_kk') <small class="field-error">{{ $message }}</small> @enderror @endif
+    </div>
+@endif
 @unless($studentIntake || in_array($section, ['registrations', 'schedules', 'achievements'], true))
 <div class="field">
     <label for="{{ $prefix }}-status">{{ $section === 'tournaments' ? 'Status publikasi' : 'Status' }}</label>
@@ -126,7 +122,8 @@
 @if($hasAmount)
 <div class="field">
     <label for="{{ $prefix }}-amount">Nominal (Rp) @unless($section === 'cashbook')<span>(opsional)</span>@endunless</label>
-    <input id="{{ $prefix }}-amount" type="number" min="{{ $section === 'cashbook' ? 1 : 0 }}" max="999999999999.99" step="0.01" name="amount" value="{{ $value('amount', $record->amount ?? '') }}" @required($section === 'cashbook') @readonly($section === 'registrations' && ($defaultStatus === 'active' || data_get($record ?? null, 'payload.verified_at'))) @if($recover && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $prefix }}-amount-error" @endif>
+    @if($section === 'registrations' && data_get($record ?? null, 'payload.registration_discount'))<small>Nominal sudah termasuk potongan. Ubah melalui Pengaturan Iuran dan Potongan.</small>@endif
+    <input id="{{ $prefix }}-amount" type="number" min="{{ $section === 'cashbook' ? 1 : 0 }}" max="999999999999.99" step="0.01" name="amount" value="{{ $value('amount', $record->amount ?? '') }}" @required($section === 'cashbook') @readonly($section === 'registrations' && ($defaultStatus === 'active' || data_get($record ?? null, 'payload.verified_at') || data_get($record ?? null, 'payload.registration_discount'))) @if($recover && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $prefix }}-amount-error" @endif>
     @if($recover && $errors->has('amount'))<small class="field-error" id="{{ $prefix }}-amount-error">{{ $errors->first('amount') }}</small>@endif
 </div>
 @endif
@@ -136,11 +133,11 @@
 @if($covers)
 <div class="field wide">
     <label for="{{ $prefix }}-cover">{{ match($section) { 'tournaments' => 'Poster turnamen', 'coaches' => 'Foto profil pelatih', 'schedules' => 'Foto latihan', 'achievements' => 'Foto prestasi', default => 'Foto utama' } }} <span>(opsional)</span></label>
-    <div class="upload-area" data-upload>
+    <div class="upload-area" data-upload data-upload-edge="{{ \App\Support\UploadLimits::COVER_EDGE }}" data-upload-source-mb="{{ \App\Support\UploadLimits::SOURCE_MB }}" data-upload-stored-kb="{{ \App\Support\UploadLimits::STORED_KB }}">
         <img class="upload-preview" alt="Pratinjau foto utama" @if($existingCover) src="{{ route('admin.cover', [$section, $record]) }}" @else hidden @endif>
         <div class="field">
             <input id="{{ $prefix }}-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp" aria-describedby="{{ $prefix }}-cover-hint @if($recover && $errors->has('cover')){{ $prefix }}-cover-error @endif" @if($recover && $errors->has('cover')) aria-invalid="true" @endif>
-            <small id="{{ $prefix }}-cover-hint">Pilih atau seret satu foto. JPG, PNG, atau WebP, maksimal 2 MB dan 4096 × 4096 piksel.</small>
+            <small id="{{ $prefix }}-cover-hint">Pilih atau seret JPG, PNG, atau WebP hingga {{ \App\Support\UploadLimits::SOURCE_MB }} MB. Foto akan dikecilkan ke maksimal {{ \App\Support\UploadLimits::COVER_EDGE }} piksel pada sisi terpanjang dan 2 MB.</small>
             <small class="field-error" data-upload-error role="status"></small>
             <button class="btn mini upload-clear" type="button" data-upload-clear hidden>Batalkan pilihan foto</button>
             @if($recover && $errors->has('cover'))<small class="field-error" id="{{ $prefix }}-cover-error">{{ $errors->first('cover') }}</small>@endif

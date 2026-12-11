@@ -35,6 +35,14 @@ class RegistrationPaymentSetting extends Model
         if ($registration->amount > 0) {
             $message[] = 'Biaya pendaftaran: Rp'.number_format((float) $registration->amount, 2, ',', '.');
         }
+        if ($discount = data_get($registration->payload, 'registration_discount')) {
+            $message[] = 'Potongan pendaftaran: Rp'.number_format((float) $discount['discount'], 2, ',', '.').' ('.$discount['reason'].').';
+            if ($registration->amount === '0.00') {
+                $message[] = 'Biaya pendaftaran dibebaskan. Admin akan menyiapkan akses portal.';
+
+                return implode("\n", $message);
+            }
+        }
         $message[] = '';
         $message[] = 'Pilihan pembayaran:';
         foreach (self::METHODS as $method => $label) {
@@ -42,7 +50,7 @@ class RegistrationPaymentSetting extends Model
         }
         $message[] = '';
         if ($this->bank || $this->wallet) $message[] = 'Setelah transfer, silakan balas chat ini dengan bukti pembayaran.';
-        $deadline = $registration->created_at->copy()->addDay()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d F Y, H.i');
+        $deadline = $registration->registrationDeadline()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d F Y, H.i');
         $message[] = "Mohon selesaikan pembayaran sebelum {$deadline} WIT agar admin sempat mengonfirmasinya. Terima kasih!";
 
         return implode("\n", $message);

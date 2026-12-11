@@ -1,11 +1,11 @@
 @php
     $profile = data_get($record ?? null, 'payload.content', []);
-    $saved = $key === 'career' ? \App\Models\AdminContentFields::coachCareer($profile) : ($profile[$key] ?? []);
+    $saved = $key === 'social_links' ? ($profile[$key] ?? []) : (\App\Models\AdminContentFields::coachExperienceGroups($profile)[$key] ?? []);
     $entries = $value('content.'.$key, $saved);
     $entries = is_array($entries) ? array_slice($entries, 0, 10, true) : [];
     $numericKeys = array_filter(array_keys($entries), 'is_int');
     $next = $numericKeys ? max($numericKeys) + 1 : 0;
-    $singular = $key === 'career' ? 'Pengalaman' : 'Akun media sosial';
+    $singular = $key === 'social_links' ? 'Akun media sosial' : $label;
 @endphp
 <fieldset class="repeat-field wide" data-repeat data-next="{{ $next }}">
     <legend>{{ $label }}</legend>

@@ -33,7 +33,7 @@ Pendaftaran, siswa, kegiatan, konten, dan keuangan saat ini disimpan di satu tab
 | `team-registrations` | 13 | Tim dari SSB eksternal, kategori, PIC, status pembayaran, dan bukti bayar jika ada. Empat baris sudah terkait langsung ke turnamen. |
 | `cashbook` | 79 | Pemasukan dan pengeluaran, termasuk posting dari pembayaran siswa, tim, dan iuran. |
 | `dues` | 42 | Tagihan dan status pembayaran iuran bulanan. Seluruh baris pada snapshot ini terkait ke siswa. |
-| `certificates` | 6 | Catatan sertifikat untuk daftar dan pratinjau admin. |
+| `certificates` | 6 (data lama) | Arsip dari versi sebelumnya. Fitur sertifikat dan fixture baru sudah dihapus. |
 | `achievements` | 6 | Prestasi, peringkat, kompetisi, kelompok usia, ringkasan, dan dokumentasi. |
 | `gallery` | 5 | Kartu album, gambar sampul, keterangan, dan kredit foto. |
 | `site-content` | 6 | Draf atau catatan konten per bagian website, termasuk tujuan tombol jika diisi. |

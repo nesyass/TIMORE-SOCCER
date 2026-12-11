@@ -84,7 +84,6 @@ class AdminPresentationSeeder extends Seeder
                 'schedules' => ['Latihan koordinasi U-8', 'Latihan penyelesaian U-10', 'Latihan bertahan U-14', 'Latihan teknik U-16'],
                 'tournaments' => ['Liga Mini Timore U-10', 'Piala Lapangan Utara U-14', 'Timore Development Cup U-16', 'Festival Sepak Bola U-8'],
                 'team-registrations' => ['SSB Ombak Timur', 'SSB Nusa Kecil', 'SSB Tunas Bukit', 'SSB Sinar Selatan', 'SSB Mutiara Muda', 'SSB Arunika'],
-                'certificates' => ['Naufal Pranaya', 'Kania Sagara', 'Sasmi Nuraga', 'Jihan Wibawa'],
                 'achievements' => ['Fair Play Piala Lapangan Utara', 'Finalis Liga Mini Timore', 'Juara III Festival Bola Anak'],
             ];
             foreach ($fixtures as $section => $titles) {

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\AdminRecord;
-use App\Models\AdminStudentAccount;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,23 +29,6 @@ class AdminReleaseRegressionTest extends TestCase
         $this->assertSame('waiting_payment', $registration->refresh()->status);
         $this->assertNotNull($registration->payload['verified_at']);
         $this->assertSame(255, mb_strlen(AdminRecord::where('section', 'cashbook')->sole()->title));
-    }
-
-    public function test_portal_certificates_require_an_explicit_student_link(): void
-    {
-        $student = AdminRecord::create(['section' => 'students', 'title' => 'Nama Sama', 'status' => 'active']);
-        $other = AdminRecord::create(['section' => 'students', 'title' => 'Nama Sama', 'status' => 'active']);
-        $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $fields = ['title' => 'Nama Sama', 'status' => 'published'];
-        $this->post('/admin/certificates', $fields)->assertSessionHasErrors('student_id');
-        $this->post('/admin/certificates', $fields + ['student_id' => $student->id, 'subtitle' => 'Sertifikat milik sendiri'])
-            ->assertSessionHasNoErrors();
-        $this->post('/admin/certificates', $fields + ['student_id' => $other->id, 'subtitle' => 'Sertifikat siswa lain'])
-            ->assertSessionHasNoErrors();
-        AdminRecord::create($fields + ['section' => 'certificates', 'subtitle' => 'Sertifikat lama tanpa pemilik']);
-        AdminStudentAccount::issueFor($student);
-        $this->actingAs($student->account()->sole(), 'student')->get('/portal?tab=sertifikat')->assertOk()
-            ->assertSee('Sertifikat milik sendiri')->assertDontSee('Sertifikat siswa lain')->assertDontSee('Sertifikat lama tanpa pemilik');
     }
 
     public function test_admin_login_rejects_non_admins_and_non_string_passwords(): void

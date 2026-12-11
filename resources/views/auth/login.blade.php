@@ -11,32 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Barlow Condensed', 'sans-serif'],
-                    },
-                    colors: {
-                        dark: {
-                            bg: '#0B0E14',
-                            card: '#161922',
-                            input: '#1E222B',
-                            border: '#2A2F3D',
-                        },
-                        gold: {
-                            DEFAULT: '#F6B926',
-                            hover: '#E0A415',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.site-theme')
 </head>
 <body class="bg-dark-bg text-white font-sans antialiased min-h-screen flex flex-col justify-between relative overflow-x-hidden selection:bg-gold selection:text-black">
 
@@ -70,9 +45,12 @@
             </div>
         </a>
 
-        <a href="{{ route('home') }}" class="whitespace-nowrap shrink-0 text-xs font-medium text-gray-400 hover:text-gold transition">
-            &larr; <span class="hidden sm:inline">Kembali ke </span>Beranda
-        </a>
+        <div class="flex items-center gap-2 shrink-0">
+            @include('partials.site-theme-toggle')
+            <a href="{{ route('home') }}" class="whitespace-nowrap shrink-0 text-xs font-medium text-gray-400 hover:text-gold transition">
+                &larr; <span class="hidden sm:inline">Kembali ke </span>Beranda
+            </a>
+        </div>
     </header>
 
     <!-- Main Login Card -->
@@ -113,13 +91,16 @@
                             id="login"
                             name="login"
                             value="{{ old('login') }}"
-                            placeholder="Contoh: tss-000001"
+                            placeholder="Contoh: Shinji.Kimura-K7"
                             required
                             autofocus
                             autocomplete="username"
+                            autocapitalize="none"
+                            spellcheck="false"
                             class="w-full bg-dark-input border border-dark-border rounded-lg pl-11 pr-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition duration-200"
                         >
                     </div>
+                    <p class="mt-2 text-[11px] text-gray-400">Huruf besar dan kecil harus sama seperti username yang diberikan admin.</p>
                 </div>
 
                 <div>

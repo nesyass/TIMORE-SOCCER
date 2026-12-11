@@ -45,32 +45,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Barlow Condensed', 'sans-serif'],
-                    },
-                    colors: {
-                        dark: {
-                            bg: '#0B0E14',
-                            surface: '#13161F',
-                            card: '#161922',
-                            input: '#1E222B',
-                            border: '#262B3A',
-                        },
-                        gold: {
-                            DEFAULT: '#F6B926',
-                            hover: '#E0A415',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.site-theme')
 </head>
 <body class="bg-dark-bg text-white font-sans antialiased overflow-x-hidden selection:bg-gold selection:text-black">
 
@@ -128,7 +103,7 @@
                 {{-- Di halaman turnamen, CTA header membuka form pendaftaran tim (bukan form siswa), hanya saat dibuka. --}}
                 @if ($regState === 'open')
                     <a href="#daftar-tim" data-open-team-form class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-[11px] xl:text-xs tracking-wider uppercase px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg transition shadow-[0_4px_16px_rgba(246,185,38,0.25)]">
-                        DAFTAR TURNAMEN
+                        <span class="sm:hidden">DAFTAR</span><span class="hidden sm:inline">DAFTAR TURNAMEN</span>
                     </a>
                 @endif
                 <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition shrink-0">
@@ -137,6 +112,7 @@
                         <circle cx="12" cy="7" r="4"></circle>
                     </svg>
                 </a>
+                @include('partials.site-theme-toggle')
                 <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border text-gray-300 flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />

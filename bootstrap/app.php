@@ -10,5 +10,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Percayai header X-Forwarded-* dari tunnel (ngrok) / reverse proxy agar URL tetap https.
         $middleware->trustProxies(at: '*');
     })
-    ->withExceptions(function (Exceptions $exceptions): void {})
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['nik', 'nomor_kk']);
+    })
     ->create();

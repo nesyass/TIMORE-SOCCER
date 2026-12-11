@@ -9,6 +9,12 @@ class AdminContentFields
         'tournaments' => ['categories', 'entry_fee'],
     ];
 
+    private const COACH_EXPERIENCE_DETAILS = [
+        'organization' => ['Klub atau organisasi', 'text', 150, false],
+        'period' => ['Periode', 'text', 60, false],
+        'detail' => ['Keterangan singkat', 'text', 280, false],
+    ];
+
     public static function isRequired(string $section, string $key): bool
     {
         return in_array($key, self::REQUIRED[$section] ?? [], true);
@@ -39,12 +45,14 @@ class AdminContentFields
                 'birth_date' => ['Tanggal lahir', 'date'],
                 'summary' => ['Bio singkat untuk kartu', 'textarea', 180],
                 'groups' => ['Kelompok usia binaan', 'text', 120],
-                'career' => ['Pengalaman bermain / melatih', 'repeat', [
-                    'role' => ['Klub / jabatan atau peran', 'text', 180, true],
-                    'organization' => ['Klub atau organisasi', 'text', 150, false],
-                    'period' => ['Periode', 'text', 60, false],
-                    'detail' => ['Keterangan singkat', 'text', 280, false],
-                ], 'Tambah pengalaman'],
+                'playing_experience' => ['Pengalaman bermain', 'repeat', [
+                    'role' => ['Posisi atau peran', 'text', 180, true],
+                    ...self::COACH_EXPERIENCE_DETAILS,
+                ], 'Tambah pengalaman bermain'],
+                'teaching_experience' => ['Pengalaman mengajar', 'repeat', [
+                    'role' => ['Jabatan atau peran', 'text', 180, true],
+                    ...self::COACH_EXPERIENCE_DETAILS,
+                ], 'Tambah pengalaman mengajar'],
                 'social_links' => ['Media sosial', 'repeat', [
                     'platform' => ['Platform', 'select', ['instagram' => 'Instagram', 'facebook' => 'Facebook', 'tiktok' => 'TikTok', 'youtube' => 'YouTube', 'linkedin' => 'LinkedIn', 'x' => 'X', 'website' => 'Website'], true],
                     'handle' => ['Nama akun', 'text', 100, false],
@@ -59,13 +67,25 @@ class AdminContentFields
         return $fields;
     }
 
-    public static function coachCareer(array $profile): array
+    public static function coachExperienceGroups(array $profile): array
+    {
+        $groups = ['playing_experience' => [], 'teaching_experience' => []];
+        foreach (self::coachCareer($profile) as $entry) {
+            $category = preg_match('/\b(pelatih|melatih|pengajar|mengajar|coach|coaching|trainer|instruktur)\b/iu', $entry['role'] ?? '')
+                ? 'teaching_experience' : 'playing_experience';
+            $groups[$category][] = $entry;
+        }
+
+        return array_replace($groups, array_intersect_key($profile, $groups));
+    }
+
+    private static function coachCareer(array $profile): array
     {
         if (array_key_exists('career', $profile)) return $profile['career'] ?? [];
 
         $lines = preg_split('/\R/u', trim((string) ($profile['experiences'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         return array_map(function (string $line): array {
-            $parts = explode(' · ', $line, 3);
+            $parts = explode(" \u{00B7} ", $line, 3);
             if (count($parts) !== 3) return ['role' => $line];
             return ['period' => $parts[0], 'organization' => $parts[1], 'role' => $parts[2]];
         }, $lines);

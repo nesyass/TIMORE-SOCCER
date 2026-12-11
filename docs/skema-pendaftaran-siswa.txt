@@ -1,0 +1,75 @@
+SKEMA PENDAFTARAN SISWA TIMORE SOCCER SCHOOL
+Referensi implementasi pada main, commit 3b45063
+https://github.com/nesyass/TIMORE-SOCCER/commit/3b45063
+
+RINGKASAN
+
+Siswa atau wali mendaftar di landing page. Admin mengirim instruksi pembayaran lewat WhatsApp, memverifikasi dana, lalu mengirim akses portal. Status pendaftaran menjadi Aktif setelah admin menandai akses sudah dikirim.
+
+1. PENDAFTAR MENGISI FORMULIR PUBLIK
+
+Landing page mengirim POST /pendaftaran. Formulir berisi nama siswa, tanggal lahir, kelas usia, nama orang tua atau wali, nomor WhatsApp, dan catatan opsional.
+
+Backend memvalidasi data dan memastikan kelas yang dipilih masih aktif. Data masuk ke tabel records dengan section = registrations dan status = new (Pendaftaran baru). Biaya awal pendaftaran publik saat ini Rp250.000. Setelah submit, pendaftar melihat ucapan terima kasih dan pemberitahuan bahwa admin akan menghubungi nomor WhatsApp yang didaftarkan. Akun portal belum dibuat pada tahap ini.
+
+2. ADMIN MENGIRIM INSTRUKSI PEMBAYARAN
+
+Admin membuka Pendaftaran → Pendaftaran baru → Siapkan WhatsApp. Pratinjau menampilkan pesan dengan sapaan, nama siswa, biaya, metode yang tersedia, dan tenggat pembayaran.
+
+Metode bisa diubah melalui Edit metode pembayaran. Pengaturan berlaku untuk pesan berikutnya dan disimpan di registration_payment_settings. Admin bisa mengatur instruksi tunai, rekening bank, dan e-wallet. Kolom kosong tidak ikut tampil dalam pesan. Untuk tunai, wali bisa menjadwalkan pembayaran lewat chat. Untuk transfer, admin bisa meminta bukti pembayaran lewat chat.
+
+Buka WhatsApp membentuk URL dengan nomor wali dari data pendaftaran dan pesan yang di-encode. Contoh PHP:
+
+    $url = 'https://wa.me/'.$normalizedNumber.'?text='.rawurlencode($message);
+
+Contoh normalisasi: 0812-3456-7890 → 6281234567890. WhatsApp terbuka dengan pesan terisi. Admin tetap menekan Kirim di WhatsApp. Klik tautan tidak mengirim pesan otomatis dan aplikasi tidak menerima webhook atau tanda terima pengiriman.
+
+Setelah mengirim, admin klik Tandai sudah dikirim. POST /admin/registrations/{id}/instructions-sent mengubah status new menjadi waiting_payment (Menunggu pembayaran) dan mencatat payment_instructions_sent_at serta payment_instructions_sent_by.
+
+3. ADMIN MENGONFIRMASI PEMBAYARAN
+
+Admin memastikan dana diterima, lalu klik Konfirmasi bayar. Admin mencatat waktu dana diterima, nominal, dan metode pembayaran. Unggah bukti bersifat opsional, termasuk untuk tunai. Nominal diterima harus minimal sebesar tagihan. Backend memeriksa waktu pembayaran dan memastikan kelas siswa masih aktif.
+
+POST /admin/registrations/{id}/verify menjalankan satu transaksi database untuk:
+
+- Menyimpan nominal dan metadata verifikasi, termasuk verified_at dan verified_by.
+- Membuat profil siswa di records dengan section = students, menghubungkannya ke pendaftaran asal, dan menyalin data kelas serta wali.
+- Membuat akun portal di student_accounts jika belum ada, dengan username dan kata sandi sementara.
+- Mencatat pemasukan di Buku Kas.
+
+Verifikasi ulang mengarahkan admin kembali ke halaman kirim akses. Penguncian record dan constraint unik membantu mencegah profil atau pemasukan ganda.
+
+PENTING: profil siswa sudah berstatus active sejak pembayaran terverifikasi. Record pendaftarannya tetap waiting_payment sampai akses ditandai sudah dikirim. Di dashboard, pendaftaran yang sudah dibayar ditandai Pembayaran terverifikasi dan tombolnya menjadi Kirim akses portal.
+
+4. ADMIN MENGIRIM AKSES PORTAL
+
+Setelah verifikasi, admin diarahkan ke Kirim Akses Portal. Pratinjau berisi konfirmasi pembayaran, tautan langsung ke /login, username, dan kata sandi sementara. Jika admin menutup halaman atau kembali ke daftar, langkah ini bisa dibuka lagi lewat Kirim akses portal pada baris pendaftaran.
+
+Kata sandi akun disimpan sebagai hash di student_accounts. Salinan kata sandi sementara untuk pratinjau disimpan terenkripsi selama pengiriman tertunda. Jika nomor WhatsApp atau kata sandi sementara berubah, versi lama tidak bisa dipakai untuk menandai akses sudah dikirim. Untuk data lama yang aksesnya belum sempat dikirim dan kata sandi sementara sudah tidak tersedia, admin bisa membuat kata sandi sementara baru dari halaman akses.
+
+Admin klik Buka WhatsApp, menekan Kirim di WhatsApp, lalu kembali ke dashboard dan klik Tandai akses sudah dikirim. POST /admin/registrations/{id}/access/sent mengubah status menjadi active (Aktif), mengisi access_sent_at serta access_sent_by, dan menghapus salinan kata sandi sementara yang terenkripsi.
+
+Siswa atau wali membuka tautan login dalam pesan dan masuk menggunakan akun yang diterima. Portal menampilkan pengingat untuk mengganti kata sandi sementara. Tautan login mengikuti alamat situs tempat admin membuka dashboard, jadi tautan yang dibagikan ke HP wali perlu memakai domain situs yang dapat mereka akses.
+
+ATURAN 24 JAM
+
+Tenggat dihitung dari waktu formulir diterima. Jika lewat 24 jam tanpa verifikasi, pendaftaran dengan status new atau waiting_payment bisa menjadi expired (Kedaluwarsa). Pendaftaran yang sudah punya verified_at tetap bisa dilanjutkan ke pengiriman akses setelah tenggat.
+
+PEMETAAN STATUS DAN TINDAKAN
+
+new               | Form masuk                        | Siapkan WhatsApp
+waiting_payment   | verified_at kosong                | Konfirmasi bayar
+waiting_payment   | verified_at terisi                | Kirim akses portal
+active            | Akses ditandai sudah dikirim       | Siswa atau wali memakai portal
+expired           | Lewat tenggat tanpa verifikasi    | Proses pembayaran ditutup
+
+REFERENSI KODE
+
+routes/web.php                                      Pendaftaran publik dan login siswa
+routes/admin.php                                    Rute pembayaran dan pengiriman akses
+app/Http/Controllers/PublicSiteController.php       Validasi formulir dan pembuatan pendaftaran
+app/Http/Controllers/AdminRegistrationPaymentController.php  Pengaturan dan pengiriman instruksi
+app/Http/Controllers/AdminController.php           Verifikasi pembayaran dan pembuatan siswa
+app/Http/Controllers/AdminRegistrationAccessController.php   Pratinjau dan penandaan akses terkirim
+app/Services/WhatsAppClickToChat.php                 Validasi dan normalisasi nomor WhatsApp
+tests/Feature/AdminStudentAccessTest.php             Tes alur pembayaran sampai akun dikirim

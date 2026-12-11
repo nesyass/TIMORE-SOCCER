@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Crypt;
+use App\Support\UploadLimits;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -159,40 +161,79 @@ class PublicSiteController extends Controller
             'program_usia' => ['required', 'string', Rule::in(array_keys($studentClasses))],
             'nama_wali' => ['required', 'string', 'max:120'],
             'no_whatsapp' => WhatsAppClickToChat::numberRules(),
-            'catatan' => ['nullable', 'string', 'max:1000'],
+            'catatan' => ['required', 'string', 'max:1000'],
+            'nik' => ['required', 'digits:16'],
+            'nomor_kk' => ['required', 'digits:16'],
+            'nama_ayah' => ['required', 'string', 'max:120'],
+            'nama_ibu' => ['required', 'string', 'max:120'],
+            'tempat_lahir' => ['required', 'string', 'max:100'],
+            'alamat' => ['required', 'string', 'max:500'],
+            'hubungan_wali' => ['required', Rule::in(['Ayah', 'Ibu', 'Wali lainnya'])],
+            'asal_sekolah' => ['required', 'string', 'max:150'],
+            'dokumen_kk' => UploadLimits::receipt(required: true),
+            'dokumen_akta' => UploadLimits::receipt(required: true),
+            'dokumen_ijazah' => UploadLimits::receipt(),
         ], [
             'no_whatsapp.regex' => 'Masukkan nomor WhatsApp yang valid (contoh: 0812-3456-7890 atau +62812...).',
             'tanggal_lahir.before' => 'Tanggal lahir calon siswa harus sebelum hari ini.',
             'program_usia.in' => 'Pilih kelas usia yang tersedia.',
+            'nik.digits' => 'NIK siswa harus terdiri dari 16 digit.',
+            'nomor_kk.digits' => 'Nomor KK harus terdiri dari 16 digit.',
+            'nama_ayah.required' => 'Isi nama lengkap ayah.',
+            'nama_ibu.required' => 'Isi nama lengkap ibu.',
+            'asal_sekolah.required' => 'Isi sekolah asal siswa.',
+            'catatan.required' => 'Isi catatan. Jika tidak ada, tulis “Tidak ada”.',
+            'dokumen_kk.required' => 'Unggah kartu keluarga.',
+            'dokumen_akta.required' => 'Unggah akta kelahiran.',
+            'dokumen_*.max' => 'Ukuran setiap dokumen maksimal 2 MB.',
+            'dokumen_*.uploaded' => 'Dokumen gagal diterima. Pilih file maksimal 2 MB dan coba lagi.',
+            'dokumen_*.mimes' => 'Pilih dokumen dalam format PDF, JPG, PNG, atau WebP.',
         ]);
 
         $group = $data['program_usia'];
 
-        DB::transaction(function () use ($data, $group, $studentClasses) {
-            if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
-                throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
+        $documents = [];
+        $disk = Storage::disk('local');
+        try {
+            foreach (['dokumen_kk', 'dokumen_akta', 'dokumen_ijazah'] as $field) {
+                if (!$request->hasFile($field)) continue;
+                $path = $request->file($field)->store('registration-documents', 'local');
+                if (!$path) throw ValidationException::withMessages([$field => 'Dokumen gagal disimpan. Coba unggah kembali.']);
+                $documents[$field] = $path;
             }
+            DB::transaction(function () use ($data, $group, $studentClasses, $documents) {
+                if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
+                    throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
+                }
 
-            AdminRecord::create([
-                'section' => 'registrations',
-                'title' => trim($data['nama_siswa']),
-                'subtitle' => 'Kelas '.$studentClasses[$group],
-                'status' => 'new',
-                'amount' => 250000,
-                'date' => Carbon::today('Asia/Jayapura')->toDateString(),
-                'payload' => [
-                    'group' => $group,
-                    'whatsapp' => trim($data['no_whatsapp']),
-                    'guardian_name' => trim($data['nama_wali']),
-                    'birth_date' => $data['tanggal_lahir'],
-                    'registration_type' => 'Pendaftaran Siswa Reguler',
-                    'notes' => trim((string) ($data['catatan'] ?? '')),
-                ],
-            ]);
-        });
+                AdminRecord::create([
+                    'section' => 'registrations',
+                    'title' => trim($data['nama_siswa']),
+                    'subtitle' => 'Kelas '.$studentClasses[$group],
+                    'status' => 'new',
+                    'amount' => 250000,
+                    'date' => Carbon::today('Asia/Jayapura')->toDateString(),
+                    'payload' => [
+                        'group' => $group,
+                        'whatsapp' => trim($data['no_whatsapp']),
+                        'guardian_name' => trim($data['nama_wali']),
+                        'birth_date' => $data['tanggal_lahir'],
+                        'registration_type' => 'Pendaftaran Siswa Reguler',
+                        'identity_details' => Crypt::encrypt(\Illuminate\Support\Arr::only($data, [
+                            'nik', 'nomor_kk', 'nama_ayah', 'nama_ibu', 'tempat_lahir', 'alamat', 'hubungan_wali', 'asal_sekolah',
+                        ])),
+                        'registration_documents' => $documents,
+                        'notes' => trim($data['catatan']),
+                    ],
+                ]);
+            });
+        } catch (\Throwable $error) {
+            $disk->delete(array_values($documents));
+            throw $error;
+        }
 
         return redirect(url('/#daftar-online'))
-            ->with('success', 'Terima kasih! Pendaftaran Anda sedang diproses. Admin akan menghubungi Anda melalui nomor WhatsApp yang didaftarkan.');
+            ->with('success', 'Terima kasih! Pendaftaran Anda sedang diproses. Informasi selanjutnya akan dikirim ke nomor WhatsApp yang didaftarkan.');
     }
 
     public function publicCover(string $section, int $id)

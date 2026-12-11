@@ -16,6 +16,27 @@ class AdminStudentAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_can_change_case_sensitive_student_username_without_resetting_password(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Shinji Kimura', 'status' => 'active']);
+        $other = AdminRecord::create(['section' => 'students', 'title' => 'Shinji Kimura', 'status' => 'active']);
+        $first = AdminStudentAccount::issueFor($student);
+        $second = AdminStudentAccount::issueFor($other);
+        $this->assertStringStartsWith('Shinji.Kimura-', $first['username']);
+        $this->assertNotSame($first['username'], $second['username']);
+        $this->actingAs($admin, 'web')->get('/admin/students')->assertSee('Ganti username');
+        $url = "/admin/students/{$student->id}/account/username";
+        $this->put($url, ['username' => strtolower($second['username'])])->assertSessionHasErrors('username');
+        $this->put($url, ['username' => 'Shinji.Kimura-Tim'])->assertSessionHasNoErrors();
+        $this->from('/login')->post('/login', ['login' => 'shinji.kimura-tim', 'password' => $first['password']])->assertSessionHasErrors('login');
+        $this->assertGuest('student');
+        $this->post('/login', ['login' => $first['username'], 'password' => $first['password']])->assertSessionHasErrors('login');
+        $this->post('/login', ['login' => 'Shinji.Kimura-Tim', 'password' => $first['password']])->assertRedirect('/portal');
+        $reissued = AdminStudentAccount::issueFor($student);
+        $this->assertSame('Shinji.Kimura-Tim', $reissued['username']);
+    }
+
     public function test_admin_must_assign_a_class_and_can_repair_existing_students(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
@@ -40,15 +61,17 @@ class AdminStudentAccessTest extends TestCase
     {
         $url = '/admin/students/direct';
         $fields = ['title' => 'Siswa Lama QA', 'birth_date' => '2015-08-19', 'group' => 'U-12',
-            'guardian_name' => 'Wali QA', 'whatsapp' => '+1 202 555 0100'];
+            'guardian_name' => 'Wali QA', 'whatsapp' => '+1 202 555 0100', 'nomor_kk' => '0123456789012345'];
         $this->actingAs(User::factory()->create())->post($url, $fields)->assertForbidden();
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin)->get('/admin/students')->assertOk()->assertSee('Tambah Siswa');
         $this->post($url, ['group' => 'U-99'] + $fields)->assertSessionHasErrors('group');
+        $this->post($url, ['nomor_kk' => '123'] + $fields)->assertSessionHasErrors('nomor_kk');
         $this->post($url, $fields)->assertRedirect(route('admin.index', ['section' => 'students', 'class' => 'U-12']))
             ->assertSessionHas('student_access');
 
         $student = AdminRecord::where('section', 'students')->sole();
+        $this->assertSame(\App\Services\StudentFamily::key('0123456789012345'), $student->kk_key);
         $access = session('student_access');
         $this->assertSame('active', $student->status);
         $this->assertSame('U-12', $student->payload['group']);
@@ -128,7 +151,7 @@ class AdminStudentAccessTest extends TestCase
             'section' => 'registrations', 'title' => 'Siswa QA', 'status' => 'waiting_payment',
             'payload' => ['group' => 'U-12', 'whatsapp' => '+1 202 555 0100'],
         ]);
-        $record->forceFill(['created_at' => now()->subDay()])->save();
+        $record->forceFill(['created_at' => now()->subDays(7)])->save();
 
         $this->actingAs($admin)->post("/admin/registrations/{$record->id}/verify", [
             'paid_at' => now('Asia/Jayapura')->subHours(2)->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1',
@@ -151,7 +174,7 @@ class AdminStudentAccessTest extends TestCase
             ->assertSessionHasErrors('birth_date');
         $this->post('/admin/registrations', ['title' => 'Siswa QA'] + $profile)->assertSessionHasNoErrors();
         $record = AdminRecord::where('section', 'registrations')->sole();
-        $record->forceFill(['created_at' => now()->subHours(23)])->save();
+        $record->forceFill(['created_at' => now()->subHours(167)])->save();
         $url = "/admin/registrations/{$record->id}/verify";
         $payment = [
             'paid_at' => now('Asia/Jayapura')->subHours(2)->format('Y-m-d\TH:i'), 'amount' => '250000', 'confirmed' => '1', 'payment_method' => 'cash',
@@ -194,9 +217,9 @@ class AdminStudentAccessTest extends TestCase
         $this->get($accessUrl)->assertSee($password);
         $this->post($accessUrl.'/sent')->assertSessionHasErrors('access');
         $this->put("/admin/registrations/{$record->id}", ['title' => $record->title, 'whatsapp' => '081234567890'])->assertSessionHasNoErrors();
-        $this->post($accessUrl.'/sent', ['access_version' => hash('sha256', $encrypted.'|12025550100')])->assertSessionHasErrors('access');
+        $this->post($accessUrl.'/sent', ['access_version' => hash('sha256', $encrypted.'|12025550100|'.$account->username)])->assertSessionHasErrors('access');
         $this->get($accessUrl)->assertSee('https://wa.me/6281234567890?text=');
-        $this->post($accessUrl.'/sent', ['access_version' => hash('sha256', $encrypted.'|6281234567890')])->assertSessionHasNoErrors();
+        $this->post($accessUrl.'/sent', ['access_version' => hash('sha256', $encrypted.'|6281234567890|'.$account->username)])->assertSessionHasNoErrors();
         $this->assertSame('active', $record->refresh()->status);
         $this->assertArrayNotHasKey('pending_access_password', $record->payload);
         $this->get($accessUrl)->assertNotFound();
