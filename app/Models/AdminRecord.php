@@ -3,6 +3,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -12,12 +13,17 @@ class AdminRecord extends Model
     public const COVER_SECTIONS = ['schedules', 'tournaments', 'achievements', 'coaches'];
     public const OPEN_REGISTRATION_STATUSES = ['new', 'waiting_payment'];
     public const STUDENT_REGISTRATION_DAYS = 7;
-    public const TEAM_REGISTRATION_STATUSES = ['waiting_payment', 'active', 'expired'];
+    public const TEAM_REGISTRATION_STATUSES = ['new', 'waiting_payment', 'active', 'expired'];
     public const REGISTRATION_STATUSES = ['new', ...self::TEAM_REGISTRATION_STATUSES];
 
-    protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key','kk_key'];
-    protected $hidden = ['kk_key'];
+    protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key','kk_key','attendance_class_age','coach_id'];
+    protected $hidden = ['kk_key', 'student_id_section', 'tournament_id_section', 'coach_id_section'];
     protected $casts=['payload'=>'array','date'=>'date','amount'=>'decimal:2','billing_month'=>'date'];
+
+    public function scheduleCoach(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'coach_id');
+    }
 
     public function scheduleHolidays(): HasMany
     {
@@ -167,15 +173,15 @@ class AdminRecord extends Model
 
     public function registrationDeadline(): Carbon
     {
-        return $this->created_at->copy()->addDays($this->section === 'registrations' ? self::STUDENT_REGISTRATION_DAYS : 1);
+        return $this->created_at->copy()->addDays(self::STUDENT_REGISTRATION_DAYS);
     }
 
     public static function expireTeamRegistrations(?int $tournamentId = null): int
     {
         return self::where('section', 'team-registrations')
             ->when($tournamentId !== null, fn ($query) => $query->where('tournament_id', $tournamentId))
-            ->where('status', 'waiting_payment')
-            ->where('created_at', '<=', now()->subDay())->update(['status' => 'expired']);
+            ->whereIn('status', self::OPEN_REGISTRATION_STATUSES)
+            ->where('created_at', '<=', now()->subDays(self::STUDENT_REGISTRATION_DAYS))->update(['status' => 'expired']);
     }
 
     public function teamEntries()
@@ -190,8 +196,23 @@ class AdminRecord extends Model
 
     public function tournamentCategories(): array
     {
-        $text = (string) data_get($this->payload, 'content.categories');
-        return array_values(array_unique(array_filter(array_map('trim', explode(',', $text)))));
+        $categories = [];
+        foreach (explode(',', (string) data_get($this->payload, 'content.categories')) as $label) {
+            if (preg_match('/^U-?([1-9][0-9]{0,4})$/iD', trim($label), $match)) {
+                $categories[$match[1]] = 'U-'.$match[1];
+            }
+        }
+
+        return array_values($categories);
+    }
+
+    public function hasTeamEntry(string $club, string $team, string $category): bool
+    {
+        // Older registrations may have been saved with U12 before labels were normalized to U-12.
+        return self::whereIn('team_entry_key', [
+            $this->teamEntryKey($club, $team, $category),
+            $this->teamEntryKey($club, $team, str_replace('-', '', $category)),
+        ])->exists();
     }
 
     public function teamEntryKey(string $club, string $team, string $category): string
@@ -222,22 +243,35 @@ class AdminRecord extends Model
     /** Alasan pendaftaran tim tertutup (kosong = terbuka). */
     public function teamRegistrationBlockers(): array
     {
+        $today = today('Asia/Jayapura');
+        $opens = self::tournamentDate(data_get($this->payload, 'content.opens_on'));
+        $closes = self::tournamentDate(data_get($this->payload, 'content.closes_on'));
+
         return array_values(array_filter([
             $this->status !== 'published' ? 'turnamen belum diterbitkan' : null,
             $this->eventStatus() !== 'ongoing' ? 'status kegiatan belum "Berlangsung"' : null,
+            $opens && $today->lt($opens) ? 'jadwal pendaftaran belum dimulai' : null,
+            $closes && $today->gt($closes) ? 'jadwal pendaftaran sudah berakhir' : null,
+            $this->tournamentCategories() === [] ? 'kategori usia belum diatur' : null,
         ]));
     }
 
-    /** Aturan kolom kategori: pilihan dari admin jika diisi, selain itu isian bebas. */
+    public static function tournamentDate(mixed $value): ?Carbon
+    {
+        if (!is_string($value) || !preg_match('/^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$/D', $value)) return null;
+        [$year, $month, $day] = array_map('intval', explode('-', $value));
+
+        return checkdate($month, $day, $year) ? Carbon::create($year, $month, $day, 0, 0, 0, 'Asia/Jayapura') : null;
+    }
+
+    /** Hanya kategori usia yang ditetapkan pada turnamen ini. */
     public function teamCategoryRules(): array
     {
-        $categories = $this->tournamentCategories();
-        return $categories !== [] ? ['required', Rule::in($categories)] : ['required', 'string', 'max:40'];
+        return ['required', 'string', Rule::in($this->tournamentCategories())];
     }
 
     /**
-     * Pendaftaran tim terbuka jika dan hanya jika turnamen terbit dan Status kegiatan = Berlangsung.
-     * Akan datang, Selesai, Dibatalkan = tertutup.
+     * Pendaftaran tim mengikuti publikasi, status kegiatan, dan periode yang ditentukan.
      */
     public function canOpenTeamRegistration(): bool
     {

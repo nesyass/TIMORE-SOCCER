@@ -15,8 +15,8 @@ class QaAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            $this->command?->warn('QaAdminSeeder dilewati di production.');
+        if (!app()->environment(['local', 'testing'])) {
+            $this->command?->warn('QaAdminSeeder hanya berjalan di local atau testing.');
 
             return;
         }

@@ -22,14 +22,17 @@
         @php
             $duesMonth = \Illuminate\Support\Carbon::parse($duesNotice->billing_month);
         @endphp
-        <section class="panel">
-            <div class="activity">
-                <div class="activity-copy">
-                    <strong>Pemberitahuan SPP {{ $duesMonth->locale('id')->translatedFormat('F Y') }}</strong>
-                    <small>{{ $duesNotice->message }}</small>
-                </div>
-                <a class="btn mini" href="{{ route('admin.dues', ['month' => $duesMonth->format('Y-m')]) }}">Lihat iuran</a>
+        <section class="panel dashboard-notice" aria-labelledby="dues-notice-heading">
+            <span class="dashboard-notice-icon"><x-admin.icon name="receipt" /></span>
+            <div class="dashboard-notice-body">
+                <h2 id="dues-notice-heading">Pemberitahuan SPP {{ $duesMonth->locale('id')->translatedFormat('F Y') }}</h2>
+                <p>{{ $duesNotice->message }}</p>
             </div>
+            <form method="POST" action="{{ route('admin.dues.notices.read') }}" data-submit-once>
+                @csrf
+                <input type="hidden" name="month" value="{{ $duesMonth->format('Y-m') }}">
+                <button class="btn primary" type="submit">Buka iuran</button>
+            </form>
         </section>
     @endif
     @php

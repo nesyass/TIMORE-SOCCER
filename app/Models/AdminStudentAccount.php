@@ -5,13 +5,15 @@ namespace App\Models;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 
 class AdminStudentAccount extends Authenticatable
 {
     protected $table = 'student_accounts';
 
     protected $fillable = ['student_id', 'username', 'password', 'must_change_password'];
-    protected $hidden = ['password'];
+    protected $hidden = ['password', 'student_id_section'];
     protected $casts = ['password' => 'hashed', 'must_change_password' => 'boolean'];
 
     public function student()
@@ -40,6 +42,31 @@ class AdminStudentAccount extends Authenticatable
         }
 
         return ['name' => $student->title, 'username' => $account->username, 'password' => $password];
+    }
+
+    public static function issuePendingAccess(AdminRecord $student): array
+    {
+        return [
+            'pending_access_password' => Crypt::encryptString(self::issueFor($student)['password']),
+            'pending_access_expires_at' => now('UTC')->addDay()->toDateTimeString(),
+        ];
+    }
+
+    public static function pendingAccess(AdminRecord $registration): ?string
+    {
+        $expires = data_get($registration->payload, 'pending_access_expires_at');
+        return is_string($expires) && $expires > now('UTC')->toDateTimeString()
+            ? data_get($registration->payload, 'pending_access_password') : null;
+    }
+
+    public static function purgeExpiredPendingAccess(): void
+    {
+        AdminRecord::where('section', 'registrations')->whereNotNull('payload->pending_access_password')
+            ->where(fn ($query) => $query->whereNull('payload->pending_access_expires_at')
+                ->orWhere('payload->pending_access_expires_at', '<=', now('UTC')->toDateTimeString()))
+            ->toBase()->update([
+                'payload' => DB::raw("JSON_REMOVE(payload, '$.pending_access_password', '$.pending_access_expires_at')"),
+            ]);
     }
 
     public static function suggestedUsername(AdminRecord $student): string

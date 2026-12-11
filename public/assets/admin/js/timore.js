@@ -237,6 +237,12 @@
         document.body.append(submitStatus);
 
         document.addEventListener('click', async (event) => {
+            const finishAccess = event.target.closest('[data-finish-student-access]');
+            if (finishAccess) {
+                finishAccess.closest('[data-student-access]')?.remove();
+                document.getElementById('main-content')?.focus();
+                return;
+            }
             if (event.target.closest('[data-close-dialog]')) event.target.closest('dialog')?.close();
             const opener = event.target.closest('[data-open-dialog]');
             if (opener) document.getElementById(opener.dataset.openDialog)?.showModal();
@@ -335,6 +341,10 @@
         window.addEventListener('pageshow', () => {
             submitStatus.textContent = '';
         });
+    });
+
+    window.addEventListener('pagehide', () => {
+        document.querySelector('[data-student-access]')?.remove();
     });
 
     window.addEventListener('pageshow', () => {

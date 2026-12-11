@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\AdminRecord;
+use App\Services\StudentClassHistory;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class AdminStudentPortalDemoSeeder extends Seeder
 {
@@ -13,17 +15,22 @@ class AdminStudentPortalDemoSeeder extends Seeder
             return;
         }
 
-        $student = AdminRecord::where('section', 'students')->find(1);
-        if (!$student) {
-            return;
-        }
+        $student = DB::transaction(function () {
+            $student = AdminRecord::where('section', 'students')->lockForUpdate()->find(1);
+            if (!$student) return null;
 
-        $payload = $student->payload ?? [];
-        $payload['group'] = 'U-10';
-        $payload['birth_date'] = $payload['birth_date'] ?? '2016-05-14';
-        $payload['address'] = $payload['address'] ?? 'Jl. Kemakmuran No. 18, Kel. Indonesiana, Tidore';
-        $payload['whatsapp'] = $payload['whatsapp'] ?? '0812-4012-8899';
-        $student->update(['payload' => $payload]);
+            $payload = $student->payload ?? [];
+            $previousAge = StudentClassHistory::classAge($payload['group'] ?? null, $student->subtitle);
+            $payload['group'] = 'U-10';
+            $payload['birth_date'] ??= '2016-05-14';
+            $payload['address'] ??= 'Jl. Kemakmuran No. 18, Kel. Indonesiana, Tidore';
+            $payload['whatsapp'] ??= '0812-4012-8899';
+            $student->update(['payload' => $payload]);
+            StudentClassHistory::sync($student, $previousAge, $student->status === 'active');
+
+            return $student;
+        }, 3);
+        if (!$student) return;
 
         AdminRecord::firstOrCreate(
             ['section' => 'dues', 'student_id' => $student->id, 'billing_month' => '2026-11-01'],

@@ -1,14 +1,18 @@
 @extends('admin.layouts.admin')
 @section('title', 'Metode Pembayaran')
-@php($returnTo = $registration > 0 ? route('admin.registrations.payment-instructions', $registration) : route('admin.index', 'registrations'))
+@php
+    $returnTo = $team ? route('admin.tournaments.teams.payment-instructions', [$team->tournament_id, $team->id])
+        : ($registration > 0 ? route('admin.registrations.payment-instructions', $registration) : route('admin.index', 'registrations'));
+@endphp
 @section('header-return')
-    <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="{{ $registration > 0 ? 'Kembali ke pratinjau WhatsApp' : 'Kembali ke daftar pendaftaran' }}"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="{{ ($team || $registration > 0) ? 'Kembali ke pratinjau WhatsApp' : 'Kembali ke daftar pendaftaran' }}"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
     <section class="panel registration-payment-editor" aria-labelledby="page-title">
         <p>Pengaturan ini berlaku untuk semua pesan instruksi berikutnya. Isi setidaknya satu metode. Kolom yang kosong tidak akan muncul di pesan.</p>
         <form action="{{ route('admin.registrations.payment-settings.update') }}" method="POST" class="data-form">
             @csrf @method('PUT')
+            @if($team)<input type="hidden" name="team" value="{{ $team->id }}">@endif
             @if($registration > 0)<input type="hidden" name="registration" value="{{ $registration }}">@endif
             @foreach(['cash' => 'Tunai · Lokasi dan cara membuat janji', 'bank' => 'Transfer bank · Nama bank, nomor rekening, dan nama pemilik', 'wallet' => 'E-wallet · Penyedia, nomor tujuan, dan nama pemilik'] as $key => $label)
                 <div class="field wide">
@@ -16,7 +20,7 @@
                     <textarea id="payment-{{ $key }}" name="{{ $key }}" rows="2" maxlength="240">{{ old($key, $settings->$key) }}</textarea>
                 </div>
             @endforeach
-            <div class="wide form-actions"><button class="btn" type="submit">{{ $registration > 0 ? 'Simpan dan lihat pesan' : 'Simpan metode' }}</button></div>
+            <div class="wide form-actions"><button class="btn" type="submit">{{ ($team || $registration > 0) ? 'Simpan dan lihat pesan' : 'Simpan metode' }}</button></div>
         </form>
     </section>
 @endsection

@@ -40,26 +40,99 @@
 [data-theme="light"] :is(.text-red-300, .text-red-300\/80, .text-red-400) { color: #a52429; }
 [data-theme="light"] .text-sky-300 { color: #075889; }
 
-.site-theme-toggle {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 40px;
-    height: 40px;
-    border: 1px solid rgb(var(--site-border));
-    border-radius: 8px;
-    background: rgb(var(--site-card));
-    color: var(--site-text);
+:root {
+    --site-control-hover: #283448;
+    --site-control-border: #60708a;
+    --site-control-focus: #a7c8ff;
+    --site-control-issue: #452d36;
+    --site-control-issue-hover: #663e49;
+    --site-control-issue-text: #ffc1c1;
+}
+:root[data-theme="light"] {
+    --site-control-hover: #e4eaf2;
+    --site-control-border: #8796ac;
+    --site-control-focus: #29569b;
+    --site-control-issue: #fff0f0;
+    --site-control-issue-hover: #f8d7d8;
+    --site-control-issue-text: #8c1c25;
+}
+.site-button {
+    --control-bg: rgb(var(--site-card));
+    --control-fg: var(--site-text);
+    --control-border: var(--site-control-border);
+    --control-hover: var(--site-control-hover);
+    --control-hover-fg: var(--site-text);
+    --control-hover-border: var(--site-control-focus);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 44px;
+    max-width: 100%;
+    padding: .55rem .9rem;
+    border: 1px solid var(--control-border);
+    border-radius: .55rem;
+    background: var(--control-bg);
+    color: var(--control-fg);
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: center;
     cursor: pointer;
 }
+.site-button--primary {
+    --control-bg: #e9b33b;
+    --control-fg: #1b1710;
+    --control-border: #e9b33b;
+    --control-hover: #ffd86a;
+    --control-hover-fg: #1b1710;
+    --control-hover-border: #ffd86a;
+}
+.site-button--issue {
+    --control-bg: var(--site-control-issue);
+    --control-fg: var(--site-control-issue-text);
+    --control-border: var(--site-control-issue-text);
+    --control-hover: var(--site-control-issue-hover);
+    --control-hover-fg: var(--site-control-issue-text);
+    --control-hover-border: var(--site-control-issue-text);
+}
+.site-button--quiet { --control-bg: transparent; --control-border: transparent; }
+.site-button--icon { width: 44px; height: 44px; padding: 0; flex: 0 0 auto; }
+.site-button--icon svg, .site-theme-toggle svg { width: 18px; height: 18px; }
+.site-button--card { flex-direction: column; align-items: flex-start; text-align: left; padding: 12px; }
+.site-button--card > span:first-child { margin-bottom: 0; }
+.site-button--tab { --control-border: rgb(var(--site-border)); }
+.site-button--tab[aria-current="page"] { --control-bg: var(--site-control-hover); --control-border: var(--site-control-focus); }
+.site-button--tab.w-full { justify-content: space-between; }
+.site-tab-badge { background: rgb(var(--site-input)); color: var(--site-accent-text); }
+.site-button:focus-visible, .site-photo-action:focus-visible {
+    outline: 2px solid var(--site-control-focus);
+    outline-offset: 3px;
+}
+.site-button:disabled, .site-button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .site-theme-toggle[hidden] { display: none; }
-.site-theme-toggle svg { width: 18px; height: 18px; }
-.site-theme-toggle:hover { background: #f6b926; border-color: #f6b926; color: #172235; }
-.site-theme-toggle:focus-visible { outline: 2px solid var(--site-accent-text); outline-offset: 2px; }
+.site-photo-action { border-radius: 12px; }
+.site-photo-action:hover { box-shadow: 0 0 0 2px var(--site-control-focus); }
+@media (hover: hover) {
+    .site-button:not(:disabled, [aria-disabled="true"]):hover {
+        background: var(--control-hover);
+        border-color: var(--control-hover-border);
+        color: var(--control-hover-fg);
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .site-button { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+}
 .site-theme-toggle .site-theme-sun,
 [data-theme="light"] .site-theme-toggle .site-theme-moon { display: none; }
 [data-theme="light"] .site-theme-toggle .site-theme-sun { display: block; }
 
-@media (max-width: 639px) {
-    .site-theme-toggle { width: 36px; height: 36px; }
+@media (max-width: 420px) {
+    header .site-button { padding-inline: .6rem; }
+    header .site-button--icon { width: 39px; padding-inline: 0; }
+}
+
+@media (max-width: 359px) {
+    header .site-header-brand-name { display: none; }
 }

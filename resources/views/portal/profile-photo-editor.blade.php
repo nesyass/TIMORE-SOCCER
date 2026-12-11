@@ -13,7 +13,7 @@
     <form method="POST" action="{{ route('portal.profile.update') }}" enctype="multipart/form-data" id="profile-photo-form" class="mt-4 flex flex-wrap justify-end gap-2">
         @csrf
         <input id="profile-photo-output" type="file" name="photo" hidden>
-        <button id="profile-photo-cancel" type="button" class="rounded-lg border border-dark-border px-4 py-2 text-sm">Batal</button>
-        <button id="profile-photo-save" type="submit" disabled class="rounded-lg bg-gold px-4 py-2 text-sm font-bold text-neutral-950 hover:bg-gold-hover disabled:opacity-50">Simpan foto</button>
+        <button id="profile-photo-cancel" type="button" class="site-button">Batal</button>
+        <button id="profile-photo-save" type="submit" disabled class="site-button site-button--primary">Simpan foto</button>
     </form>
 </dialog>

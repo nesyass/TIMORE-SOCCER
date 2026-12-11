@@ -94,6 +94,21 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         return view('admin.dues', compact('scheduled', 'month', 'dues', 'stats', 'studentClasses', 'selectedClass', 'monthlyBills', 'familySummary', 'reviews'));
     }
 
+    public function readNotice(Request $request)
+    {
+        $month = $request->validate(['month' => ['required', 'date_format:Y-m']])['month'];
+        $date = $month.'-01';
+
+        DB::transaction(function () use ($request, $date) {
+            abort_unless(DB::table('dues_notices')->where('billing_month', $date)->lockForUpdate()->first(), 404);
+            DB::table('dues_notice_reads')->insertOrIgnore([
+                'user_id' => $request->user('web')->id, 'billing_month' => $date, 'read_at' => now(),
+            ]);
+        }, 3);
+
+        return redirect()->route('admin.dues', ['month' => $month]);
+    }
+
     public function generate(Request $request)
     {
         $data = $request->validate([

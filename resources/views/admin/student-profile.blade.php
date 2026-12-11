@@ -18,6 +18,9 @@
         </dl>
         <div class="form-actions">
             <button type="button" class="btn" data-close-dialog>Tutup</button>
+            @if(data_get($record->payload, 'identity_details') || data_get($record->payload, 'registration_id'))
+                <a class="btn" href="{{ route('admin.students.details', $record) }}">Data lengkap dan dokumen</a>
+            @endif
             @if($record->account)
                 <button type="button" class="btn" data-open-dialog="username-{{ $record->id }}" data-close-dialog>Ganti username</button>
             @endif
@@ -47,7 +50,7 @@
                     <small>Saran untuk siswa ini: {{ $suggested }}.</small>
                     @if($usernameRetry)<small class="field-error">{{ $errors->first('username') }}</small>@endif
                 </div>
-                <div class="form-actions wide"><button type="button" class="btn" data-close-dialog>Batal</button><button type="submit" class="btn">Simpan username</button></div>
+                <div class="form-actions wide"><button type="button" class="btn" data-close-dialog>Batal</button><button type="submit" class="btn primary">Simpan username</button></div>
             </form>
         </div>
     </dialog>

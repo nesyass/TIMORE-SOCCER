@@ -6,13 +6,11 @@ use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
 use App\Models\HomeHero;
 use App\Services\WhatsAppClickToChat;
+use App\Services\StudentEnrollment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Crypt;
-use App\Support\UploadLimits;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PublicSiteController extends Controller
@@ -22,7 +20,7 @@ class PublicSiteController extends Controller
         $today = Carbon::today('Asia/Jayapura')->toDateString();
         $schedules = AdminRecord::where('section', 'schedules')
             ->where('status', 'active')
-            ->with(['scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
+            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
             ->orderBy('id')
             ->limit(6)
             ->get();
@@ -79,7 +77,8 @@ class PublicSiteController extends Controller
                 $records->where(fn ($published) => $published->whereIn('section', ['achievements', 'tournaments'])->where('status', 'published'))
                     ->orWhere(fn ($schedules) => $schedules->where('section', 'schedules')->where('status', 'active'))
                     ->orWhere(fn ($coaches) => $coaches->where('section', 'coaches')->where('status', 'active')
-                        ->where('payload->content->visibility', 'published'));
+                        ->where('payload->content->visibility', 'published'))
+                    ->orWhereIn('id', DB::table('records')->where('section', 'schedules')->where('status', 'active')->whereNotNull('coach_id')->select('coach_id'));
             })->selectRaw('COUNT(*) AS total, MAX(updated_at) AS changed')->first(),
             DB::table('schedule_holidays')->whereIn('schedule_id', AdminRecord::where('section', 'schedules')->where('status', 'active')->select('id'))
                 ->selectRaw('COUNT(*) AS total, MAX(updated_at) AS changed')->first(),
@@ -124,7 +123,7 @@ class PublicSiteController extends Controller
             ]);
 
             $key = $tournament->teamEntryKey($data['club'], $data['team'], $data['category']);
-            if (AdminRecord::where('team_entry_key', $key)->exists()) {
+            if ($tournament->hasTeamEntry($data['club'], $data['team'], $data['category'])) {
                 throw ValidationException::withMessages([
                     'team' => 'Tim ini sudah terdaftar pada kategori tersebut.',
                 ]);
@@ -135,7 +134,7 @@ class PublicSiteController extends Controller
                 'team_entry_key' => $key,
                 'title' => trim($data['team']),
                 'subtitle' => trim($data['club']),
-                'status' => 'waiting_payment',
+                'status' => 'new',
                 'amount' => data_get($tournament->payload, 'content.entry_fee'),
                 'date' => Carbon::today('Asia/Jayapura')->toDateString(),
                 'payload' => [
@@ -148,89 +147,27 @@ class PublicSiteController extends Controller
 
         return redirect(route('public.tournaments.show', $id).'#daftar-tim')->with(
             'success',
-            'Pendaftaran tim berhasil disimpan. Silakan selesaikan konfirmasi pembayaran dengan panitia dalam 24 jam.'
+            'Pendaftaran tim sedang diproses. Instruksi pembayaran akan dikirim ke nomor WhatsApp PIC yang didaftarkan.'
         );
     }
 
     public function submitRegistration(Request $request)
     {
         $studentClasses = AdminStudentClass::activeOptions();
-        $data = $request->validate([
-            'nama_siswa' => ['required', 'string', 'max:255'],
-            'tanggal_lahir' => ['required', 'date_format:Y-m-d', 'after_or_equal:1995-01-01', 'before:today'],
-            'program_usia' => ['required', 'string', Rule::in(array_keys($studentClasses))],
-            'nama_wali' => ['required', 'string', 'max:120'],
-            'no_whatsapp' => WhatsAppClickToChat::numberRules(),
-            'catatan' => ['required', 'string', 'max:1000'],
-            'nik' => ['required', 'digits:16'],
-            'nomor_kk' => ['required', 'digits:16'],
-            'nama_ayah' => ['required', 'string', 'max:120'],
-            'nama_ibu' => ['required', 'string', 'max:120'],
-            'tempat_lahir' => ['required', 'string', 'max:100'],
-            'alamat' => ['required', 'string', 'max:500'],
-            'hubungan_wali' => ['required', Rule::in(['Ayah', 'Ibu', 'Wali lainnya'])],
-            'asal_sekolah' => ['required', 'string', 'max:150'],
-            'dokumen_kk' => UploadLimits::receipt(required: true),
-            'dokumen_akta' => UploadLimits::receipt(required: true),
-            'dokumen_ijazah' => UploadLimits::receipt(),
-        ], [
-            'no_whatsapp.regex' => 'Masukkan nomor WhatsApp yang valid (contoh: 0812-3456-7890 atau +62812...).',
-            'tanggal_lahir.before' => 'Tanggal lahir calon siswa harus sebelum hari ini.',
-            'program_usia.in' => 'Pilih kelas usia yang tersedia.',
-            'nik.digits' => 'NIK siswa harus terdiri dari 16 digit.',
-            'nomor_kk.digits' => 'Nomor KK harus terdiri dari 16 digit.',
-            'nama_ayah.required' => 'Isi nama lengkap ayah.',
-            'nama_ibu.required' => 'Isi nama lengkap ibu.',
-            'asal_sekolah.required' => 'Isi sekolah asal siswa.',
-            'catatan.required' => 'Isi catatan. Jika tidak ada, tulis “Tidak ada”.',
-            'dokumen_kk.required' => 'Unggah kartu keluarga.',
-            'dokumen_akta.required' => 'Unggah akta kelahiran.',
-            'dokumen_*.max' => 'Ukuran setiap dokumen maksimal 2 MB.',
-            'dokumen_*.uploaded' => 'Dokumen gagal diterima. Pilih file maksimal 2 MB dan coba lagi.',
-            'dokumen_*.mimes' => 'Pilih dokumen dalam format PDF, JPG, PNG, atau WebP.',
-        ]);
-
+        $data = StudentEnrollment::validate($request, $studentClasses);
         $group = $data['program_usia'];
-
-        $documents = [];
-        $disk = Storage::disk('local');
-        try {
-            foreach (['dokumen_kk', 'dokumen_akta', 'dokumen_ijazah'] as $field) {
-                if (!$request->hasFile($field)) continue;
-                $path = $request->file($field)->store('registration-documents', 'local');
-                if (!$path) throw ValidationException::withMessages([$field => 'Dokumen gagal disimpan. Coba unggah kembali.']);
-                $documents[$field] = $path;
-            }
+        StudentEnrollment::withDocuments($request, function ($documents) use ($data, $group, $studentClasses) {
             DB::transaction(function () use ($data, $group, $studentClasses, $documents) {
                 if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
                     throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
                 }
-
                 AdminRecord::create([
-                    'section' => 'registrations',
-                    'title' => trim($data['nama_siswa']),
-                    'subtitle' => 'Kelas '.$studentClasses[$group],
-                    'status' => 'new',
-                    'amount' => 250000,
-                    'date' => Carbon::today('Asia/Jayapura')->toDateString(),
-                    'payload' => [
-                        'group' => $group,
-                        'whatsapp' => trim($data['no_whatsapp']),
-                        'guardian_name' => trim($data['nama_wali']),
-                        'birth_date' => $data['tanggal_lahir'],
-                        'registration_type' => 'Pendaftaran Siswa Reguler',
-                        'identity_details' => Crypt::encrypt(\Illuminate\Support\Arr::only($data, [
-                            'nik', 'nomor_kk', 'nama_ayah', 'nama_ibu', 'tempat_lahir', 'alamat', 'hubungan_wali', 'asal_sekolah',
-                        ])),
-                        'registration_documents' => $documents,
-                        'notes' => trim($data['catatan']),
-                    ],
+                    'section' => 'registrations', 'title' => $data['nama_siswa'], 'subtitle' => 'Kelas '.$studentClasses[$group],
+                    'status' => 'new', 'amount' => 250000, 'date' => Carbon::today('Asia/Jayapura')->toDateString(),
+                    'payload' => [...StudentEnrollment::profile($data, $documents), 'registration_type' => 'Pendaftaran Siswa Reguler'],
                 ]);
             });
-        } catch (\Throwable $error) {
-            $disk->delete(array_values($documents));
-            throw $error;
-        }
+        });
 
         return redirect(url('/#daftar-online'))
             ->with('success', 'Terima kasih! Pendaftaran Anda sedang diproses. Informasi selanjutnya akan dikirim ke nomor WhatsApp yang didaftarkan.');
