@@ -34,7 +34,7 @@
                         TSS
                     </div>
                 </div>
-                <div class="leading-tight min-w-0">
+                <div class="site-header-brand-name leading-tight min-w-0">
                     <span class="block font-display font-extrabold text-[13px] sm:text-base xl:text-lg leading-tight tracking-wide text-white uppercase sm:truncate">
                         TIMORE SOCCER SCHOOL
                     </span>
@@ -70,10 +70,10 @@
 
             <!-- Right Actions -->
             <div class="flex items-center gap-2 shrink-0">
-                <a href="#daftar-online" class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-[11px] xl:text-xs tracking-wider uppercase px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg transition shadow-[0_4px_16px_rgba(246,185,38,0.25)]">
-                    <span class="sm:hidden">DAFTAR</span><span class="hidden sm:inline">DAFTAR ONLINE</span>
+                <a href="#daftar-online" class="site-button site-button--primary whitespace-nowrap">
+                    DAFTAR SISWA
                 </a>
-                <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition shrink-0">
+                <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="site-button site-button--icon shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                         <circle cx="12" cy="7" r="4"></circle>
@@ -81,7 +81,7 @@
                 </a>
                 @include('partials.site-theme-toggle')
                 <!-- Mobile Menu Button -->
-                <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border text-gray-300 flex items-center justify-center">
+                <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileMenu" class="site-button site-button--icon lg:hidden">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
@@ -222,11 +222,12 @@
                             $time = $slot['time'] ?? ($schedule->subtitle ?: 'Sesuai jadwal WIT');
                             $venue = $slot['location'] ?? 'Lapangan Utama';
                             $nextHoliday = $schedule->scheduleHolidays->first();
-                            $matchedCoach = $ageGroup !== '' ? $coaches->first(function ($coach) use ($ageGroup) {
+                            $matchedCoach = !$schedule->coach_id && $ageGroup !== '' ? $coaches->first(function ($coach) use ($ageGroup) {
                                 $groups = (string) data_get($coach->payload, 'content.groups', '');
                                 return preg_match('/(?<![A-Z0-9-])'.preg_quote($ageGroup, '/').'(?![A-Z0-9-])/i', $groups.' '.$coach->subtitle) === 1;
                             }) : null;
-                            $coachName = $matchedCoach ? $matchedCoach->title : 'Tim Pelatih TSS';
+                            $assignedCoach = $schedule->scheduleCoach;
+                            $coachName = $assignedCoach?->status === 'active' ? $assignedCoach->title : ($matchedCoach?->title ?? 'Tim Pelatih TSS');
                         @endphp
                         <div class="bg-dark-card border border-dark-border/90 hover:border-gold/40 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition">
                             <div class="flex items-start sm:items-center gap-4">
@@ -316,6 +317,8 @@
                         ];
                         // Badge = Status kegiatan dari admin (Akan Datang / Berlangsung / Selesai / Dibatalkan).
                         $statusBadge = $tournament->eventStatusLabel();
+                        $registrationOpen = $tournament->canOpenTeamRegistration();
+                        $tournamentUrl = route('public.tournaments.show', $tournament);
                     @endphp
                     <article class="bg-dark-card border border-dark-border rounded-xl overflow-hidden flex flex-col">
                         <div class="relative h-48 overflow-hidden">
@@ -338,7 +341,13 @@
                                 <div class="flex items-center justify-between text-xs mb-1.5">
                                     <span class="font-semibold text-gold">{{ !empty($content['categories']) ? 'Kategori '.$content['categories'] : ($content['organizer'] ?? 'Timore Soccer School') }}</span>
                                 </div>
-                                <h3 class="font-bold text-lg text-white">{{ $tournament->title }}</h3>
+                                <h3 class="font-bold text-lg text-white">
+                                    @if($registrationOpen)
+                                        <a href="{{ $tournamentUrl }}" class="hover:underline">{{ $tournament->title }}</a>
+                                    @else
+                                        {{ $tournament->title }}
+                                    @endif
+                                </h3>
                                 <p class="text-xs text-gray-400 leading-relaxed mt-2">
                                     {{ $content['summary'] ?? data_get($tournament->payload, 'notes') ?: 'Turnamen resmi Timore Soccer School.' }}
                                 </p>
@@ -357,8 +366,8 @@
                                     @endif
                                 </div>
                             </div>
-                            <a href="{{ route('public.tournaments.show', $tournament) }}" class="mt-5 w-full py-2.5 rounded-lg bg-dark-input hover:bg-[#272C38] border border-dark-border text-gold text-xs font-semibold text-center transition">
-                                Info Turnamen &rarr;
+                            <a href="{{ $registrationOpen ? $tournamentUrl.'#daftar-tim' : $tournamentUrl }}" @class(['site-button mt-5 w-full', 'site-button--primary' => $registrationOpen])>
+                                {{ $registrationOpen ? 'Daftar Tim' : 'Info Turnamen' }} &rarr;
                             </a>
                         </div>
                     </article>
@@ -779,7 +788,7 @@
 
                             <button
                                 type="submit"
-                                class="w-full bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-base tracking-wider uppercase py-3.5 px-6 rounded-lg shadow-[0_6px_24px_rgba(246,185,38,0.28)] hover:shadow-[0_6px_28px_rgba(246,185,38,0.42)] flex items-center justify-center gap-2 transition cursor-pointer"
+                                class="site-button site-button--primary w-full"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                     <line x1="22" y1="2" x2="11" y2="13"></line>

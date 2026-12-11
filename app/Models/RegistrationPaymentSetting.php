@@ -26,11 +26,14 @@ class RegistrationPaymentSetting extends Model
 
     public function message(AdminRecord $registration): string
     {
-        $guardian = data_get($registration->payload, 'guardian_name');
+        $team = $registration->section === 'team-registrations';
+        $guardian = data_get($registration->payload, $team ? 'contact_name' : 'guardian_name');
         $greeting = $guardian ? "Halo, {$guardian}!" : 'Halo, Bapak/Ibu!';
         $message = [
             $greeting,
-            "Terima kasih sudah mendaftarkan {$registration->title} di Timore Soccer School.",
+            $team
+                ? "Terima kasih sudah mendaftarkan tim {$registration->title} untuk {$registration->tournament->title}."
+                : "Terima kasih sudah mendaftarkan {$registration->title} di Timore Soccer School.",
         ];
         if ($registration->amount > 0) {
             $message[] = 'Biaya pendaftaran: Rp'.number_format((float) $registration->amount, 2, ',', '.');

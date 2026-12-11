@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
+use App\Services\StudentClassHistory;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,10 +76,12 @@ class AdminStudentClassController extends Controller
             if ($current !== ($data['from_group'] ?? null)) {
                 throw ValidationException::withMessages(['age' => 'Kelas siswa sudah berubah. Periksa kelas saat ini sebelum memindahkan siswa.']);
             }
+            $previousAge = StudentClassHistory::classAge($current, $student->subtitle);
             $student->update(['payload' => [...$payload, 'group' => $class->code()]]);
+            StudentClassHistory::sync($student, $previousAge, $student->status === 'active');
 
             return $class;
-        });
+        }, 3);
 
         return redirect()->route('admin.index', ['section' => 'students', 'class' => $class->code()])
             ->with('success', "Kelas siswa sekarang {$class->label()}.");

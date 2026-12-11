@@ -68,7 +68,7 @@
                         TSS
                     </div>
                 </div>
-                <div class="leading-tight min-w-0">
+                <div class="site-header-brand-name leading-tight min-w-0">
                     <span class="block font-display font-extrabold text-[13px] sm:text-base xl:text-lg tracking-wide text-white uppercase truncate">
                         TIMORE SOCCER SCHOOL
                     </span>
@@ -102,18 +102,18 @@
             <div class="flex items-center gap-2 shrink-0">
                 {{-- Di halaman turnamen, CTA header membuka form pendaftaran tim (bukan form siswa), hanya saat dibuka. --}}
                 @if ($regState === 'open')
-                    <a href="#daftar-tim" data-open-team-form class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-[11px] xl:text-xs tracking-wider uppercase px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg transition shadow-[0_4px_16px_rgba(246,185,38,0.25)]">
+                    <a href="#daftar-tim" data-open-team-form class="site-button site-button--primary whitespace-nowrap">
                         <span class="sm:hidden">DAFTAR</span><span class="hidden sm:inline">DAFTAR TURNAMEN</span>
                     </a>
                 @endif
-                <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition shrink-0">
+                <a href="{{ route('login') }}" title="Masuk ke Akun" aria-label="Masuk ke Akun" class="site-button site-button--icon shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                         <circle cx="12" cy="7" r="4"></circle>
                     </svg>
                 </a>
                 @include('partials.site-theme-toggle')
-                <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileMenu" class="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-dark-card border border-dark-border text-gray-300 flex items-center justify-center">
+                <button type="button" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobileMenu" class="site-button site-button--icon lg:hidden">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
@@ -143,7 +143,7 @@
                 <span>&rsaquo;</span>
                 <span class="text-gold">DETAIL TURNAMEN</span>
             </nav>
-            <a href="{{ url('/#turnamen') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-gray-200 hover:text-gold transition">
+            <a href="{{ url('/#turnamen') }}" class="site-button">
                 <span>&larr;</span>
                 <span>KEMBALI KE TURNAMEN</span>
             </a>
@@ -257,7 +257,7 @@
                 <div>
                     <p class="text-[10px] font-bold tracking-wider text-gray-400 uppercase">KATEGORI USIA PESERTA</p>
                     <p class="text-sm sm:text-base font-bold text-white mt-0.5">
-                        {{ $categories ? implode(' & ', $categories) : 'Terbuka' }}
+                        {{ $categories ? implode(' & ', $categories) : 'Belum ditentukan' }}
                         @if ($entryFee)
                             <span class="text-xs font-semibold text-gold">&bull; {{ $entryFee }}/tim</span>
                         @endif
@@ -308,7 +308,7 @@
             </div>
             {{-- Tombol hanya muncul saat pendaftaran tim dibuka, dan membuka form pendaftaran tim (bukan form siswa). --}}
             @if ($regState === 'open')
-                <button type="button" id="toggleTeamFormBtn" class="whitespace-nowrap bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs sm:text-sm tracking-wider uppercase px-6 py-3.5 rounded-lg transition shadow-[0_4px_20px_rgba(246,185,38,0.28)] shrink-0 cursor-pointer">
+                <button type="button" id="toggleTeamFormBtn" class="site-button site-button--primary whitespace-nowrap shrink-0">
                     DAFTAR TURNAMEN &rarr;
                 </button>
             @endif
@@ -352,16 +352,12 @@
                     </div>
                     <div>
                         <label for="category" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">KATEGORI PERTANDINGAN</label>
-                        @if ($categories)
-                            <select id="category" name="category" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold">
-                                <option value="">Pilih kategori</option>
-                                @foreach ($categories as $cat)
-                                    <option value="{{ $cat }}" @selected(old('category') === $cat)>{{ $cat }}</option>
-                                @endforeach
-                            </select>
-                        @else
-                            <input id="category" name="category" type="text" value="{{ old('category') }}" required maxlength="40" placeholder="Contoh: U-12" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">
-                        @endif
+                        <select id="category" name="category" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold">
+                            <option value="">Pilih kategori</option>
+                            @foreach ($categories as $cat)
+                                <option value="{{ $cat }}" @selected(old('category') === $cat)>{{ $cat }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div>
                         <label for="contact_name" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">NAMA PENANGGUNG JAWAB (PIC)</label>
@@ -372,7 +368,7 @@
                         <input id="whatsapp" name="whatsapp" type="tel" value="{{ old('whatsapp') }}" required maxlength="22" placeholder="0812-xxxx-xxxx" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">
                     </div>
                     <div class="sm:col-span-2 flex justify-end pt-2">
-                        <button type="submit" class="bg-gold hover:bg-gold-hover text-black font-display font-extrabold text-sm tracking-wider uppercase px-6 py-3 rounded-lg transition cursor-pointer">
+                        <button type="submit" class="site-button site-button--primary">
                             KIRIM PENDAFTARAN TIM
                         </button>
                     </div>

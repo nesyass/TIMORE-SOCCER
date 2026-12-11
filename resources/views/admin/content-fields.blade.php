@@ -10,7 +10,11 @@
                 $errorKey = 'content.'.$key;
                 $invalid = $recover && $errors->has($errorKey);
                 $description = trim(($hint ? $id.'-hint' : '').' '.($invalid ? $id.'-error' : ''));
-                $current = $value($errorKey, data_get($record ?? null, 'payload.'.$errorKey));
+                $stored = data_get($record ?? null, 'payload.'.$errorKey);
+                if ($section === 'tournaments' && $type === 'date') {
+                    $stored = \App\Models\AdminRecord::tournamentDate($stored)?->toDateString();
+                }
+                $current = $value($errorKey, $stored);
                 $isRequired = \App\Models\AdminContentFields::isRequired($section, $key);
             @endphp
             @if($type === 'repeat')
@@ -29,7 +33,7 @@
                 @elseif($type === 'money')
                     <input id="{{ $id }}" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01" name="content[{{ $key }}]" value="{{ $current }}" @required($isRequired) @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
                 @else
-                    <input id="{{ $id }}" type="{{ $type }}" name="content[{{ $key }}]" value="{{ $current }}" @required($isRequired) @if($argument) maxlength="{{ $argument }}" @endif @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
+                    <input id="{{ $id }}" type="{{ $type }}" name="content[{{ $key }}]" value="{{ $current }}" @required($isRequired) @if($type === 'date') min="1000-01-01" max="9999-12-31" @endif @if($argument) maxlength="{{ $argument }}" @endif @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
                 @endif
                 @if($hint)<small id="{{ $id }}-hint" class="meta-count">{{ $hint }}</small>@endif
                 @if($invalid)<small id="{{ $id }}-error" class="field-error">{{ $errors->first($errorKey) }}</small>@endif

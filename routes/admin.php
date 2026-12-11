@@ -35,6 +35,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/attendances', [AdminAttendanceController::class, 'index'])->name('attendances.index');
         Route::post('/attendances', [AdminAttendanceController::class, 'store'])->name('attendances.store');
         Route::get('/dues', [AdminDuesController::class, 'index'])->name('dues');
+        Route::post('/dues/notices/read', [AdminDuesController::class, 'readNotice'])->name('dues.notices.read');
         Route::get('/dues/settings', [AdminDuesSettingsController::class, 'edit'])->name('dues.settings');
         Route::put('/dues/settings', [AdminDuesSettingsController::class, 'update'])->name('dues.settings.update');
         Route::post('/dues/families', [AdminDuesSettingsController::class, 'family'])->name('dues.families');
@@ -48,6 +49,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/dues/{id}/reject', [AdminDuesController::class, 'reject'])->whereNumber('id')->name('dues.reject');
         Route::get('/dues/{id}/receipt', [AdminDuesController::class, 'receipt'])->whereNumber('id')->name('dues.receipt');
         Route::put('/schedules/{id}/session-status', [AdminScheduleStatusController::class, 'update'])->whereNumber('id')->name('schedules.session-status');
+        Route::get('/students/{id}/details', [AdminController::class, 'studentDetails'])->whereNumber('id')->name('students.details');
+        Route::get('/students/{id}/documents/{document}', [AdminController::class, 'studentDocument'])
+            ->whereNumber('id')->whereIn('document', ['dokumen_kk', 'dokumen_akta', 'dokumen_ijazah'])->name('students.documents');
         Route::post('/students/direct', [AdminStudentAccountController::class, 'storeStudent'])->name('students.direct.store');
         Route::post('/students/{id}/account/reset', [AdminStudentAccountController::class, 'reset'])->whereNumber('id')->name('students.account.reset');
         Route::put('/students/{id}/account/username', [AdminStudentAccountController::class, 'rename'])->whereNumber('id')->name('students.account.username');
@@ -59,6 +63,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/tournaments/{id}', [AdminTournamentController::class, 'show'])->whereNumber('id')->name('tournaments.show');
         Route::post('/tournaments/{id}/state', [AdminTournamentController::class, 'updateState'])->whereNumber('id')->name('tournaments.state');
         Route::post('/tournaments/{id}/teams', [AdminTournamentController::class, 'storeTeam'])->whereNumber('id')->name('tournaments.teams.store');
+        Route::get('/tournaments/{id}/teams/{team}/payment-instructions', [AdminTournamentController::class, 'instructions'])->whereNumber(['id', 'team'])->name('tournaments.teams.payment-instructions');
+        Route::post('/tournaments/{id}/teams/{team}/instructions-sent', [AdminTournamentController::class, 'markSent'])->whereNumber(['id', 'team'])->name('tournaments.teams.instructions-sent');
         Route::post('/tournaments/{id}/teams/{team}/verify', [AdminTournamentController::class, 'verify'])->whereNumber(['id', 'team'])->name('tournaments.teams.verify');
         Route::get('/tournaments/{id}/teams/{team}/receipt', [AdminTournamentController::class, 'receipt'])->whereNumber(['id', 'team'])->name('tournaments.teams.receipt');
         $sections = array_keys(AdminController::SECTIONS);

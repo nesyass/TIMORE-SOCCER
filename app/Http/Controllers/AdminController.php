@@ -9,6 +9,7 @@ use App\Models\AdminStudentClass;
 use App\Services\AdminManualPayment;
 use App\Services\StudentDuesBilling;
 use App\Services\StudentFamily;
+use App\Services\StudentClassHistory;
 use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use App\Support\UploadLimits;
@@ -27,7 +28,7 @@ class AdminController extends \App\Http\Controllers\Controller
         'registrations'=>['Pendaftaran Siswa','users-round','Nama lengkap siswa','new'],
         'students'=>['Data Siswa','graduation-cap','Nama lengkap siswa','active'],
         'coaches'=>['Pelatih & Pengurus','users','Nama pelatih','active'],
-        'schedules'=>['Jadwal Latihan Rutin','calendar-days','Kelas latihan','active'],
+        'schedules'=>['Jadwal Latihan Rutin','calendar-days','Judul latihan','active'],
         'tournaments'=>['Turnamen TSS','trophy','Nama turnamen','draft'],
         'team-registrations'=>['Pendaftaran Tim SSB','shield','Nama tim / SSB','pending'],
         'cashbook'=>['Buku Kas','wallet','Keterangan transaksi','income'],
@@ -90,6 +91,10 @@ class AdminController extends \App\Http\Controllers\Controller
         ])->filter();
 
         $duesNotice = DB::table('dues_notices')->orderByDesc('published_at')->orderByDesc('billing_month')->first();
+        if ($duesNotice && DB::table('dues_notice_reads')
+            ->where('user_id', $request->user('web')->id)->where('billing_month', $duesNotice->billing_month)->exists()) {
+            $duesNotice = null;
+        }
 
         return view('admin.dashboard', compact('duesNotice', 'counts', 'pending', 'holidays', 'routine', 'recent', 'sectionLabels', 'period', 'months', 'trend', 'spotlights'));
     }
@@ -98,32 +103,26 @@ class AdminController extends \App\Http\Controllers\Controller
         $meta=$this->section($section);
         $query=AdminRecord::where('section',$section);
         $scheduleDate = $section === 'schedules' ? today('Asia/Jayapura')->toDateString() : null;
+        $scheduleCoaches = collect();
         if ($scheduleDate) {
-            $query->with(['scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $scheduleDate)->orderBy('session_date')]);
+            $scheduleCoaches = AdminRecord::where('section', 'coaches')->where('status', 'active')
+                ->orderBy('title')->orderBy('id')->get(['id', 'title', 'subtitle']);
+            $query->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $scheduleDate)->orderBy('session_date')]);
         }
         if ($section === 'registrations') AdminRecord::expireRegistrations();
         if ($section === 'team-registrations') {
             AdminRecord::expireTeamRegistrations();
             $query->with('tournament');
         }
-        $studentStats = [];
         $studentClass = null;
         $studentClasses = in_array($section, ['students', 'registrations', 'schedules', 'achievements'], true) ? AdminStudentClass::activeOptions() : [];
         if ($section === 'students') {
-            $active = (clone $query)->where('status', 'active');
-            $studentStats = [
-                'active' => (clone $active)->count(),
-                'with_account' => (clone $active)->whereHas('account')->count(),
-                'without_account' => (clone $active)->whereDoesntHave('account')->count(),
-            ];
             $query->with('account');
             $class = $request->query('class');
             $studentClass = is_string($class) && isset($studentClasses[$class]) ? $class : null;
             if (isset($studentClasses[$studentClass])) {
                 $query->whereIn('payload->group', [$studentClass, $studentClasses[$studentClass]]);
             }
-            if ($request->query('account') === 'issued') $query->whereHas('account');
-            if ($request->query('account') === 'awaiting') $query->whereDoesntHave('account');
         }
         $term = $request->query('q');
         if (is_string($term) && trim($term) !== '') {
@@ -209,7 +208,7 @@ class AdminController extends \App\Http\Controllers\Controller
         $allowedStatuses = self::SECTION_STATUSES[$section] ?? [];
         $covers = in_array($section, AdminRecord::COVER_SECTIONS, true);
         $contentFields = AdminContentFields::for($section);
-        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentStats','studentClass','studentClasses','contentFields','scheduleDate'));
+        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentClass','studentClasses','contentFields','scheduleDate','scheduleCoaches'));
     }
     public function store(Request $request, string $section)
     {
@@ -275,6 +274,11 @@ class AdminController extends \App\Http\Controllers\Controller
                     $presence = AdminContentFields::isRequired($section, $key)
                         ? ($record->exists ? ['sometimes', 'required'] : ['required'])
                         : ['nullable'];
+                    if ($section === 'tournaments' && $key === 'categories') {
+                        $contentRules['content.categories'] = [...$presence, 'string', 'max:160',
+                            'regex:/^U-?[1-9][0-9]{0,4}(?:\s*,\s*U-?[1-9][0-9]{0,4})*$/iD'];
+                        continue;
+                    }
                     $contentRules['content.'.$key] = [...$presence, ...match ($type) {
                         'select' => [Rule::in(array_keys($argument))],
                         'date' => ['date_format:Y-m-d', 'after_or_equal:1000-01-01'],
@@ -284,7 +288,7 @@ class AdminController extends \App\Http\Controllers\Controller
                     }];
                 }
                 $data = $request->validate([
-                    'title' => $section === 'schedules' ? ['exclude'] : ['required', 'string', 'max:255'],
+                    'title' => ['required', 'string', 'max:255'],
                     'subtitle' => in_array($section, ['students', 'schedules'], true) ? ['exclude'] : ['nullable', 'string', 'max:255'],
                     'status' => in_array($section, ['registrations', 'schedules', 'achievements'], true) ? ['exclude'] : ['required', Rule::in($statuses)],
                     'date' => [in_array($section, ['cashbook', 'schedules'], true) ? 'required' : 'nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:9999-12-31',
@@ -292,9 +296,12 @@ class AdminController extends \App\Http\Controllers\Controller
                             'cashbook' => ['before_or_equal:'.Carbon::today('Asia/Jayapura')->toDateString()],
                             default => [],
                         }],
+                    'coach_id' => $section === 'schedules'
+                        ? ['required', 'integer', Rule::exists('records', 'id')->where('section', 'coaches')->where('status', 'active')]
+                        : ['prohibited'],
                     'start_time' => $section === 'schedules' ? ['required', 'date_format:H:i'] : ['prohibited'],
                     'end_time' => $section === 'schedules' ? ['required', 'date_format:H:i', 'after:start_time'] : ['prohibited'],
-                    'location' => $section === 'schedules' ? ['nullable', 'string', 'max:180'] : ['prohibited'],
+                    'location' => $section === 'schedules' ? ['required', 'string', 'max:180'] : ['prohibited'],
                     'amount' => [$section === 'cashbook' ? 'required' : 'nullable', 'numeric', 'decimal:0,2', $section === 'cashbook' ? 'min:1' : 'min:0', 'max:999999999999.99'],
                     'notes' => ['nullable', 'string', 'max:3000'],
                     'birth_date' => $hasStudentDetails ? ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()] : ['prohibited'],
@@ -312,7 +319,8 @@ class AdminController extends \App\Http\Controllers\Controller
                         default => ['prohibited'],
                     },
                     'cover' => $supportsCover
-                        ? UploadLimits::photo(UploadLimits::COVER_EDGE)
+                        ? [Rule::requiredIf($section === 'schedules' && (!data_get($record->payload, 'cover') || $request->boolean('remove_cover'))),
+                            ...UploadLimits::photo(UploadLimits::COVER_EDGE)]
                         : ['prohibited'],
                     'remove_cover' => $supportsCover ? ['nullable', 'boolean'] : ['prohibited'],
                     'content' => $contentFields ? ['nullable', 'array:'.implode(',', array_keys($contentFields))] : ['prohibited'],
@@ -320,16 +328,25 @@ class AdminController extends \App\Http\Controllers\Controller
                 ], [
                     'group.required' => 'Pilih kelas usia.', 'group.in' => 'Pilih kelas yang masih aktif.',
                     'content.categories.required' => 'Kategori tim wajib diisi. Contoh: U-10, U-12.',
+                    'content.categories.regex' => 'Isi kategori usia yang dipisahkan koma. Contoh: U-8, U-12, U-17.',
                     'content.entry_fee.required' => 'Biaya pendaftaran per tim wajib diisi.',
+                    ...($section === 'schedules' ? [
+                        'title.required' => 'Isi judul latihan.',
+                        'location.required' => 'Isi nama lapangan.',
+                        'cover.required' => 'Unggah foto latihan.',
+                        'coach_id.required' => 'Pilih pelatih untuk jadwal ini.',
+                        'coach_id.exists' => 'Pilih pelatih yang masih aktif.',
+                    ] : []),
                     ...UploadLimits::photoMessages('cover', UploadLimits::COVER_EDGE),
                 ]);
 
                 $familyKey = $record->kk_key;
+                $payload = $record->payload ?? [];
                 if ($section === 'students' && isset($data['nomor_kk'])) {
                     $record->kk_key = StudentFamily::key($data['nomor_kk']);
+                    $identity = isset($payload['identity_details']) ? Crypt::decrypt($payload['identity_details']) : [];
+                    $payload['identity_details'] = Crypt::encrypt([...$identity, 'nomor_kk' => $data['nomor_kk']]);
                 }
-
-                $payload = $record->payload ?? [];
                 if (array_key_exists('notes', $data)) $payload['notes'] = $data['notes'] ?? '';
                 if ($section === 'achievements' && array_key_exists('notes', $data)) unset($payload['content']['summary']);
                 $payload = [...$payload, ...Arr::only($data, ['birth_date', 'guardian_name', 'whatsapp', 'group'])];
@@ -360,13 +377,15 @@ class AdminController extends \App\Http\Controllers\Controller
                 if (array_key_exists('amount', $data) && ($section !== 'registrations' || ($record->status !== 'active' && !data_get($record->payload, 'verified_at') && !data_get($record->payload, 'registration_discount')))) {
                     $record->amount = $data['amount'];
                 }
-                $title = $section === 'schedules'
-                    ? ($record->exists && $previousGroup === $data['group'] ? $record->title : 'Latihan '.$studentClasses[$data['group']])
-                    : $data['title'];
                 $subtitle = array_key_exists('subtitle', $data) ? $data['subtitle'] : $record->subtitle;
                 if ($section === 'schedules') {
+                    $coach = AdminRecord::where('section', 'coaches')->where('status', 'active')->lockForUpdate()->find($data['coach_id']);
+                    if (!$coach) {
+                        throw ValidationException::withMessages(['coach_id' => 'Pilih pelatih yang masih aktif.']);
+                    }
+                    $record->coach_id = $coach->id;
                     $slot = Arr::only($data, ['start_time', 'end_time', 'location']);
-                    $payload = [...$payload, 'location' => null, ...$slot];
+                    $payload = [...$payload, ...$slot];
                     $firstSession = Carbon::parse($date, 'Asia/Jayapura')->locale('id');
                     if ($record->date?->toDateString() !== $date && $record->scheduleHolidays()
                         ->where('session_date', '>=', today('Asia/Jayapura')->toDateString())->get()
@@ -378,8 +397,10 @@ class AdminController extends \App\Http\Controllers\Controller
                     $hours = str_replace(':', '.', $slot['start_time'].'–'.$slot['end_time']);
                     $subtitle = $weekday.' '.$hours.' WIT'.(!empty($slot['location']) ? ' · '.$slot['location'] : '');
                 }
+                $previousAge = $section === 'students' ? StudentClassHistory::classAge($previousGroup, $record->subtitle) : null;
+                $wasActive = $record->status === 'active';
                 $record->fill([
-                    'title' => $title,
+                    'title' => $data['title'],
                     'subtitle' => $subtitle,
                     'status' => match ($section) {
                         'registrations' => $record->status ?? 'new',
@@ -389,6 +410,9 @@ class AdminController extends \App\Http\Controllers\Controller
                     },
                     'date' => $date, 'payload' => $payload,
                 ])->save();
+                if ($section === 'students' && ($previousGroup !== data_get($record->payload, 'group') || $wasActive !== ($record->status === 'active'))) {
+                    StudentClassHistory::sync($record, $previousAge, $wasActive);
+                }
                 if ($record->kk_key && $record->kk_key !== $familyKey) {
                     StudentDuesBilling::reconcileFamily($record->kk_key);
                 }
@@ -402,19 +426,20 @@ class AdminController extends \App\Http\Controllers\Controller
 
     private function validateTournamentDates(?string $date, array $content): void
     {
-        $opens = $content['opens_on'] ?? null;
-        $closes = $content['closes_on'] ?? null;
+        $date = AdminRecord::tournamentDate($date);
+        $opens = AdminRecord::tournamentDate($content['opens_on'] ?? null);
+        $closes = AdminRecord::tournamentDate($content['closes_on'] ?? null);
 
         $errors = [];
         if ($date === null && ($opens || $closes)) {
             $errors['date'] = 'Isi tanggal turnamen terlebih dahulu.';
         }
-        if ($date !== null && $opens && $opens > $date) {
+        if ($date !== null && $opens && $opens->gt($date)) {
             $errors['content.opens_on'] = 'Pendaftaran tim harus dibuka paling lambat pada tanggal turnamen.';
         }
-        if ($opens && $closes && $closes < $opens) {
+        if ($opens && $closes && $closes->lt($opens)) {
             $errors['content.closes_on'] = 'Pendaftaran tim harus ditutup setelah atau pada tanggal pembukaan.';
-        } elseif ($date !== null && $closes && $closes > $date) {
+        } elseif ($date !== null && $closes && $closes->gt($date)) {
             $errors['content.closes_on'] = 'Pendaftaran tim harus ditutup paling lambat pada tanggal turnamen.';
         }
 
@@ -446,6 +471,9 @@ class AdminController extends \App\Http\Controllers\Controller
             if ($section === 'students' && (AdminRecord::where('student_id', $id)->exists() || $record->account()->exists())) {
                 throw ValidationException::withMessages(['student' => 'Siswa punya akun atau riwayat terkait. Ubah statusnya menjadi Nonaktif untuk menyimpan riwayat tersebut.']);
             }
+            if ($section === 'coaches' && AdminRecord::where('section', 'schedules')->where('coach_id', $id)->exists()) {
+                throw ValidationException::withMessages(['coach_id' => 'Ganti pelatih pada jadwal terkait sebelum menghapus profil ini.']);
+            }
             $record->delete();
             return data_get($record->payload, 'cover');
         });
@@ -463,15 +491,50 @@ class AdminController extends \App\Http\Controllers\Controller
     public function registrationDetails(int $id)
     {
         $registration = AdminRecord::where('section', 'registrations')->findOrFail($id);
-        $encrypted = data_get($registration->payload, 'identity_details');
-        $identity = $encrypted ? Crypt::decrypt($encrypted) : [];
+        return $this->enrollmentDetails($registration, $registration);
+    }
 
-        return response()->view('admin.registration-details', compact('registration', 'identity'), 200, ['Cache-Control' => 'private, no-store']);
+    public function studentDetails(int $id)
+    {
+        $student = AdminRecord::where('section', 'students')->findOrFail($id);
+
+        return $this->enrollmentDetails($student, $this->enrollmentSource($student));
+    }
+
+    private function enrollmentSource(AdminRecord $student): AdminRecord
+    {
+        $registrationId = data_get($student->payload, 'registration_id');
+
+        return $registrationId
+            ? (AdminRecord::where('section', 'registrations')->find($registrationId) ?? $student)
+            : $student;
+    }
+
+    private function enrollmentDetails(AdminRecord $registration, AdminRecord $source)
+    {
+        $encrypted = data_get($source->payload, 'identity_details');
+        $identity = $encrypted ? Crypt::decrypt($encrypted) : [];
+        if (!$source->is($registration) && ($studentIdentity = data_get($registration->payload, 'identity_details'))) {
+            $identity = array_replace($identity, Crypt::decrypt($studentIdentity));
+        }
+        $documents = data_get($source->payload, 'registration_documents', []);
+        return response()->view('admin.registration-details', compact('registration', 'identity', 'documents'), 200, ['Cache-Control' => 'private, no-store']);
     }
 
     public function registrationDocument(int $id, string $document)
     {
-        $registration = AdminRecord::where('section', 'registrations')->findOrFail($id);
+        return $this->downloadEnrollmentDocument(AdminRecord::where('section', 'registrations')->findOrFail($id), $document);
+    }
+
+    public function studentDocument(int $id, string $document)
+    {
+        $student = AdminRecord::where('section', 'students')->findOrFail($id);
+
+        return $this->downloadEnrollmentDocument($this->enrollmentSource($student), $document);
+    }
+
+    private function downloadEnrollmentDocument(AdminRecord $registration, string $document)
+    {
         $path = data_get($registration->payload, 'registration_documents.'.$document);
         $disk = Storage::disk('local');
         abort_unless(is_string($path) && str_starts_with($path, 'registration-documents/') && $disk->exists($path), 404);
@@ -516,9 +579,10 @@ class AdminController extends \App\Http\Controllers\Controller
                             'group' => $group,
                         ],
                     ]);
+                if ($student->wasRecentlyCreated) StudentClassHistory::sync($student);
                 $payload = $payment['payload'];
                 if (!$student->account()->exists()) {
-                    $payload['pending_access_password'] = Crypt::encryptString(AdminStudentAccount::issueFor($student)['password']);
+                    $payload = [...$payload, ...AdminStudentAccount::issuePendingAccess($student)];
                 }
                 $record->update(['amount' => $payment['amount'], 'payload' => $payload]);
                 AdminManualPayment::postIncome($record, $payment);

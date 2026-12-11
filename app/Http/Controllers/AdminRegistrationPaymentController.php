@@ -28,7 +28,9 @@ class AdminRegistrationPaymentController extends Controller
     {
         $registration = $request->integer('registration');
 
-        return view('admin.registration-payment-settings', ['settings' => RegistrationPaymentSetting::current(), 'registration' => $registration]);
+        $team = $this->paymentTeam($request->integer('team'));
+
+        return view('admin.registration-payment-settings', ['settings' => RegistrationPaymentSetting::current(), 'registration' => $registration, 'team' => $team]);
     }
 
     public function update(Request $request)
@@ -38,16 +40,27 @@ class AdminRegistrationPaymentController extends Controller
             'bank' => ['nullable', 'string', 'max:240'],
             'wallet' => ['nullable', 'string', 'max:240'],
             'registration' => ['nullable', 'integer', 'min:1'],
+            'team' => ['nullable', 'integer', 'min:1'],
         ], ['cash.required_without_all' => 'Isi instruksi untuk setidaknya satu metode pembayaran.']);
         $registration = $data['registration'] ?? null;
-        unset($data['registration']);
+        $team = $this->paymentTeam($data['team'] ?? 0);
+        unset($data['registration'], $data['team']);
         RegistrationPaymentSetting::upsert([['id' => 1, 'cash' => null, 'bank' => null, 'wallet' => null, ...$data]], ['id'], ['cash', 'bank', 'wallet']);
 
+        if ($team) {
+            return redirect()->route('admin.tournaments.teams.payment-instructions', [$team->tournament_id, $team->id])
+                ->with('success', 'Metode pembayaran disimpan. Pesan di bawah sudah diperbarui.');
+        }
         if ($registration) {
             return redirect()->route('admin.registrations.payment-instructions', $registration)->with('success', 'Metode pembayaran disimpan. Pesan di bawah sudah diperbarui.');
         }
 
         return back()->with('success', 'Metode pembayaran sudah disimpan.');
+    }
+
+    private function paymentTeam(int $id): ?AdminRecord
+    {
+        return $id > 0 ? AdminRecord::where('section', 'team-registrations')->whereHas('tournament')->findOrFail($id) : null;
     }
 
     public function markSent(Request $request, int $id)

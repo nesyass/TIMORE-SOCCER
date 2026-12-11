@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminContentFields;
 use App\Models\AdminRecord;
+use App\Models\RegistrationPaymentSetting;
 use App\Services\AdminManualPayment;
 use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
 
     public function updateState(Request $request, int $id)
     {
-        // Buka/tutup pendaftaran tim kini mengikuti Status kegiatan (Berlangsung = dibuka).
+        // Publikasi, status kegiatan, dan rentang tanggal menentukan akses pendaftaran.
         $action = $request->validate(['action' => ['required', Rule::in(['publish', 'draft'])]])['action'];
         DB::transaction(function () use ($id, $action) {
             $tournament = AdminRecord::where('section', 'tournaments')->lockForUpdate()->findOrFail($id);
@@ -67,18 +68,59 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
                 'whatsapp' => WhatsAppClickToChat::numberRules(),
             ]);
             $key = $tournament->teamEntryKey($data['club'], $data['team'], $data['category']);
-            if (AdminRecord::where('team_entry_key', $key)->exists()) {
+            if ($tournament->hasTeamEntry($data['club'], $data['team'], $data['category'])) {
                 throw ValidationException::withMessages(['team' => 'Tim ini sudah terdaftar pada kategori tersebut.']);
             }
             $tournament->teamEntries()->create([
                 'section' => 'team-registrations', 'team_entry_key' => $key, 'title' => $data['team'], 'subtitle' => $data['club'],
-                'status' => 'waiting_payment', 'amount' => data_get($tournament->payload, 'content.entry_fee'),
+                'status' => 'new', 'amount' => data_get($tournament->payload, 'content.entry_fee'),
                 'date' => today('Asia/Jayapura')->toDateString(),
                 'payload' => ['category' => $data['category'], 'contact_name' => $data['contact_name'], 'whatsapp' => $data['whatsapp']],
             ]);
         });
 
-        return redirect()->route('admin.tournaments.show', $id)->with('success', 'Pendaftaran tim dicatat dengan status Menunggu pembayaran.');
+        return redirect()->route('admin.tournaments.show', $id)->with('success', 'Pendaftaran tim dicatat. Siapkan instruksi pembayaran untuk PIC.');
+    }
+
+    public function instructions(int $id, int $team)
+    {
+        AdminRecord::expireTeamRegistrations($id);
+        $registration = $this->team($id, $team);
+        if (!in_array($registration->status, AdminRecord::OPEN_REGISTRATION_STATUSES, true)) {
+            return redirect()->route('admin.tournaments.show', $id);
+        }
+        $tournament = $registration->tournament;
+        $settings = RegistrationPaymentSetting::current();
+        $message = $settings->message($registration);
+        $number = RegistrationPaymentSetting::recipientNumber($registration);
+
+        return view('admin.registration-payment-preview', compact('registration', 'settings', 'message', 'number', 'tournament'));
+    }
+
+    public function markSent(Request $request, int $id, int $team)
+    {
+        $sent = DB::transaction(function () use ($request, $id, $team) {
+            $entry = $this->team($id, $team, true);
+            if ($entry->status === 'expired') return false;
+            if ($entry->status !== 'new') return true;
+            if ($entry->registrationDeadline()->lte(now())) {
+                $entry->update(['status' => 'expired']);
+                return false;
+            }
+            if (!RegistrationPaymentSetting::recipientNumber($entry)) {
+                throw ValidationException::withMessages(['whatsapp' => 'Nomor WhatsApp PIC belum valid.']);
+            }
+            $entry->update(['status' => 'waiting_payment', 'payload' => [...($entry->payload ?? []),
+                'payment_instructions_sent_at' => now()->toIso8601String(),
+                'payment_instructions_sent_by' => $request->user('web')->id,
+            ]]);
+
+            return true;
+        }, 3);
+
+        if (!$sent) return back()->withErrors(['status' => 'Pendaftaran tim sudah kedaluwarsa.']);
+
+        return redirect()->route('admin.tournaments.show', $id)->with('success', 'Instruksi ditandai sudah dikirim. Tim menunggu pembayaran.');
     }
 
     public function verify(Request $request, int $id, int $team)
@@ -88,10 +130,13 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             $created = DB::transaction(function () use ($request, $id, $team, &$receiptPath) {
                 $entry = $this->team($id, $team, true);
                 if ($entry->status === 'active') return false;
-                if ($entry->status !== 'waiting_payment') return null;
-                if ($entry->created_at->lte(now()->subDay())) {
+                if ($entry->status === 'expired') return null;
+                if ($entry->registrationDeadline()->lte(now())) {
                     $entry->update(['status' => 'expired']);
                     return null;
+                }
+                if ($entry->status !== 'waiting_payment') {
+                    throw ValidationException::withMessages(['status' => 'Tandai instruksi pembayaran sudah dikirim sebelum konfirmasi.']);
                 }
                 $payment = AdminManualPayment::confirm($request, $entry, $receiptPath);
                 $entry->update(['status' => 'active', 'amount' => $payment['amount'], 'payload' => $payment['payload']]);
@@ -102,7 +147,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             if ($receiptPath) Storage::disk('local')->delete($receiptPath);
             throw $error;
         }
-        abort_if($created === null, 409, 'Batas 24 jam untuk konfirmasi pendaftaran tim sudah habis.');
+        abort_if($created === null, 409, 'Batas waktu konfirmasi pendaftaran tim sudah habis.');
         return back()->with('success', $created ? 'Pembayaran dikonfirmasi. Tim aktif dan pemasukan tercatat di Buku Kas.' : 'Pembayaran tim ini sudah dikonfirmasi.');
     }
 

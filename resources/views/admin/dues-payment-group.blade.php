@@ -25,7 +25,7 @@
                 <div class="field"><label for="group-method">Metode</label><select id="group-method" name="payment_method" required>
                     @foreach(['Tunai', 'Transfer Bank', 'E-Wallet'] as $method)<option @selected(old('payment_method') === $method)>{{ $method }}</option>@endforeach
                 </select></div>
-                <div class="wide form-actions"><button class="btn" type="submit">Catat pembayaran</button></div>
+                <div class="wide form-actions"><button class="btn primary" type="submit">Catat pembayaran</button></div>
             </form>
         @endif
     </section>

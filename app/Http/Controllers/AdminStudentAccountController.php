@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\AdminRecord;
 use App\Models\AdminStudentAccount;
 use App\Models\AdminStudentClass;
-use App\Services\WhatsAppClickToChat;
+use App\Models\RegistrationPaymentSetting;
 use App\Services\StudentFamily;
+use App\Services\StudentClassHistory;
+use App\Services\StudentEnrollment;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -18,17 +20,12 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
 {
     public function storeStudent(Request $request)
     {
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'birth_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()],
-            'group' => ['required', 'string', 'regex:/^U-[1-9]\d{0,4}$/'],
-            'guardian_name' => ['nullable', 'string', 'max:255'],
-            'whatsapp' => WhatsAppClickToChat::numberRules(required: false),
-            'nomor_kk' => ['nullable', 'digits:16'],
-            'notes' => ['nullable', 'string', 'max:3000'],
+        $data = StudentEnrollment::validate($request, AdminStudentClass::activeOptions(), [
+            'nama_siswa' => 'title', 'tanggal_lahir' => 'birth_date', 'program_usia' => 'group',
+            'nama_wali' => 'guardian_name', 'no_whatsapp' => 'whatsapp', 'catatan' => 'notes',
         ]);
 
-        $access = DB::transaction(function () use ($data, $request): array {
+        $access = StudentEnrollment::withDocuments($request, fn ($documents) => DB::transaction(function () use ($data, $request, $documents): array {
             $classes = AdminStudentClass::activeOptions(lock: true);
             if (!isset($classes[$data['group']])) {
                 throw ValidationException::withMessages(['group' => 'Pilih kelas yang masih aktif.']);
@@ -45,19 +42,21 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
                 'kk_key' => StudentFamily::key($data['nomor_kk'] ?? null),
                 'date' => today('Asia/Jayapura')->toDateString(),
                 'payload' => [
-                    ...Arr::only($data, ['birth_date', 'group', 'guardian_name', 'whatsapp', 'notes']),
+                    ...StudentEnrollment::profile($data, $documents),
                     'enrollment_source' => 'admin_intake',
                     'enrolled_by' => $request->user('web')->id,
                     'enrolled_at' => now()->toIso8601String(),
                 ],
             ]);
 
-            return AdminStudentAccount::issueFor($student);
-        }, 3);
+            StudentClassHistory::sync($student);
+
+            return [...AdminStudentAccount::issueFor($student), 'whatsapp' => RegistrationPaymentSetting::recipientNumber($student)];
+        }, 3));
 
         return redirect()->route('admin.index', ['section' => 'students', 'class' => $data['group']])
             ->with('success', 'Siswa dan akun portal berhasil dibuat.')
-            ->with('student_access', $access);
+            ->with('student_access', Crypt::encrypt($access));
     }
 
     public function reset(int $id)
@@ -75,10 +74,10 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
                 && AdminRecord::where('cash_payment_source', 'REG-'.$verifiedRegistration)
                     ->where('status', 'income')->where('amount', '>', 0)->exists();
             abort_unless($student->status === 'active' && ($existing || $verifiedPayment), 409);
-            return AdminStudentAccount::issueFor($student);
+            return [...AdminStudentAccount::issueFor($student), 'whatsapp' => RegistrationPaymentSetting::recipientNumber($student)];
         });
 
-        return back()->with('success', 'Akses siswa siap disalin.')->with('student_access', $access);
+        return back()->with('success', 'Akses siswa siap dibagikan.')->with('student_access', Crypt::encrypt($access));
     }
 
     public function rename(Request $request, int $id)

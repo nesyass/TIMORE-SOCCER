@@ -64,7 +64,7 @@
                     </div>
                 </div>
                 @include('partials.site-theme-toggle')
-                <button type="button" id="portalMobileMenuBtn" aria-label="Buka menu portal" aria-expanded="false" aria-controls="portalMobileMenu" class="lg:hidden w-10 h-10 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition cursor-pointer">
+                <button type="button" id="portalMobileMenuBtn" aria-label="Buka menu portal" aria-expanded="false" aria-controls="portalMobileMenu" class="site-button site-button--icon lg:hidden">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
@@ -80,11 +80,11 @@
                     <a
                         href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
                         data-tab-link="{{ $tabItem['id'] }}"
-                        class="whitespace-nowrap inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold transition border {{ $isCurrent ? 'bg-gold text-neutral-950 border-gold font-bold shadow-[0_2px_12px_rgba(246,185,38,0.22)]' : 'bg-dark-card/70 text-gray-300 border-dark-border hover:border-gold/50 hover:text-gold' }}"
+                        class="site-button site-button--tab" @if($isCurrent) aria-current="page" @endif
                     >
                         <span>{{ $tabItem['label'] }}</span>
                         @if (!empty($tabItem['badge']))
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold {{ $isCurrent ? 'bg-neutral-950/20 text-neutral-950' : 'bg-amber-500/20 text-gold' }}">
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold site-tab-badge">
                                 {{ $tabItem['badge'] }}
                             </span>
                         @endif
@@ -92,7 +92,7 @@
                 @endforeach
                 <form method="POST" action="{{ route('logout') }}" class="ml-auto">
                     @csrf
-                    <button type="submit" class="whitespace-nowrap px-3.5 py-2 min-h-[40px] rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gray-200 hover:text-gold transition cursor-pointer">
+                    <button type="submit" class="site-button whitespace-nowrap">
                         Keluar
                     </button>
                 </form>
@@ -108,7 +108,7 @@
     <aside id="portalMobileMenu" aria-label="Menu Navigasi Portal" class="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] bg-dark-surface border-l border-dark-border shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col lg:hidden">
         <div class="h-16 px-4 border-b border-dark-border flex items-center justify-between gap-3 shrink-0">
             <span class="font-display font-extrabold text-base tracking-wider text-white uppercase">MENU PORTAL SISWA</span>
-            <button type="button" id="portalMobileCloseBtn" aria-label="Tutup menu portal" class="w-9 h-9 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-gray-300 hover:text-gold flex items-center justify-center transition cursor-pointer">
+            <button type="button" id="portalMobileCloseBtn" aria-label="Tutup menu portal" class="site-button site-button--icon">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -135,11 +135,11 @@
                 <a
                     href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
                     data-tab-link="{{ $tabItem['id'] }}"
-                    class="w-full flex items-center justify-between px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold transition border {{ $isCurrent ? 'bg-gold text-neutral-950 border-gold font-bold shadow-[0_2px_12px_rgba(246,185,38,0.22)]' : 'bg-dark-card/70 text-gray-300 border-dark-border hover:border-gold/50 hover:text-gold' }}"
+                    class="site-button site-button--tab w-full" @if($isCurrent) aria-current="page" @endif
                 >
                     <span>{{ $tabItem['label'] }}</span>
                     @if (!empty($tabItem['badge']))
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold {{ $isCurrent ? 'bg-neutral-950/20 text-neutral-950' : 'bg-amber-500/20 text-gold' }}">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold site-tab-badge">
                             {{ $tabItem['badge'] }}
                         </span>
                     @endif
@@ -150,7 +150,7 @@
         <div class="p-4 border-t border-dark-border/70 shrink-0">
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gray-200 hover:text-gold transition cursor-pointer">
+                <button type="submit" class="site-button w-full">
                     Keluar dari Akun
                 </button>
             </form>
@@ -187,7 +187,7 @@
                             Anda masih menggunakan kata sandi sementara dari admin. Demi keamanan akun, segera buat kata sandi baru minimal 8 karakter.
                         </p>
                     </div>
-                    <button type="button" data-switch-tab="profil" class="whitespace-nowrap px-4 py-2 rounded-lg bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs tracking-wider uppercase transition cursor-pointer shrink-0">
+                    <button type="button" data-switch-tab="profil" class="site-button site-button--primary whitespace-nowrap shrink-0">
                         Buka Pengaturan Sandi
                     </button>
                 </div>
@@ -206,7 +206,7 @@
                         <input id="banner_password_confirmation" type="password" name="password_confirmation" required minlength="8" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gold">
                     </div>
                     <div class="sm:col-span-3 flex justify-end">
-                        <button type="submit" class="bg-gold hover:bg-gold-hover text-black font-display font-extrabold text-xs sm:text-sm tracking-wider uppercase px-5 py-2.5 rounded-lg transition cursor-pointer">
+                        <button type="submit" class="site-button site-button--primary">
                             Simpan Kata Sandi Baru
                         </button>
                     </div>
@@ -244,7 +244,7 @@
 
                 <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div class="flex items-center gap-4 sm:gap-5">
-                        <button type="button" data-profile-photo-open title="Unggah atau ubah foto profil" aria-label="Unggah atau ubah foto profil" class="relative group shrink-0 cursor-pointer">
+                        <button type="button" data-profile-photo-open title="Unggah atau ubah foto profil" aria-label="Unggah atau ubah foto profil" class="site-photo-action relative group shrink-0 cursor-pointer">
                             @if ($hasPhoto)
                                 <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top border-2 border-gold/40 group-hover:border-gold bg-dark-card transition">
                             @else
@@ -342,7 +342,7 @@
                                     </p>
                                 </div>
                             </div>
-                            <button type="button" data-switch-tab="jadwal" class="px-3 py-1.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer shrink-0">
+                            <button type="button" data-switch-tab="jadwal" class="site-button shrink-0">
                                 Semua Jadwal &rarr;
                             </button>
                         </div>
@@ -392,7 +392,7 @@
                         </div>
 
                         <div class="grid gap-3">
-                            <button type="button" data-switch-tab="profil" class="group text-left bg-dark-card border border-dark-border hover:border-gold/50 rounded-xl p-3.5 transition cursor-pointer">
+                            <button type="button" data-switch-tab="profil" class="site-button site-button--card group">
                                 <span class="w-8 h-8 rounded-lg bg-gold/10 border border-gold/30 text-gold flex items-center justify-center mb-2.5">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                                 </span>
@@ -416,7 +416,7 @@
                                     STATUS PEMBAYARAN
                                 </h2>
                             </div>
-                            <button type="button" data-switch-tab="pembayaran" class="px-3 py-1.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer shrink-0">
+                            <button type="button" data-switch-tab="pembayaran" class="site-button shrink-0">
                                 Kelola Tagihan &rarr;
                             </button>
                         </div>
@@ -438,14 +438,14 @@
                                     @elseif ($due->status === 'waived')
                                         <span class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Dibebaskan</span>
                                     @elseif ($reviewStatus($due) === 'rejected')
-                                        <button type="button" data-switch-tab="pembayaran" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-300">Pembayaran gagal</button>
+                                        <button type="button" data-switch-tab="pembayaran" class="site-button site-button--issue">Pembayaran gagal</button>
                                     @elseif ($reviewStatus($due) === 'pending')
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 border border-sky-500/30 text-sky-300">
                                             <span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
                                             <span>Menunggu Verifikasi</span>
                                         </span>
                                     @else
-                                        <button type="button" data-switch-tab="pembayaran" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 border border-gold/30 text-gold hover:bg-amber-500/25 transition cursor-pointer">
+                                        <button type="button" data-switch-tab="pembayaran" class="site-button">
                                             Unggah Bukti &rarr;
                                         </button>
                                     @endif
@@ -469,7 +469,7 @@
                                     ABSENSI LATIHAN
                                 </h2>
                             </div>
-                            <button type="button" data-switch-tab="absensi" class="px-3 py-1.5 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold hover:text-gold-hover transition cursor-pointer shrink-0">
+                            <button type="button" data-switch-tab="absensi" class="site-button shrink-0">
                                 Detail Absensi &rarr;
                             </button>
                         </div>
@@ -527,7 +527,7 @@
         <div data-tab-panel="profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 lg:grid-cols-12 gap-6">
             <section class="lg:col-span-5 bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-5">
                 <div class="flex items-center gap-4">
-                    <button type="button" data-profile-photo-open aria-label="Unggah atau ubah foto profil" class="relative block shrink-0 cursor-pointer group">
+                    <button type="button" data-profile-photo-open aria-label="Unggah atau ubah foto profil" class="site-photo-action relative block shrink-0 cursor-pointer group">
                             @if ($hasPhoto)
                                 <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-20 h-20 rounded-2xl object-cover object-top border border-gold/40 bg-dark-card">
                             @else
@@ -544,7 +544,7 @@
                         <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mt-1 truncate">{{ $student->title }}</h2>
                         <div class="flex flex-wrap items-center gap-2 mt-0.5">
                             <p class="text-xs text-gray-400 font-mono">{{ $account->username }}</p>
-                            <button type="button" data-profile-photo-open class="text-[11px] font-semibold text-gold hover:underline cursor-pointer">
+                            <button type="button" data-profile-photo-open class="site-button site-button--quiet">
                                 {{ $hasPhoto ? 'Ganti Foto' : 'Unggah Foto' }}
                             </button>
                         </div>
@@ -602,7 +602,7 @@
                             <textarea id="profile_address" name="address" rows="2" maxlength="500" placeholder="Alamat domisili siswa saat ini" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">{{ old('address', $addressValue) }}</textarea>
                         </div>
                         <div class="sm:col-span-2 min-w-0">
-                            <button type="button" data-profile-photo-open class="rounded-lg border border-dark-border bg-dark-card px-4 py-2 text-sm text-gold hover:border-gold">Atur foto profil</button>
+                            <button type="button" data-profile-photo-open class="site-button">Atur foto profil</button>
                             @if ($hasPhoto)
                                 <label class="inline-flex items-center gap-2 text-xs text-gray-400 mt-2">
                                     <input type="checkbox" name="remove_photo" value="1" class="rounded bg-dark-input border-dark-border">
@@ -611,7 +611,7 @@
                             @endif
                         </div>
                         <div class="sm:col-span-2 flex justify-end">
-                            <button type="submit" class="w-full sm:w-auto min-h-[44px] bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs sm:text-sm tracking-wider uppercase px-6 py-3 rounded-lg transition cursor-pointer">
+                            <button type="submit" class="site-button site-button--primary w-full sm:w-auto">
                                 SIMPAN PROFIL SISWA
                             </button>
                         </div>
@@ -639,7 +639,7 @@
                             <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-gold">
                         </div>
                         <div class="sm:col-span-3 flex justify-end">
-                            <button type="submit" class="w-full sm:w-auto min-h-[42px] bg-dark-card border border-gold/50 hover:bg-gold hover:text-neutral-950 text-gold font-display font-extrabold text-xs tracking-wider uppercase px-5 py-2.5 rounded-lg transition cursor-pointer">
+                            <button type="submit" class="site-button w-full sm:w-auto">
                                 Perbarui Kata Sandi
                             </button>
                         </div>
@@ -669,7 +669,7 @@
                             Jadwal latihan rutin mingguan dan penyesuaian sesi lapangan untuk kelompok usia {{ $ageGroup ?? 'Anda' }}.
                         </p>
                     </div>
-                    <button type="button" data-switch-tab="absensi" class="px-4 py-2 rounded-lg bg-dark-card border border-dark-border hover:border-gold text-xs font-semibold text-gold transition cursor-pointer">
+                    <button type="button" data-switch-tab="absensi" class="site-button">
                         Absensi Latihan &rarr;
                     </button>
                 </div>
@@ -818,7 +818,7 @@
                             </div>
 
                             @if ($dueProof)
-                                <a href="{{ route('portal.dues.receipt.show', $due) }}" target="_blank" rel="noopener noreferrer" class="whitespace-nowrap px-3.5 py-2 rounded-lg bg-dark-input border border-dark-border hover:border-gold text-xs font-semibold text-gold transition shrink-0">
+                                <a href="{{ route('portal.dues.receipt.show', $due) }}" target="_blank" rel="noopener noreferrer" class="site-button whitespace-nowrap shrink-0">
                                     Lihat Bukti Transfer
                                 </a>
                             @endif
@@ -848,7 +848,7 @@
                                     <p id="receipt-feedback-{{ $due->id }}" class="text-xs text-red-400 mt-1" role="status"></p>
                                 </div>
                                 <div class="sm:col-span-2">
-                                    <button type="submit" class="w-full bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-xs tracking-wider uppercase px-4 py-2.5 rounded-lg transition cursor-pointer">
+                                    <button type="submit" class="site-button site-button--primary w-full">
                                         {{ $dueProof ? 'Kirim Ulang' : 'Unggah Bukti' }}
                                     </button>
                                 </div>
@@ -1165,13 +1165,8 @@
 
                 tabLinks.forEach(link => {
                     const active = link.getAttribute('data-tab-link') === tabId;
-                    link.classList.toggle('bg-gold', active);
-                    link.classList.toggle('text-neutral-950', active);
-                    link.classList.toggle('border-gold', active);
-                    link.classList.toggle('font-bold', active);
-                    link.classList.toggle('bg-dark-card/70', !active);
-                    link.classList.toggle('text-gray-300', !active);
-                    link.classList.toggle('border-dark-border', !active);
+                    if (active) link.setAttribute('aria-current', 'page');
+                    else link.removeAttribute('aria-current');
                 });
 
                 closeMobileMenu();

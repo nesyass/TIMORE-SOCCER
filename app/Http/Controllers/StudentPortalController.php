@@ -10,6 +10,7 @@ use App\Support\UploadLimits;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -148,7 +149,16 @@ class StudentPortalController extends Controller
                 ->first();
         }
 
-        $attendanceQuery = AdminRecord::where('section', 'attendances')->where('student_id', $student->id);
+        $attendanceQuery = AdminRecord::where('section', 'attendances')->where('student_id', $student->id)
+            ->whereNotExists(fn ($duplicate) => $duplicate->selectRaw('1')->from('records as preferred')
+                ->where('preferred.section', 'attendances')
+                ->whereColumn('preferred.student_id', 'records.student_id')->whereColumn('preferred.date', 'records.date')
+                ->where(function ($query) {
+                    $query->where(fn ($daily) => $daily->whereNotNull('preferred.daily_attendance_student_id')
+                        ->whereNull('records.daily_attendance_student_id'))
+                        ->orWhere(fn ($legacy) => $legacy->whereNull('preferred.daily_attendance_student_id')
+                            ->whereNull('records.daily_attendance_student_id')->whereColumn('preferred.id', '>', 'records.id'));
+                }));
         $attendanceCounts = (clone $attendanceQuery)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $attendances = $attendanceQuery
             ->orderByDesc('date')
@@ -337,7 +347,12 @@ class StudentPortalController extends Controller
     {
         $data = $request->validate([
             'current_password' => ['required', 'string', 'current_password:student'],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && config('hashing.driver') === 'bcrypt' && strlen($value) > 72) {
+                        $fail('Kata sandi terlalu panjang. Gunakan maksimal 72 byte.');
+                    }
+                }],
         ], [
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
@@ -346,7 +361,7 @@ class StudentPortalController extends Controller
 
         $account = $request->user('student');
         $account->forceFill([
-            'password' => $data['password'],
+            'password' => Hash::make($data['password']),
             'must_change_password' => false,
         ])->save();
 

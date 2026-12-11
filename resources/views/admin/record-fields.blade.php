@@ -17,6 +17,11 @@
     };
 @endphp
 <input type="hidden" name="_form" value="{{ $prefix }}">
+<div class="field">
+    <label for="{{ $prefix }}-title">{{ $section === 'schedules' ? 'Judul latihan' : $meta[2] }}</label>
+    <input id="{{ $prefix }}-title" name="title" value="{{ $value('title', $record->title ?? '') }}" required maxlength="255" @if($recover && $errors->has('title')) aria-invalid="true" aria-describedby="{{ $prefix }}-title-error" @endif>
+    @if($recover && $errors->has('title'))<small class="field-error" id="{{ $prefix }}-title-error">{{ $errors->first('title') }}</small>@endif
+</div>
 @if($section === 'schedules')
     @php
         $currentGroup = $record?->scheduleGroup();
@@ -33,14 +38,6 @@
         </select>
         @if($recover && $errors->has('group'))<small class="field-error" id="{{ $prefix }}-group-error">{{ $errors->first('group') }}</small>@endif
     </div>
-@else
-<div class="field">
-    <label for="{{ $prefix }}-title">{{ $meta[2] }}</label>
-    <input id="{{ $prefix }}-title" name="title" value="{{ $value('title', $record->title ?? '') }}" required maxlength="255" @if($recover && $errors->has('title')) aria-invalid="true" aria-describedby="{{ $prefix }}-title-error" @endif>
-    @if($recover && $errors->has('title'))<small class="field-error" id="{{ $prefix }}-title-error">{{ $errors->first('title') }}</small>@endif
-</div>
-@endif
-@if($section === 'schedules')
     @include('admin.schedule-fields')
 @elseif($section !== 'students')
 <div class="field">
@@ -52,7 +49,7 @@
 @if($hasStudentDetails)
     <div class="field">
         <label for="{{ $prefix }}-birth-date">Tanggal lahir</label>
-        <input id="{{ $prefix }}-birth-date" type="date" name="birth_date" min="1000-01-01" max="{{ today('Asia/Jayapura')->toDateString() }}" @required($studentIntake)
+        <input id="{{ $prefix }}-birth-date" type="date" name="birth_date" min="{{ $studentIntake ? '1995-01-01' : '1000-01-01' }}" max="{{ today('Asia/Jayapura')->subDays((int) $studentIntake)->toDateString() }}" @required($studentIntake)
             value="{{ $value('birth_date', data_get($record ?? null, 'payload.birth_date')) }}"
             @if($recover && $errors->has('birth_date')) aria-invalid="true" aria-describedby="{{ $prefix }}-birth-date-error" @endif>
         @if($recover) @error('birth_date') <small class="field-error" id="{{ $prefix }}-birth-date-error">{{ $message }}</small> @enderror @endif
@@ -82,18 +79,20 @@
 @if($hasStudentDetails)
     <div class="field">
         <label for="{{ $prefix }}-guardian">Nama orang tua atau wali</label>
-        <input id="{{ $prefix }}-guardian" name="guardian_name" maxlength="255" value="{{ $value('guardian_name', data_get($record ?? null, 'payload.guardian_name')) }}"
+        <input id="{{ $prefix }}-guardian" name="guardian_name" maxlength="{{ $studentIntake ? 120 : 255 }}" @required($studentIntake) value="{{ $value('guardian_name', data_get($record ?? null, 'payload.guardian_name')) }}"
             @if($recover && $errors->has('guardian_name')) aria-invalid="true" aria-describedby="{{ $prefix }}-guardian-error" @endif>
         @if($recover) @error('guardian_name') <small class="field-error" id="{{ $prefix }}-guardian-error">{{ $message }}</small> @enderror @endif
     </div>
     <div class="field">
         <label for="{{ $prefix }}-whatsapp">Nomor WhatsApp</label>
-        <input id="{{ $prefix }}-whatsapp" name="whatsapp" type="tel" maxlength="22" value="{{ $value('whatsapp', data_get($record ?? null, 'payload.whatsapp')) }}"
+        <input id="{{ $prefix }}-whatsapp" name="whatsapp" type="tel" maxlength="22" @required($studentIntake) value="{{ $value('whatsapp', data_get($record ?? null, 'payload.whatsapp')) }}"
             @if($recover && $errors->has('whatsapp')) aria-invalid="true" aria-describedby="{{ $prefix }}-whatsapp-error" @endif>
         @if($recover) @error('whatsapp')<small class="field-error" id="{{ $prefix }}-whatsapp-error">{{ $message }}</small>@enderror @endif
     </div>
 @endif
-@if($section === 'students')
+@if($studentIntake)
+    @include('admin.student-intake-fields')
+@elseif($section === 'students')
     <div class="field">
         <label for="{{ $prefix }}-kk">Nomor KK</label>
         <input id="{{ $prefix }}-kk" name="nomor_kk" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" placeholder="16 digit">
@@ -132,24 +131,25 @@
 @endif
 @if($covers)
 <div class="field wide">
-    <label for="{{ $prefix }}-cover">{{ match($section) { 'tournaments' => 'Poster turnamen', 'coaches' => 'Foto profil pelatih', 'schedules' => 'Foto latihan', 'achievements' => 'Foto prestasi', default => 'Foto utama' } }} <span>(opsional)</span></label>
+    <label for="{{ $prefix }}-cover">{{ match($section) { 'tournaments' => 'Poster turnamen', 'coaches' => 'Foto profil pelatih', 'schedules' => 'Foto latihan', 'achievements' => 'Foto prestasi', default => 'Foto utama' } }} @if($section !== 'schedules')<span>(opsional)</span>@endif</label>
     <div class="upload-area" data-upload data-upload-edge="{{ \App\Support\UploadLimits::COVER_EDGE }}" data-upload-source-mb="{{ \App\Support\UploadLimits::SOURCE_MB }}" data-upload-stored-kb="{{ \App\Support\UploadLimits::STORED_KB }}">
         <img class="upload-preview" alt="Pratinjau foto utama" @if($existingCover) src="{{ route('admin.cover', [$section, $record]) }}" @else hidden @endif>
         <div class="field">
-            <input id="{{ $prefix }}-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp" aria-describedby="{{ $prefix }}-cover-hint @if($recover && $errors->has('cover')){{ $prefix }}-cover-error @endif" @if($recover && $errors->has('cover')) aria-invalid="true" @endif>
+            <input id="{{ $prefix }}-cover" type="file" name="cover" @required($section === 'schedules' && !$existingCover) accept="image/jpeg,image/png,image/webp" aria-describedby="{{ $prefix }}-cover-hint @if($recover && $errors->has('cover')){{ $prefix }}-cover-error @endif" @if($recover && $errors->has('cover')) aria-invalid="true" @endif>
             <small id="{{ $prefix }}-cover-hint">Pilih atau seret JPG, PNG, atau WebP hingga {{ \App\Support\UploadLimits::SOURCE_MB }} MB. Foto akan dikecilkan ke maksimal {{ \App\Support\UploadLimits::COVER_EDGE }} piksel pada sisi terpanjang dan 2 MB.</small>
             <small class="field-error" data-upload-error role="status"></small>
             <button class="btn mini upload-clear" type="button" data-upload-clear hidden>Batalkan pilihan foto</button>
             @if($recover && $errors->has('cover'))<small class="field-error" id="{{ $prefix }}-cover-error">{{ $errors->first('cover') }}</small>@endif
-            @if($existingCover)<label class="check-field"><input type="checkbox" name="remove_cover" value="1"> Hapus foto saat menyimpan</label>@endif
+            @if($existingCover && $section !== 'schedules')<label class="check-field"><input type="checkbox" name="remove_cover" value="1"> Hapus foto saat menyimpan</label>@endif
         </div>
     </div>
 </div>
 @endif
 @unless($section === 'coaches')
 <div class="field wide">
-    <label for="{{ $prefix }}-notes">{{ match ($section) { 'registrations', 'students' => 'Catatan khusus', 'achievements', 'tournaments' => 'Deskripsi', default => 'Catatan' } }}</label>
-    <textarea id="{{ $prefix }}-notes" name="notes" rows="3" maxlength="3000" @if($recover && $errors->has('notes')) aria-invalid="true" aria-describedby="{{ $prefix }}-notes-error" @endif>{{ $value('notes', $section === 'achievements' ? $record?->achievementDescription() : data_get($record ?? null, 'payload.notes')) }}</textarea>
+    <label for="{{ $prefix }}-notes">{{ match ($section) { 'registrations', 'students' => 'Catatan khusus', 'achievements', 'tournaments' => 'Deskripsi', default => 'Catatan' } }} @if($section === 'schedules')<span>(opsional)</span>@endif</label>
+    @if($studentIntake)<small>Jika tidak ada catatan, tulis Tidak ada.</small>@endif
+    <textarea id="{{ $prefix }}-notes" name="notes" rows="3" maxlength="{{ $studentIntake ? 1000 : 3000 }}" @required($studentIntake) @if($recover && $errors->has('notes')) aria-invalid="true" aria-describedby="{{ $prefix }}-notes-error" @endif>{{ $value('notes', $section === 'achievements' ? $record?->achievementDescription() : data_get($record ?? null, 'payload.notes')) }}</textarea>
     @if($recover && $errors->has('notes'))<small class="field-error" id="{{ $prefix }}-notes-error">{{ $errors->first('notes') }}</small>@endif
 </div>
 @endunless

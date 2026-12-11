@@ -59,20 +59,38 @@ class AdminStudentAccessTest extends TestCase
 
     public function test_admin_can_add_an_existing_student_and_issue_access_without_enrollment_payment(): void
     {
+        Storage::fake('local');
         $url = '/admin/students/direct';
         $fields = ['title' => 'Siswa Lama QA', 'birth_date' => '2015-08-19', 'group' => 'U-12',
-            'guardian_name' => 'Wali QA', 'whatsapp' => '+1 202 555 0100', 'nomor_kk' => '0123456789012345'];
+            'guardian_name' => 'Wali QA', 'whatsapp' => '+1 202 555 0100', 'nomor_kk' => '0123456789012345',
+            'nik' => '1234567890123456', 'nama_ayah' => 'Ayah QA', 'nama_ibu' => 'Ibu QA', 'tempat_lahir' => 'Tidore',
+            'alamat' => 'Alamat QA', 'hubungan_wali' => 'Ayah', 'asal_sekolah' => 'Sekolah QA', 'notes' => 'Tidak ada',
+            'dokumen_kk' => UploadedFile::fake()->image('kk.png'), 'dokumen_akta' => UploadedFile::fake()->image('akta.png'),
+        ];
         $this->actingAs(User::factory()->create())->post($url, $fields)->assertForbidden();
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin)->get('/admin/students')->assertOk()->assertSee('Tambah Siswa');
         $this->post($url, ['group' => 'U-99'] + $fields)->assertSessionHasErrors('group');
         $this->post($url, ['nomor_kk' => '123'] + $fields)->assertSessionHasErrors('nomor_kk');
+        $this->post($url, array_diff_key($fields, ['dokumen_akta' => null, 'nama_ibu' => null]))
+            ->assertSessionHasErrors(['dokumen_akta', 'nama_ibu']);
+
         $this->post($url, $fields)->assertRedirect(route('admin.index', ['section' => 'students', 'class' => 'U-12']))
             ->assertSessionHas('student_access');
 
         $student = AdminRecord::where('section', 'students')->sole();
         $this->assertSame(\App\Services\StudentFamily::key('0123456789012345'), $student->kk_key);
-        $access = session('student_access');
+        $sealed = session('student_access');
+        $access = \Illuminate\Support\Facades\Crypt::decrypt($sealed);
+        $this->assertStringNotContainsString($access['password'], $sealed);
+        $this->get('/admin/students?class=U-12')->assertOk()
+            ->assertSee('Kirim akses via WhatsApp')->assertSee('https://wa.me/12025550100?text=')
+            ->assertSee('data-finish-student-access', false)
+            ->assertSee(rawurlencode('Login: '.route('login')))
+            ->assertSee(rawurlencode('Username: '.$access['username']))
+            ->assertSee(rawurlencode('Kata sandi sementara: '.$access['password']))
+            ->assertDontSee('id="record-account"', false)->assertDontSee('Siswa aktif tanpa akun');
+        $this->get('/admin/students?class=U-12')->assertDontSee($access['password']);
         $this->assertSame('active', $student->status);
         $this->assertSame('U-12', $student->payload['group']);
         $this->assertSame($admin->id, $student->payload['enrolled_by']);
@@ -84,6 +102,35 @@ class AdminStudentAccessTest extends TestCase
         $this->post($url, $fields)->assertSessionHasErrors('title');
         $this->assertDatabaseCount('student_accounts', 1);
         $this->assertDatabaseCount('records', 1);
+        $this->assertSame('Ibu QA', \Illuminate\Support\Facades\Crypt::decrypt($student->payload['identity_details'])['nama_ibu']);
+        $this->put(route('admin.update', ['students', $student]), [
+            'title' => $student->title, 'status' => 'active', 'nomor_kk' => '1123456789012345',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(\App\Services\StudentFamily::key('1123456789012345'), $student->refresh()->kk_key);
+        $this->get(route('admin.students.details', $student))->assertOk()->assertSee('Sekolah QA')->assertSee('1123456789012345');
+        $this->get(route('admin.students.documents', [$student, 'dokumen_akta']))->assertOk();
+        $this->actingAs(User::factory()->create())->get(route('admin.students.documents', [$student, 'dokumen_akta']))->assertForbidden();
+    }
+
+    public function test_pending_access_is_encrypted_and_removed_after_its_display_window(): void
+    {
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Peserta QA', 'status' => 'waiting_payment']);
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Siswa QA', 'status' => 'active',
+            'payload' => ['registration_id' => $registration->id]]);
+        $pending = AdminStudentAccount::issuePendingAccess($student);
+        $registration->update(['payload' => $pending + ['verified_at' => now()->toIso8601String(), 'whatsapp' => '081234567890']]);
+        $plain = \Illuminate\Support\Facades\Crypt::decryptString($pending['pending_access_password']);
+        $stored = $student->account()->sole()->password;
+        $this->assertNotSame($plain, $stored);
+        $this->assertTrue(Hash::check($plain, $stored));
+
+        $this->travel(25)->hours();
+        $this->assertNull(AdminStudentAccount::pendingAccess($registration));
+        AdminStudentAccount::purgeExpiredPendingAccess();
+        $this->assertArrayNotHasKey('pending_access_password', $registration->refresh()->payload);
+        $this->assertSame('waiting_payment', $registration->status);
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.registrations.access', $registration))->assertSee('Buat kata sandi baru')->assertDontSee($plain);
     }
 
     public function test_students_cannot_be_created_directly_from_the_admin_directory(): void
@@ -223,7 +270,7 @@ class AdminStudentAccessTest extends TestCase
         $this->assertSame('active', $record->refresh()->status);
         $this->assertArrayNotHasKey('pending_access_password', $record->payload);
         $this->get($accessUrl)->assertNotFound();
-        $this->get('/admin/students?account=issued&q='.$account->username)->assertSee($account->username)
+        $this->get('/admin/students?q='.$account->username)->assertSee($account->username)
             ->assertSee('19 Agustus 2015')->assertSee('Wali QA')->assertSee('Hubungi wali sebelum latihan.')
             ->assertDontSee($password);
         $this->put("/admin/students/{$student->id}", [
@@ -236,7 +283,7 @@ class AdminStudentAccessTest extends TestCase
         $this->from('/admin/students')->post("/admin/students/{$account->student_id}/account/reset")
             ->assertRedirect('/admin/students')->assertSessionHas('student_access');
         $this->assertFalse(Hash::check($password, $account->refresh()->password));
-        $this->assertTrue(Hash::check(session('student_access.password'), $account->password));
+        $this->assertTrue(Hash::check(\Illuminate\Support\Facades\Crypt::decrypt(session('student_access'))['password'], $account->password));
         $this->assertDatabaseCount('student_accounts', 1);
     }
 }

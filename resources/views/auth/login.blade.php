@@ -45,12 +45,7 @@
             </div>
         </a>
 
-        <div class="flex items-center gap-2 shrink-0">
-            @include('partials.site-theme-toggle')
-            <a href="{{ route('home') }}" class="whitespace-nowrap shrink-0 text-xs font-medium text-gray-400 hover:text-gold transition">
-                &larr; <span class="hidden sm:inline">Kembali ke </span>Beranda
-            </a>
-        </div>
+        @include('partials.site-theme-toggle')
     </header>
 
     <!-- Main Login Card -->
@@ -91,7 +86,7 @@
                             id="login"
                             name="login"
                             value="{{ old('login') }}"
-                            placeholder="Contoh: Shinji.Kimura-K7"
+                            placeholder="Masukkan username"
                             required
                             autofocus
                             autocomplete="username"
@@ -121,13 +116,13 @@
                             placeholder="Masukkan password"
                             required
                             autocomplete="current-password"
-                            class="w-full bg-dark-input border border-dark-border rounded-lg pl-11 pr-11 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition duration-200"
+                            class="w-full bg-dark-input border border-dark-border rounded-lg pl-11 pr-14 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition duration-200"
                         >
                         <button
                             type="button"
                             id="togglePassword"
                             aria-label="Tampilkan atau sembunyikan password"
-                            class="absolute right-3.5 text-gray-400 hover:text-gray-200 focus:outline-none transition"
+                            class="site-button site-button--icon site-button--quiet absolute right-2"
                         >
                             <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -148,7 +143,7 @@
                 <div class="pt-1">
                     <button
                         type="submit"
-                        class="w-full bg-gold hover:bg-gold-hover text-neutral-950 font-display font-extrabold text-base tracking-wider uppercase py-3.5 px-5 rounded-lg shadow-[0_6px_24px_rgba(246,185,38,0.28)] hover:shadow-[0_6px_28px_rgba(246,185,38,0.42)] flex items-center justify-center gap-2 transition duration-200 cursor-pointer"
+                        class="site-button site-button--primary w-full"
                     >
                         <span>MASUK</span>
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -159,13 +154,6 @@
                 </div>
             </form>
 
-            <div class="mt-7 text-center">
-                <p>
-                    <a href="{{ route('admin.login') }}" class="text-[11px] text-gray-500 hover:text-gray-300 transition">
-                        Masuk sebagai Administrator &rarr;
-                    </a>
-                </p>
-            </div>
         </div>
     </main>
 

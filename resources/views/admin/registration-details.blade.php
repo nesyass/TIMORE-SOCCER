@@ -1,7 +1,8 @@
 @extends('admin.layouts.admin')
-@section('title', 'Detail Pendaftaran')
+@php($studentDetails = $registration->section === 'students')
+@section('title', $studentDetails ? 'Data dan Dokumen Siswa' : 'Detail Pendaftaran')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.index', 'registrations') }}" aria-label="Kembali ke pendaftaran"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.index', $studentDetails ? 'students' : 'registrations') }}" aria-label="Kembali ke daftar"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
     <div class="dashboard-grid">
@@ -32,8 +33,8 @@
             @foreach(['dokumen_kk' => 'Kartu keluarga', 'dokumen_akta' => 'Akta kelahiran', 'dokumen_ijazah' => 'Ijazah terakhir'] as $key => $label)
                 <div class="activity">
                     <strong>{{ $label }}</strong>
-                    @if(data_get($registration->payload, 'registration_documents.'.$key))
-                        <a class="btn mini" href="{{ route('admin.registrations.documents', [$registration, $key]) }}" aria-label="Unduh {{ $label }}">Unduh</a>
+                    @if($documents[$key] ?? null)
+                        <a class="btn mini" href="{{ route($studentDetails ? 'admin.students.documents' : 'admin.registrations.documents', [$registration, $key]) }}" aria-label="Unduh {{ $label }}">Unduh</a>
                     @else
                         <small>Belum tersedia</small>
                     @endif

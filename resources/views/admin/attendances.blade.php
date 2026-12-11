@@ -41,9 +41,15 @@
                             <thead><tr><th scope="col">Nama siswa</th><th scope="col">Status kehadiran</th></tr></thead>
                             <tbody>
                                 @foreach($students as $student)
-                                    @php($status = old('statuses.'.$student->id) ?? $saved->get($student->id)?->status ?? 'absent')
+                                    @php
+                                        $entry = $saved->get($student->id);
+                                        $status = old('statuses.'.$student->id) ?? $entry?->status ?? 'absent';
+                                    @endphp
                                     <tr data-attendance-row>
-                                        <td class="record-name"><strong data-attendance-name>{{ $student->title }}</strong></td>
+                                        <td class="record-name">
+                                            <strong data-attendance-name>{{ $student->title }}</strong>
+                                            @if($entry && !$entry->daily_attendance_student_id)<small class="subtitle">{{ $entry->title }}</small>@endif
+                                        </td>
                                         <td data-label="Status kehadiran">
                                             <fieldset class="attendance-status-options">
                                                 <legend class="sr-only">Status {{ $student->title }}</legend>

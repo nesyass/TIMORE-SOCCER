@@ -195,6 +195,8 @@ class PublicAndPortalTest extends TestCase
     public function test_student_portal_login_isolation_and_password_update(): void
     {
         $this->get('/portal')->assertRedirect('/login');
+        $this->get('/login')->assertOk()->assertSee('placeholder="Masukkan username"', false)
+            ->assertDontSee('Masuk sebagai Administrator')->assertDontSee('Kembali ke');
 
         $student = AdminRecord::create([
             'section' => 'students',
@@ -303,7 +305,10 @@ class PublicAndPortalTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee(route('public.tournaments.show', $tournament));
+            ->assertSee('DAFTAR SISWA')
+            ->assertSee('href="'.route('public.tournaments.show', $tournament).'#daftar-tim"', false)
+            ->assertSee('href="'.route('public.tournaments.show', $upcoming).'"', false)
+            ->assertDontSee(route('public.tournaments.show', $upcoming).'#daftar-tim');
 
         $this->get("/turnamen/{$tournament->id}")
             ->assertOk()
@@ -338,7 +343,7 @@ class PublicAndPortalTest extends TestCase
             'tournament_id' => $tournament->id,
             'title' => 'Nusantara U-10',
             'subtitle' => 'SSB Nusantara',
-            'status' => 'waiting_payment',
+            'status' => 'new',
         ]);
     }
 

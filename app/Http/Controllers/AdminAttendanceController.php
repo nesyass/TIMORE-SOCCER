@@ -29,9 +29,12 @@ class AdminAttendanceController extends Controller
         $day = Carbon::parse($date, 'Asia/Jayapura')->locale('id')->translatedFormat('l, d F Y');
         $statuses = self::STATUSES;
         $students = $selected ? $this->roster($selected, $date)->orderBy('title')->orderBy('id')->get() : collect();
-        $saved = $selected ? $this->daily($date)->whereIn('student_id', $students->modelKeys())->get()->keyBy('student_id') : collect();
+        $saved = $selected ? $this->marks($date, $students->modelKeys())->get()->unique('student_id')->keyBy('student_id') : collect();
         $legacy = $selected ? AdminRecord::where('section', 'attendances')->whereNull('daily_attendance_student_id')
-            ->where('date', $date)->whereHas('student', fn ($student) => $this->matchClass($student, $selected))
+            ->where('date', $date)->whereNotIn('id', $saved->modelKeys())->where(function ($query) use ($selected, $students) {
+                $query->where('attendance_class_age', $selected->age)
+                    ->orWhere(fn ($unclassified) => $unclassified->whereNull('attendance_class_age')->whereIn('student_id', $students->modelKeys()));
+            })
             ->with('student')->orderBy('id')->get() : collect();
 
         return view('admin.attendances', compact('classes', 'selected', 'date', 'day', 'statuses', 'students', 'saved', 'legacy'));
@@ -60,18 +63,20 @@ class AdminAttendanceController extends Controller
             if ($students->count() !== count($marks)) {
                 throw ValidationException::withMessages(['statuses' => 'Daftar siswa berubah. Muat ulang kelas sebelum menyimpan.']);
             }
-            $existing = $this->daily($data['date'])->whereIn('student_id', $students->modelKeys())->lockForUpdate()->get()->keyBy('student_id');
+            $existing = $this->marks($data['date'], $students->modelKeys())->lockForUpdate()->get()->unique('student_id')->keyBy('student_id');
 
             foreach ($students as $student) {
                 $record = $existing->get($student->id) ?? new AdminRecord([
                     'section' => 'attendances', 'student_id' => $student->id, 'date' => $data['date'],
-                    'title' => 'Latihan '.$class->label(), 'payload' => ['daily' => true, 'group' => $class->code()],
+                    'title' => 'Latihan '.$class->label(), 'attendance_class_age' => $class->age, 'payload' => ['daily' => true, 'group' => $class->code()],
                 ]);
                 $status = $marks[$student->id];
-                if ($record->exists && $record->status === $status) continue;
+                if ($record->exists && $record->daily_attendance_student_id && $record->status === $status
+                    && (int) $record->attendance_class_age === $class->age) continue;
                 $record->fill([
+                    'attendance_class_age' => $class->age,
                     'status' => $status,
-                    'payload' => [...$record->payload, 'recorded_by' => $request->user('web')->id],
+                    'payload' => [...($record->payload ?? []), 'daily' => true, 'group' => $class->code(), 'recorded_by' => $request->user('web')->id],
                 ])->save();
             }
         }, 3);
@@ -86,6 +91,12 @@ class AdminAttendanceController extends Controller
             'before_or_equal:'.today('Asia/Jayapura')->toDateString()];
     }
 
+    private function marks(string $date, array $students): Builder
+    {
+        return AdminRecord::where('section', 'attendances')->where('date', $date)->whereIn('student_id', $students)
+            ->orderByRaw('daily_attendance_student_id IS NOT NULL DESC')->orderByDesc('id');
+    }
+
     private function daily(string $date): Builder
     {
         return AdminRecord::where('section', 'attendances')->where('date', $date)->whereNotNull('daily_attendance_student_id');
@@ -93,15 +104,39 @@ class AdminAttendanceController extends Controller
 
     private function roster(AdminStudentClass $class, string $date): Builder
     {
-        $codes = [$class->code(), $class->label()];
-        $recorded = $this->daily($date)->whereIn('payload->group', $codes)->select('student_id');
+        $today = $date === today('Asia/Jayapura')->toDateString();
+        $recorded = $this->daily($date)->where(function ($query) use ($class) {
+            $query->where('attendance_class_age', $class->age)->orWhere(fn ($legacy) => $legacy
+                ->whereNull('attendance_class_age')->whereIn('payload->group', [$class->code(), $class->label()]));
+        })->select('student_id');
+        $knownAttendance = $this->daily($date)->where(function ($query) {
+            $query->whereNotNull('attendance_class_age')->orWhereNotNull('payload->group');
+        })->select('student_id');
 
-        $recordedElsewhere = $this->daily($date)->whereNotIn('payload->group', $codes)->select('student_id');
-        return AdminRecord::where('section', 'students')->where(function ($query) use ($class, $codes, $recorded, $recordedElsewhere) {
-            $query->whereIn('id', $recorded);
-            if (!$class->archived_at) {
-                $query->orWhere(fn ($active) => $this->matchClass($active->where('status', 'active'), $class)->whereNotIn('id', $recordedElsewhere));
-            }
+        return AdminRecord::where('section', 'students')->where(function (Builder $query) use ($class, $date, $today, $recorded, $knownAttendance) {
+            $query->where(fn ($saved) => $saved->whereIn('id', $recorded)->when($today, fn ($row) => $row->where('status', '!=', 'active')));
+
+            if ($today && $class->archived_at) return;
+
+            $query->orWhere(function (Builder $eligible) use ($class, $date, $today, $knownAttendance) {
+                if ($today) $eligible->where('status', 'active');
+                else $eligible->whereNotIn('id', $knownAttendance);
+
+                $eligible->where(function (Builder $membership) use ($class, $date) {
+                    $membership->whereExists(fn ($history) => $history->selectRaw('1')
+                        ->from('student_class_assignments as assignment')->whereColumn('assignment.student_id', 'records.id')
+                        ->where('assignment.effective_on', '<=', $date)->where('assignment.class_age', $class->age)
+                        ->where('assignment.active', true)
+                        ->whereNotExists(fn ($newer) => $newer->selectRaw('1')->from('student_class_assignments as later')
+                            ->whereColumn('later.student_id', 'assignment.student_id')
+                            ->whereColumn('later.effective_on', '>', 'assignment.effective_on')
+                            ->where('later.effective_on', '<=', $date)));
+                    $membership->orWhere(fn (Builder $legacy) => $this->matchClass($legacy, $class)->where('status', 'active')
+                        ->where(fn ($enrolled) => $enrolled->whereNull('records.date')->orWhere('records.date', '<=', $date))
+                        ->whereNotExists(fn ($history) => $history->selectRaw('1')->from('student_class_assignments')
+                            ->whereColumn('student_class_assignments.student_id', 'records.id')));
+                });
+            });
         });
     }
 

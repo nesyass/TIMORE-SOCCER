@@ -10,6 +10,22 @@ class AdminDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_opening_a_dues_notice_remembers_it_for_that_administrator(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        \Illuminate\Support\Facades\DB::table('dues_notices')->insert([
+            'billing_month' => '2026-12-01', 'message' => 'Tagihan baru untuk Desember.', 'published_at' => now(),
+        ]);
+        $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('Tagihan baru untuk Desember.');
+        for ($click = 0; $click < 2; $click++) {
+            $this->post(route('admin.dues.notices.read'), ['month' => '2026-12'])
+                ->assertRedirect(route('admin.dues', ['month' => '2026-12']));
+        }
+        $this->assertDatabaseCount('dues_notice_reads', 1);
+        $this->get('/admin')->assertDontSee('Tagihan baru untuk Desember.');
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->get('/admin')->assertSee('Tagihan baru untuk Desember.');
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get('/admin')->assertRedirect('/admin/login');

@@ -21,14 +21,18 @@
         @endif
     </div>
 
-    <section class="dues-stats" aria-label="Ringkasan iuran {{ $formatMonth }}">
+    <section class="stats dues-stats" aria-label="Ringkasan iuran {{ $formatMonth }}">
         @foreach ([
-            ['Sudah lunas', $stats['paid']],
-            ['Belum lunas', $stats['unpaid']],
-            ['Nominal belum lunas', $rupiah($stats['outstanding'])],
-            ['Nominal sudah lunas', $rupiah($stats['received'])],
-        ] as [$label, $value])
-            <div class="dues-stat"><span>{{ $label }}</span><strong>{{ $value }}</strong></div>
+            ['check', 'Sudah lunas', $stats['paid'], 'Jumlah siswa'],
+            ['clock', 'Belum lunas', $stats['unpaid'], 'Jumlah siswa'],
+            ['wallet', 'Nominal belum lunas', $rupiah($stats['outstanding']), 'Total tagihan yang belum dibayar'],
+            ['receipt', 'Nominal sudah lunas', $rupiah($stats['received']), 'Total pembayaran tercatat'],
+        ] as [$icon, $label, $value, $hint])
+            <div class="stat">
+                <span class="stat-label"><span class="stat-icon"><x-admin.icon :name="$icon" /></span>{{ $label }}</span>
+                <strong>{{ $value }}</strong>
+                <small>{{ $hint }}</small>
+            </div>
         @endforeach
     </section>
 

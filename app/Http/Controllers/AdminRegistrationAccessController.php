@@ -21,7 +21,7 @@ class AdminRegistrationAccessController extends Controller
         $account = $student->account;
         $number = RegistrationPaymentSetting::recipientNumber($registration);
         $password = null;
-        $encrypted = data_get($registration->payload, 'pending_access_password');
+        $encrypted = AdminStudentAccount::pendingAccess($registration);
         if ($account && $encrypted) {
             try {
                 $candidate = Crypt::decryptString($encrypted);
@@ -40,8 +40,9 @@ class AdminRegistrationAccessController extends Controller
             '',
             'Ubah kata sandi setelah masuk pertama kali. Terima kasih!',
         ]);
-        $alreadyUsed = $account && !$account->must_change_password && $encrypted;
-        $version = $encrypted && $number && $account ? $this->version($encrypted, $number, $account->username) : null;
+        $alreadyUsed = $account && !$account->must_change_password;
+        $versionSource = $alreadyUsed ? $account->password : $encrypted;
+        $version = $versionSource && $number && $account ? $this->version($versionSource, $number, $account->username) : null;
 
         return response()->view('admin.registration-access', compact('registration', 'student', 'number', 'message', 'alreadyUsed', 'version'), 200, [
             'Cache-Control' => 'private, no-store',
@@ -53,8 +54,7 @@ class AdminRegistrationAccessController extends Controller
         DB::transaction(function () use ($id) {
             $registration = $this->registration($id, lock: true);
             $student = $this->student($id, lock: true);
-            $payload = $registration->payload ?? [];
-            $payload['pending_access_password'] = Crypt::encryptString(AdminStudentAccount::issueFor($student)['password']);
+            $payload = [...($registration->payload ?? []), ...AdminStudentAccount::issuePendingAccess($student)];
             $registration->update(['status' => 'waiting_payment', 'payload' => $payload]);
         });
 
@@ -63,23 +63,25 @@ class AdminRegistrationAccessController extends Controller
 
     public function markSent(Request $request, int $id)
     {
-        DB::transaction(function () use ($request, $id) {
+        $version = $request->validate(['access_version' => ['nullable', 'string', 'size:64']])['access_version'] ?? '';
+        DB::transaction(function () use ($request, $version, $id) {
             $registration = AdminRecord::where('section', 'registrations')->lockForUpdate()->findOrFail($id);
             if ($registration->status === 'active' && data_get($registration->payload, 'access_sent_at')) return;
-            $encrypted = data_get($registration->payload, 'pending_access_password');
+            $encrypted = AdminStudentAccount::pendingAccess($registration);
             $number = RegistrationPaymentSetting::recipientNumber($registration);
-            if ($registration->status !== 'waiting_payment' || !data_get($registration->payload, 'verified_at') || !$encrypted || !$number) {
+            if ($registration->status !== 'waiting_payment' || !data_get($registration->payload, 'verified_at') || !$number) {
                 throw ValidationException::withMessages(['access' => 'Siapkan akses dan pastikan nomor WhatsApp valid sebelum menandai pesan sudah dikirim.']);
             }
             $account = $this->student($id, lock: true)->account()->first();
             if (!$account) {
                 throw ValidationException::withMessages(['access' => 'Akun portal belum tersedia. Siapkan kembali akses siswa.']);
             }
-            if ($this->version($encrypted, $number, $account->username) !== $request->input('access_version')) {
+            $versionSource = $account->must_change_password ? $encrypted : $account->password;
+            if (!$versionSource || !hash_equals($this->version($versionSource, $number, $account->username), $version)) {
                 throw ValidationException::withMessages(['access' => 'Akses atau nomor WhatsApp sudah berubah. Buka kembali pesan dan kirim akses terbaru.']);
             }
             $payload = $registration->payload;
-            unset($payload['pending_access_password']);
+            unset($payload['pending_access_password'], $payload['pending_access_expires_at']);
             $registration->update(['status' => 'active', 'payload' => [...$payload,
                 'access_sent_at' => now()->toIso8601String(), 'access_sent_by' => $request->user('web')->id,
             ]]);
