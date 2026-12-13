@@ -36,9 +36,9 @@ class AdminCoachDataSeeder extends Seeder
                 'birth_place' => 'Tidore',
                 'birth_date' => '1987-10-26',
                 'summary' => 'Pelatih Kepala Timore Soccer School dengan pengalaman bermain di Persiter Junior dan Persikota Tidore.',
-                'career' => [
-                    ['role' => 'Persiter Junior'],
-                    ['role' => 'Persikota Tidore'],
+                'playing_experience' => [
+                    ['role' => 'Pemain', 'organization' => 'Persiter Junior'],
+                    ['role' => 'Pemain', 'organization' => 'Persikota Tidore'],
                 ],
                 'order_offset' => 4,
             ],
@@ -50,12 +50,12 @@ class AdminCoachDataSeeder extends Seeder
                 'birth_place' => 'Tidore',
                 'birth_date' => '1986-01-01',
                 'summary' => 'Pelatih Teknik Timore Soccer School dengan rekam jejak bermain di berbagai klub nasional.',
-                'career' => [
-                    ['role' => 'Persiter Ternate'],
-                    ['role' => 'Persibo Bojonegoro'],
-                    ['role' => 'Persebaya Surabaya'],
-                    ['role' => 'Persiwa Wamena'],
-                    ['role' => 'Sriwijaya FC Palembang'],
+                'playing_experience' => [
+                    ['role' => 'Pemain', 'organization' => 'Persiter Ternate'],
+                    ['role' => 'Pemain', 'organization' => 'Persibo Bojonegoro'],
+                    ['role' => 'Pemain', 'organization' => 'Persebaya Surabaya'],
+                    ['role' => 'Pemain', 'organization' => 'Persiwa Wamena'],
+                    ['role' => 'Pemain', 'organization' => 'Sriwijaya FC Palembang'],
                 ],
                 'order_offset' => 3,
             ],
@@ -67,8 +67,8 @@ class AdminCoachDataSeeder extends Seeder
                 'birth_place' => 'Tidore',
                 'birth_date' => '1988-07-11',
                 'summary' => 'Pelatih Teknik Timore Soccer School dengan pengalaman bermain di Persikota Tidore.',
-                'career' => [
-                    ['role' => 'Persikota Tidore'],
+                'playing_experience' => [
+                    ['role' => 'Pemain', 'organization' => 'Persikota Tidore'],
                 ],
                 'order_offset' => 2,
             ],
@@ -80,7 +80,7 @@ class AdminCoachDataSeeder extends Seeder
                 'birth_place' => 'Tidore',
                 'birth_date' => '1992-11-19',
                 'summary' => 'Pelatih Kiper Timore Soccer School yang berfokus pada pembinaan teknik dasar dan refleks penjaga gawang.',
-                'career' => [],
+                'playing_experience' => [],
                 'order_offset' => 1,
             ],
             [
@@ -91,9 +91,9 @@ class AdminCoachDataSeeder extends Seeder
                 'birth_place' => 'Tidore',
                 'birth_date' => '1990-12-22',
                 'summary' => 'Pelatih Teknik Timore Soccer School dengan pengalaman bermain di Persikota Tidore dan Persiter Junior.',
-                'career' => [
-                    ['role' => 'Persikota Tidore'],
-                    ['role' => 'Persiter Junior'],
+                'playing_experience' => [
+                    ['role' => 'Pemain', 'organization' => 'Persikota Tidore'],
+                    ['role' => 'Pemain', 'organization' => 'Persiter Junior'],
                 ],
                 'order_offset' => 0,
             ],
@@ -120,7 +120,8 @@ class AdminCoachDataSeeder extends Seeder
                     'birth_place' => $item['birth_place'],
                     'birth_date' => $item['birth_date'],
                     'summary' => $item['summary'],
-                    'career' => $item['career'],
+                    'playing_experience' => $item['playing_experience'],
+                    'teaching_experience' => [],
                     'visibility' => $item['visibility'],
                     'image_alt' => 'Foto resmi '.$item['title'].' - '.$item['subtitle'].' Timore Soccer School',
                 ],

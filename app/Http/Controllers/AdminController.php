@@ -65,7 +65,10 @@ class AdminController extends \App\Http\Controllers\Controller
             'expired' => (int) $monthCounts->get('expired', 0),
             'tournaments' => AdminRecord::where('section', 'tournaments')->upcomingEvents($now->toDateString())->count(),
         ];
-        $pending = (clone $registrations)->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES)->oldest()->limit(5)->get();
+        // Pendaftaran terbaru di atas, supaya yang baru masuk langsung terlihat; total ditampilkan di judul panel.
+        $openRegistrations = (clone $registrations)->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES);
+        $pendingTotal = (clone $openRegistrations)->count();
+        $pending = $openRegistrations->latest()->orderByDesc('id')->limit(5)->get();
         $scheduleDate = $now->toDateString();
         $holidays = AdminScheduleHoliday::where('session_date', '>=', $scheduleDate)
             ->whereHas('schedule', fn ($schedule) => $schedule->where('status', 'active'))
@@ -96,7 +99,7 @@ class AdminController extends \App\Http\Controllers\Controller
             $duesNotice = null;
         }
 
-        return view('admin.dashboard', compact('duesNotice', 'counts', 'pending', 'holidays', 'routine', 'recent', 'sectionLabels', 'period', 'months', 'trend', 'spotlights'));
+        return view('admin.dashboard', compact('duesNotice', 'counts', 'pending', 'pendingTotal', 'holidays', 'routine', 'recent', 'sectionLabels', 'period', 'months', 'trend', 'spotlights'));
     }
     public function index(Request $request,string $section)
     {
@@ -319,8 +322,8 @@ class AdminController extends \App\Http\Controllers\Controller
                         default => ['prohibited'],
                     },
                     'cover' => $supportsCover
-                        ? [Rule::requiredIf($section === 'schedules' && (!data_get($record->payload, 'cover') || $request->boolean('remove_cover'))),
-                            ...UploadLimits::photo(UploadLimits::COVER_EDGE)]
+                        // Foto opsional untuk semua bagian; halaman publik memakai gambar pengganti bila kosong.
+                        ? UploadLimits::photo(UploadLimits::COVER_EDGE)
                         : ['prohibited'],
                     'remove_cover' => $supportsCover ? ['nullable', 'boolean'] : ['prohibited'],
                     'content' => $contentFields ? ['nullable', 'array:'.implode(',', array_keys($contentFields))] : ['prohibited'],
@@ -333,7 +336,6 @@ class AdminController extends \App\Http\Controllers\Controller
                     ...($section === 'schedules' ? [
                         'title.required' => 'Isi judul latihan.',
                         'location.required' => 'Isi nama lapangan.',
-                        'cover.required' => 'Unggah foto latihan.',
                         'coach_id.required' => 'Pilih pelatih untuk jadwal ini.',
                         'coach_id.exists' => 'Pilih pelatih yang masih aktif.',
                     ] : []),

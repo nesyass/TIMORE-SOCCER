@@ -26,6 +26,24 @@ class AdminDashboardTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]))->get('/admin')->assertSee('Tagihan baru untuk Desember.');
     }
 
+    public function test_action_list_shows_newest_registrations_first_with_total(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        foreach (range(1, 7) as $day) {
+            $registration = AdminRecord::create(['section' => 'registrations', 'title' => "Pendaftar Hari $day", 'status' => 'new']);
+            $registration->forceFill(['created_at' => now()->subHours(10 - $day)])->saveQuietly();
+        }
+        AdminRecord::create(['section' => 'registrations', 'title' => 'Pendaftar Selesai', 'status' => 'active']);
+
+        $html = $this->actingAs($admin)->get('/admin')->assertOk()->getContent();
+        $panel = \Illuminate\Support\Str::betweenFirst($html, 'id="actions-title"', '</section>');
+        $this->assertStringContainsString('(7)', $panel);
+        $this->assertStringContainsString('Masuk 3 jam yang lalu', $panel);
+        preg_match_all('/Pendaftar Hari (\d)/', $panel, $shown);
+        $this->assertSame(['7', '6', '5', '4', '3'], $shown[1]);
+        $this->assertStringNotContainsString('Pendaftar Selesai', $panel);
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $this->get('/admin')->assertRedirect('/admin/login');

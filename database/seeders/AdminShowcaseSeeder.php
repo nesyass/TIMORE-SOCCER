@@ -198,7 +198,7 @@ class AdminShowcaseSeeder extends Seeder
         $this->saveFixture('coaches', 'Ari Samudranta', 'Pelatih teknik usia dini', 'active', content: [
             'summary' => 'Mendampingi latihan teknik dasar dan koordinasi pemain muda.',
             'groups' => 'U-8, U-10', 'visibility' => 'published',
-            'career' => [['role' => 'Asisten pelatih', 'organization' => 'Akademi Nusantara (fiktif)', 'period' => '2023–2025']],
+            'teaching_experience' => [['role' => 'Asisten pelatih', 'organization' => 'Akademi Nusantara (fiktif)', 'period' => '2023–2025']],
             'social_links' => [['platform' => 'website', 'handle' => 'Profil demo', 'url' => 'https://example.com/ari']],
         ]);
         $this->saveFixture('achievements', 'Penghargaan Tim Paling Sportif', 'Festival Bola Pesisir', 'published', content: [

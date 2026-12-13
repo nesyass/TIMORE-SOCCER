@@ -28,7 +28,7 @@ class AdminScheduleStatusTest extends TestCase
         $this->post('/admin/schedules', ['group' => 'U-99'])->assertSessionHasErrors('group');
         $slot = ['title' => 'Latihan teknik dan koordinasi', 'coach_id' => $coach->id, 'group' => 'U-17', 'date' => $today, 'start_time' => '10:00', 'end_time' => '11:30', 'location' => 'Lapangan A'];
         $this->post('/admin/schedules', ['title' => '', 'location' => ' ', 'coach_id' => ''] + $slot)
-            ->assertSessionHasErrors(['title', 'location', 'cover', 'coach_id']);
+            ->assertSessionHasErrors(['title', 'location', 'coach_id'])->assertSessionDoesntHaveErrors('cover');
         $this->post('/admin/schedules', ['coach_id' => $inactive->id] + $slot)->assertSessionHasErrors('coach_id');
         $this->post('/admin/schedules', ['end_time' => '09:00'] + $slot)->assertSessionHasErrors('end_time');
         $this->post('/admin/schedules', $slot + [
@@ -46,10 +46,15 @@ class AdminScheduleStatusTest extends TestCase
         $this->assertStringContainsString('10.00–11.30 WIT · Lapangan A', $schedule->subtitle);
         $this->get("/admin/schedules/{$schedule->id}/cover")->assertOk();
         $cover = $schedule->payload['cover'];
-        $this->put("/admin/schedules/{$schedule->id}", ['remove_cover' => 1] + $slot)->assertSessionHasErrors('cover');
         $this->put("/admin/schedules/{$schedule->id}", $slot)->assertSessionHasNoErrors();
         $this->assertSame($cover, $schedule->refresh()->payload['cover']);
         Storage::disk('local')->assertExists($cover);
+        // Foto latihan opsional: bisa dihapus, dan jadwal tanpa foto tetap bisa disimpan serta tampil di beranda.
+        $this->put("/admin/schedules/{$schedule->id}", ['remove_cover' => 1] + $slot)->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('cover', $schedule->refresh()->payload);
+        Storage::disk('local')->assertMissing($cover);
+        $this->put("/admin/schedules/{$schedule->id}", $slot)->assertSessionHasNoErrors();
+        $this->get('/')->assertOk()->assertSee($slot['title']);
         $this->get('/admin/schedule-changes')->assertNotFound();
 
         $url = "/admin/schedules/{$schedule->id}/session-status";
@@ -71,5 +76,8 @@ class AdminScheduleStatusTest extends TestCase
         $this->assertDatabaseCount('schedule_holidays', 1);
         $this->get('/admin')->assertOk()->assertDontSee('Lapangan sedang diperbaiki.')->assertSee('Penutupan lapangan.')
             ->assertViewHas('routine', fn ($routine) => $routine->first()->id === $schedule->id);
-    }
+
+        $this->post('/admin/schedules', ['title' => 'Latihan tanpa foto'] + $slot)->assertSessionHasNoErrors();
+        $this->assertNull(data_get(AdminRecord::where('title', 'Latihan tanpa foto')->sole()->payload, 'cover'));
+}
 }

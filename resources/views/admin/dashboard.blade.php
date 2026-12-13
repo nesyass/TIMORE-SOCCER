@@ -56,7 +56,7 @@
     <div class="dashboard-grid">
         <section class="panel" aria-labelledby="actions-title">
             <div class="panel-head">
-                <h2 id="actions-title">Perlu Tindakan</h2>
+                <h2 id="actions-title">Perlu Tindakan @if($pendingTotal)<span style="color: var(--text-muted); font-weight: 500">({{ number_format($pendingTotal, 0, ',', '.') }})</span>@endif</h2>
                 <a class="text-link" href="{{ route('admin.index', ['section' => 'registrations', 'status' => 'attention']) }}">Lihat semua <x-admin.icon name="chevron" /></a>
             </div>
             @forelse ($pending as $registration)
@@ -67,6 +67,7 @@
                     <div class="activity-copy">
                         <strong>{{ $registration->title }}</strong>
                         <x-admin.status-badge :status="$registration->status" />
+                        <small>Masuk {{ $registration->created_at->locale('id')->diffForHumans() }}</small>
                     </div>
                     <a class="btn mini" href="{{ route('admin.index', ['section' => 'registrations', 'q' => $registration->title, 'status' => $registration->status]) }}">Periksa</a>
                 </div>
