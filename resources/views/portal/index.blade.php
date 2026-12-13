@@ -71,34 +71,6 @@
                 </button>
             </div>
         </div>
-
-        <!-- Desktop Portal Feature Tab Navigation -->
-        <div class="hidden lg:block border-t border-dark-border/60 bg-dark-surface/80">
-            <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-2 py-2.5" aria-label="Menu Portal Siswa">
-                @foreach ($portalTabs as $tabItem)
-                    @php $isCurrent = $activeTab === $tabItem['id']; @endphp
-                    <a
-                        href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
-                        data-tab-link="{{ $tabItem['id'] }}"
-                        class="site-button site-button--tab" @if($isCurrent) aria-current="page" @endif
-                    >
-                        <span>{{ $tabItem['label'] }}</span>
-                        @if (!empty($tabItem['badge']))
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold site-tab-badge">
-                                {{ $tabItem['badge'] }}
-                            </span>
-                        @endif
-                    </a>
-                @endforeach
-                <form method="POST" action="{{ route('logout') }}" class="ml-auto">
-                    @csrf
-                    <button type="submit" class="site-button whitespace-nowrap">
-                        Keluar
-                    </button>
-                </form>
-            </nav>
-        </div>
-
     </header>
 
     <!-- Mobile Slide-Over Side Drawer Backdrop -->
@@ -157,6 +129,57 @@
         </div>
     </aside>
 
+    <div class="flex-1 flex flex-col lg:flex-row">
+        <!-- Desktop Portal Feature Sidebar Navigation -->
+        <aside aria-label="Menu Portal Siswa" class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] bg-dark-surface/80 border-r border-dark-border/60">
+            <nav class="flex-1 overflow-y-auto px-3.5 py-5 space-y-1.5" aria-label="Menu Portal Siswa">
+                @foreach ($portalTabs as $tabItem)
+                    @php $isCurrent = $activeTab === $tabItem['id']; @endphp
+                    <a
+                        href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
+                        data-tab-link="{{ $tabItem['id'] }}"
+                        class="site-button site-button--tab w-full justify-between" @if($isCurrent) aria-current="page" @endif
+                    >
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            @switch($tabItem['id'])
+                                @case('dashboard')
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                                    @break
+                                @case('profil')
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                    @break
+                                @case('jadwal')
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                                    @break
+                                @case('pembayaran')
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                                    @break
+                                @case('absensi')
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                                    @break
+                            @endswitch
+                            <span class="truncate">{{ $tabItem['label'] }}</span>
+                        </span>
+                        @if (!empty($tabItem['badge']))
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold site-tab-badge">
+                                {{ $tabItem['badge'] }}
+                            </span>
+                        @endif
+                    </a>
+                @endforeach
+            </nav>
+
+            <div class="p-4 border-t border-dark-border/60 shrink-0">
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="site-button w-full">
+                        Keluar
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <div class="flex-1 min-w-0 flex flex-col">
     <main class="w-full flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
 
         @if (session('success'))
@@ -1101,6 +1124,8 @@
     <footer class="border-t border-dark-border/60 py-4 px-4 text-center text-[11px] text-gray-500">
         &copy; {{ date('Y') }} Timore Soccer School &bull; Portal Siswa
     </footer>
+        </div>
+    </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
