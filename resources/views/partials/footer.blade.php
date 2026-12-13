@@ -1,46 +1,10 @@
-@php
-    $isHome = request()->routeIs('home');
-    $programHref = $isHome ? '#daftar-online' : url('/#daftar-online');
-    $footerClasses = $studentClasses ?? \App\Models\AdminStudentClass::activeOptions();
-@endphp
 <!-- =========================================================
      FOOTER
 ========================================================== -->
 <footer class="border-t border-dark-border/80 bg-dark-bg pt-14 pb-10 {{ $footerSpacing ?? '' }}">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
-            <!-- Column 1: Brand -->
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-gold"></span>
-                    <h3 class="font-display font-extrabold text-lg tracking-wide text-white uppercase">TIMORE SOCCER SCHOOL</h3>
-                </div>
-                <p class="text-xs text-gray-400 leading-relaxed mt-3">
-                    Akademi sepakbola usia dini &amp; remaja berstandar federasi dengan kurikulum technical mastery, sports telemetry, dan pengembangan karakter juara.
-                </p>
-                <div class="flex flex-wrap gap-2 mt-4">
-                    <span class="bg-dark-card border border-dark-border text-gray-300 text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded">AFILIASI PSSI</span>
-                    <span class="bg-dark-card border border-dark-border text-gray-300 text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded">LICENCED AFC COACHES</span>
-                </div>
-            </div>
-
-            <!-- Column 2: Program Pelatihan -->
-            <div>
-                <h4 class="font-display font-extrabold text-base tracking-wide text-white uppercase">PROGRAM PELATIHAN</h4>
-                <ul data-live="footer-classes" class="mt-3 space-y-2 text-xs text-gray-400">
-                    @forelse ($footerClasses as $classCode => $classLabel)
-                        <li>
-                            <a href="{{ $programHref }}" onclick="if (typeof selectProgram === 'function') selectProgram(@js($classCode))" class="hover:text-gold transition">
-                                Kelas {{ $classLabel }}
-                            </a>
-                        </li>
-                    @empty
-                        <li>Kelas usia segera dibuka.</li>
-                    @endforelse
-                </ul>
-            </div>
-
-            <!-- Column 3: Sekretariat & Lapangan -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 lg:gap-10">
+            <!-- Sekretariat & Lapangan -->
             <div>
                 <h4 class="font-display font-extrabold text-base tracking-wide text-white uppercase">SEKRETARIAT &amp; LAPANGAN</h4>
                 <ul class="mt-3 space-y-2.5 text-xs text-gray-400">
@@ -59,7 +23,7 @@
                 </ul>
             </div>
 
-            <!-- Column 4: Kanal Resmi -->
+            <!-- Kanal Resmi -->
             <div>
                 <h4 class="font-display font-extrabold text-base tracking-wide text-white uppercase">KANAL RESMI</h4>
                 <p class="text-xs text-gray-400 leading-relaxed mt-3">
@@ -79,15 +43,6 @@
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                     </a>
                 </div>
-            </div>
-        </div>
-
-        <div class="mt-12 pt-6 border-t border-dark-border/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-gray-500">
-            <p>&copy; {{ date('Y') }} Timore Soccer School (SSB Timore). Hak Cipta Dilindungi Undang-Undang.</p>
-            <div class="flex flex-wrap items-center gap-6">
-                <a href="{{ $programHref }}" class="hover:text-gray-300 transition">Kode Etik Atlet</a>
-                <a href="{{ $programHref }}" class="hover:text-gray-300 transition">Protokol Medis &amp; Asuransi</a>
-                <a href="{{ route('login') }}" class="hover:text-gray-300 transition">Ketentuan Keanggotaan</a>
             </div>
         </div>
     </div>

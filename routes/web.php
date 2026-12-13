@@ -15,6 +15,8 @@ Route::post('/turnamen/{id}/daftar', [PublicSiteController::class, 'submitTeamRe
     ->whereNumber('id')
     ->middleware('throttle:10,1')
     ->name('public.tournaments.register');
+Route::get('/daftar-siswa', [PublicSiteController::class, 'registrationForm'])->name('public.registrations.create');
+Route::redirect('/daftar-siswa.html', '/daftar-siswa', 301);
 Route::post('/pendaftaran', [PublicSiteController::class, 'submitRegistration'])
     ->middleware('throttle:10,1')
     ->name('public.registrations.store');

@@ -68,7 +68,9 @@ class PublicAndPortalTest extends TestCase
             ->assertDontSee('Coach Draf')
             ->assertSee('Juara 1 Nasional')
             ->assertSee('KANAL RESMI')
-            ->assertSee('Kode Etik Atlet')
+            ->assertSee('SEKRETARIAT &amp; LAPANGAN', false)
+            ->assertDontSee('PROGRAM PELATIHAN')
+            ->assertDontSee('Kode Etik Atlet')
             ->assertDontSee('FREE TRIAL')
             ->assertDontSee('JENIS PENDAFTARAN');
 
@@ -79,7 +81,7 @@ class PublicAndPortalTest extends TestCase
             'nama_wali' => 'Budi Santoso',
             'no_whatsapp' => '081234567890',
             'catatan' => 'Pernah ikut SSB lokal',
-        ] + $this->registrationIdentity())->assertRedirect(url('/#daftar-online'))->assertSessionHas('success');
+        ] + $this->registrationIdentity())->assertRedirect(route('public.registrations.create'))->assertSessionHas('success');
 
         $registration = AdminRecord::where('section', 'registrations')->where('title', 'Budi Santoso Junior')->sole();
         $this->assertSame('new', $registration->status);
@@ -124,7 +126,7 @@ class PublicAndPortalTest extends TestCase
         $this->post('/pendaftaran', $form)->assertSessionHasErrors([
             'nik', 'nomor_kk', 'nama_ayah', 'nama_ibu', 'asal_sekolah', 'catatan', 'dokumen_kk', 'dokumen_akta',
         ]);
-        $response = $this->post('/pendaftaran', $form + $this->registrationIdentity())->assertRedirect(url('/#daftar-online'));
+        $response = $this->post('/pendaftaran', $form + $this->registrationIdentity())->assertRedirect(route('public.registrations.create'));
         $this->followRedirects($response)->assertOk()
             ->assertSee('Informasi selanjutnya akan dikirim ke nomor WhatsApp yang didaftarkan.')
             ->assertDontSee('LANJUT VIA WHATSAPP')->assertDontSee('Salin pesan')
@@ -137,6 +139,84 @@ class PublicAndPortalTest extends TestCase
         $this->assertSame('819012345678', \App\Services\WhatsAppClickToChat::normalize('+81 90 1234 5678'));
         $this->assertSame('6281234567890', \App\Services\WhatsAppClickToChat::normalize('0062 812 3456 7890'));
         $this->assertNull(\App\Services\WhatsAppClickToChat::normalize('12345'));
+    }
+
+    public function test_registration_lives_on_its_own_page_and_home_links_to_it(): void
+    {
+        $formUrl = route('public.registrations.create');
+        $classes = \App\Models\AdminStudentClass::activeOptions();
+        $this->assertArrayHasKey('U-12', $classes);
+
+        // Beranda tidak lagi memuat form, tetapi tombol dan footer mengarah ke halaman pendaftaran.
+        $this->get('/')->assertOk()
+            ->assertDontSee('id="registrationForm"', false)
+            ->assertDontSee(route('public.registrations.store'), false)
+            ->assertDontSee('daftar-siswa.html')
+            ->assertDontSee('preview-token')
+            ->assertSee('href="'.$formUrl.'"', false)
+            ->assertSee('href="'.route('login').'"', false);
+
+        // Halaman pendaftaran memakai form asli: CSRF, unggah dokumen, dan kelas dari admin.
+        $page = $this->get($formUrl)->assertOk()
+            ->assertSee('action="'.route('public.registrations.store').'"', false)
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee('name="_token"', false)
+            ->assertDontSee('preview-token')
+            ->assertDontSee('Mode pratinjau')
+            ->assertSee('data-live="program-options"', false)
+            ->assertSee(\Illuminate\Support\Js::from(route('public.live-version'))->toHtml(), false);
+        foreach (['nama_siswa', 'tanggal_lahir', 'program_usia', 'nama_wali', 'no_whatsapp', 'nik', 'nomor_kk', 'tempat_lahir',
+            'asal_sekolah', 'nama_ayah', 'nama_ibu', 'hubungan_wali', 'alamat', 'dokumen_kk', 'dokumen_akta', 'dokumen_ijazah', 'catatan'] as $field) {
+            $page->assertSee('name="'.$field.'"', false);
+        }
+        foreach ($classes as $code => $label) {
+            $page->assertSee('<option value="'.$code.'"', false);
+        }
+
+        // Kelas yang diarsipkan admin tidak bisa dipilih lagi.
+        \App\Models\AdminStudentClass::whereNull('archived_at')->get()
+            ->first(fn ($class) => $class->code() === 'U-12')->update(['archived_at' => now()]);
+        $this->get($formUrl)->assertOk()->assertDontSee('<option value="U-12"', false);
+
+        // ?kelas=U-12 memilih kelas itu lebih dulu; nilai asing diabaikan.
+        $other = array_key_first(\App\Models\AdminStudentClass::activeOptions());
+        $this->get(route('public.registrations.create', ['kelas' => $other]))
+            ->assertSee('<option value="'.$other.'" selected', false);
+        $this->get(route('public.registrations.create', ['kelas' => '<script>']))->assertOk()
+            ->assertDontSee('selected>Kelas', false);
+
+        // Tautan lama dari desain statis tetap sampai ke halaman yang benar.
+        $this->get('/daftar-siswa.html')->assertRedirect('/daftar-siswa');
+    }
+
+    public function test_registration_errors_return_to_registration_page_without_sensitive_input(): void
+    {
+        Storage::fake('local');
+        $formUrl = route('public.registrations.create');
+        $this->get($formUrl);
+
+        $response = $this->from($formUrl)->post('/pendaftaran', [
+            'nama_siswa' => 'Anak Uji', 'tanggal_lahir' => '2015-05-10', 'program_usia' => 'U-12',
+            'nama_wali' => 'Wali Uji', 'no_whatsapp' => '081234567890', 'nik' => '123',
+        ])->assertRedirect($formUrl)->assertSessionHasErrors(['nik', 'dokumen_kk']);
+
+        $this->followRedirects($response)->assertOk()
+            ->assertSee('Periksa kembali data pendaftaran Anda')
+            ->assertSee('Isi tempat lahir.')
+            ->assertSee('Pilih hubungan kontak WhatsApp dengan siswa.')
+            ->assertDontSee('field is required')
+            ->assertSee('value="Anak Uji"', false)
+            ->assertDontSee('value="123"', false);
+
+        // Pesan untuk isian yang terlalu panjang atau pilihan asing juga berbahasa Indonesia.
+        $this->from($formUrl)->post('/pendaftaran', [
+            'nama_siswa' => str_repeat('a', 300), 'hubungan_wali' => 'Tetangga', 'program_usia' => 'U-99',
+        ])->assertSessionHasErrors([
+            'nama_siswa' => 'Nama lengkap siswa terlalu panjang (maksimal 255 karakter).',
+            'hubungan_wali' => 'Pilih hubungan kontak WhatsApp dengan siswa yang tersedia.',
+            'program_usia' => 'Pilih kelas usia yang tersedia.',
+        ]);
+        $this->assertSame(0, AdminRecord::where('section', 'registrations')->count());
     }
 
     public function test_live_version_changes_when_admin_data_changes(): void

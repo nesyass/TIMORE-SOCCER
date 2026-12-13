@@ -45,6 +45,27 @@ class StudentEnrollment
             'dokumen_akta' => UploadLimits::receipt(required: true),
             'dokumen_ijazah' => UploadLimits::receipt(),
         ];
+        // Pesan bawaan Laravel berbahasa Inggris; setiap kolom diberi pesan Indonesia yang jelas.
+        $labels = [
+            'nama_siswa' => 'nama lengkap siswa', 'tanggal_lahir' => 'tanggal lahir siswa', 'program_usia' => 'kelas usia',
+            'nama_wali' => 'nama orang tua/wali', 'no_whatsapp' => 'nomor WhatsApp', 'catatan' => 'catatan',
+            'nik' => 'NIK siswa', 'nomor_kk' => 'nomor KK', 'nama_ayah' => 'nama lengkap ayah', 'nama_ibu' => 'nama lengkap ibu',
+            'tempat_lahir' => 'tempat lahir', 'alamat' => 'alamat domisili', 'hubungan_wali' => 'hubungan kontak WhatsApp dengan siswa',
+            'asal_sekolah' => 'sekolah asal',
+        ];
+        $generic = [];
+        foreach ($labels as $field => $label) {
+            $generic["$field.required"] = 'Isi '.$label.'.';
+            $generic["$field.string"] = ucfirst($label).' harus berupa teks.';
+            $generic["$field.max"] = ucfirst($label).' terlalu panjang (maksimal :max karakter).';
+            $generic["$field.in"] = 'Pilih '.$label.' yang tersedia.';
+        }
+        $fallbackMessages = [
+            'program_usia.required' => 'Pilih kelas usia.',
+            'hubungan_wali.required' => 'Pilih hubungan kontak WhatsApp dengan siswa.',
+            'tanggal_lahir.date_format' => 'Isi tanggal lahir siswa dengan format tanggal yang benar.',
+            'tanggal_lahir.after_or_equal' => 'Periksa kembali tahun lahir siswa.',
+        ] + $generic;
         $messages = [
             'no_whatsapp.regex' => 'Masukkan nomor WhatsApp yang valid (contoh: 0812-3456-7890 atau +62812...).',
             'tanggal_lahir.before' => 'Tanggal lahir calon siswa harus sebelum hari ini.',
@@ -60,7 +81,7 @@ class StudentEnrollment
             'dokumen_*.max' => 'Ukuran setiap dokumen maksimal 2 MB.',
             'dokumen_*.uploaded' => 'Dokumen gagal diterima. Pilih file maksimal 2 MB dan coba lagi.',
             'dokumen_*.mimes' => 'Pilih dokumen dalam format PDF, JPG, PNG, atau WebP.',
-        ];
+        ] + $fallbackMessages;
 
         foreach ($fieldNames as $public => $name) {
             $rules[$name] = $rules[$public];

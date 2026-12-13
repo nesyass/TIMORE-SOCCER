@@ -151,6 +151,16 @@ class PublicSiteController extends Controller
         );
     }
 
+    public function registrationForm(Request $request)
+    {
+        $studentClasses = AdminStudentClass::activeOptions();
+        // ?kelas=U-12 dari tautan "Program Pelatihan" di footer memilih kelas itu lebih dulu.
+        $requestedClass = $request->query('kelas');
+        $selectedClass = is_string($requestedClass) && isset($studentClasses[$requestedClass]) ? $requestedClass : null;
+
+        return view('daftar-siswa', compact('studentClasses', 'selectedClass'));
+    }
+
     public function submitRegistration(Request $request)
     {
         $studentClasses = AdminStudentClass::activeOptions();
@@ -169,7 +179,7 @@ class PublicSiteController extends Controller
             });
         });
 
-        return redirect(url('/#daftar-online'))
+        return redirect()->route('public.registrations.create')
             ->with('success', 'Terima kasih! Pendaftaran Anda sedang diproses. Informasi selanjutnya akan dikirim ke nomor WhatsApp yang didaftarkan.');
     }
 
