@@ -43,10 +43,10 @@ class StudentPortalController extends Controller
     {
         $account = $request->user('student');
         if ($account && $account->student?->status === 'active') {
-            return redirect()->route('portal.index');
+            return redirect()->route($account->must_change_password ? 'portal.password.setup' : 'portal.index');
         }
 
-        return view('auth.login');
+        return response()->view('auth.login')->header('Cache-Control', 'private, no-store');
     }
 
     public function login(Request $request)
@@ -75,7 +75,14 @@ class StudentPortalController extends Controller
             ])->onlyInput('login');
         }
 
-        $request->session()->regenerate();
+        $request->session()->regenerate(true);
+        $request->session()->put('student.password_fingerprint', $account->sessionPasswordFingerprint());
+
+        if ($account->must_change_password) {
+            $request->session()->forget('url.intended');
+
+            return redirect()->route('portal.password.setup');
+        }
 
         return redirect()->intended(route('portal.index'));
     }
@@ -123,6 +130,7 @@ class StudentPortalController extends Controller
             ->take(10)
             ->values();
 
+        StudentDuesBilling::syncPublishedCurrentMonth($student->id);
         $duesQuery = AdminRecord::where('section', 'dues')
             ->where('student_id', $student->id)
             ->orderByDesc('billing_month')
@@ -292,12 +300,14 @@ class StudentPortalController extends Controller
 
         try {
             $oldReceipt = DB::transaction(function () use ($due, $student, $data, $newReceipt) {
-                $key = AdminRecord::whereKey($student->id)->lockForUpdate()->value('kk_key');
+                $owner = AdminRecord::where('section', 'students')->where('status', 'active')
+                    ->lockForUpdate()->findOrFail($student->id);
                 $bills = $due->billing_month
-                    ? StudentDuesBilling::paymentSet($due, $key)->orderBy('id')->lockForUpdate()->get()
-                    : AdminRecord::whereKey($due->id)->lockForUpdate()->get();
+                    ? StudentDuesBilling::paymentSet($due, $owner->kk_key)->orderBy('id')->lockForUpdate()->get()
+                    : AdminRecord::where('section', 'dues')->whereKey($due->id)->lockForUpdate()->get();
                 $current = $bills->find($due->id);
-                if (!$current || $current->status !== 'unpaid') {
+                abort_unless($current && (int) $current->student_id === (int) $owner->id, 404);
+                if ($current->status !== 'unpaid') {
                     throw ValidationException::withMessages(['receipt' => 'Bukti transfer hanya bisa diunggah untuk tagihan belum lunas.']);
                 }
                 if ($bills->contains(fn ($bill) => $bill->id !== $current->id && $bill->status === 'unpaid' && $bill->receiptReviewStatus() === 'pending')) {
@@ -343,28 +353,49 @@ class StudentPortalController extends Controller
         return AdminManualPayment::download($due, 'IURAN');
     }
 
+    public function showPasswordSetup(Request $request)
+    {
+        if (! $request->user('student')->must_change_password) {
+            return redirect()->route('portal.index', ['tab' => 'profil']);
+        }
+
+        return view('portal.password-setup');
+    }
+
     public function updatePassword(Request $request)
     {
+        $account = $request->user('student');
+        $setup = $account->must_change_password;
+        $oldHash = $account->getAuthPassword();
+
         $data = $request->validate([
-            'current_password' => ['required', 'string', 'current_password:student'],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    if (is_string($value) && config('hashing.driver') === 'bcrypt' && strlen($value) > 72) {
+            'current_password' => $setup ? ['exclude'] : ['required', 'string', 'current_password:student'],
+            'password' => ['bail', 'required', 'string', 'min:8', 'max:255', 'confirmed',
+                function (string $attribute, string $value, \Closure $fail) use ($oldHash): void {
+                    if (config('hashing.driver') === 'bcrypt' && strlen($value) > 72) {
                         $fail('Kata sandi terlalu panjang. Gunakan maksimal 72 byte.');
+                    } elseif (Hash::check($value, $oldHash)) {
+                        $fail('Gunakan kata sandi yang berbeda dari kata sandi saat ini.');
                     }
                 }],
         ], [
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
+            'password.required' => 'Isi kata sandi baru.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
-        $account = $request->user('student');
-        $account->forceFill([
+        $updated = $account->newModelQuery()->whereKey($account->id)->where('password', $oldHash)->update([
             'password' => Hash::make($data['password']),
             'must_change_password' => false,
-        ])->save();
+        ]);
+        abort_unless($updated, 409, 'Akses akun baru saja berubah. Masuk kembali untuk melanjutkan.');
 
-        return redirect()->route('portal.index', ['tab' => 'profil'])->with('success', 'Kata sandi portal siswa berhasil diperbarui.');
+        $account->refresh();
+        $request->session()->regenerate(true);
+        $request->session()->put('student.password_fingerprint', $account->sessionPasswordFingerprint());
+
+        return redirect()->route('portal.index', $setup ? [] : ['tab' => 'profil'])
+            ->with('success', 'Kata sandi berhasil disimpan.');
     }
 }

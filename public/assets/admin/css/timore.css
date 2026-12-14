@@ -186,6 +186,43 @@ a.stat:hover { border-color: var(--input-border); background: var(--surface-soft
 .panel { padding: 20px; min-width: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .dashboard-grid .panel-head h2 { font-size: 16px; line-height: 24px; }
+.dashboard-stats .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: clamp(12px, 1.4vw, 20px);
+    box-shadow: none;
+}
+.dashboard-stats .stat:first-child {
+    background: linear-gradient(145deg, var(--nav-active), var(--surface) 78%);
+    border-color: color-mix(in srgb, var(--brand) 36%, var(--border));
+}
+.dashboard-stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dashboard-stats .stat-icon { border-radius: 10px; background: var(--nav-active); color: var(--accent-text); }
+.dashboard-stats .stat strong { margin: 0; font-size: clamp(28px, 3vw, 40px); line-height: 1.15; }
+.dashboard-stat-arrow { color: var(--text-muted); }
+.dashboard-grid .activity-icon { border-radius: 9px; }
+.dashboard-trend .trend-visual {
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(0deg, var(--surface-soft), transparent 72%);
+}
+@media (hover: hover) {
+    .dashboard-stats .stat:hover {
+        border-color: var(--brand);
+        background: var(--surface-soft);
+    }
+    .dashboard-stats .stat:hover .dashboard-stat-arrow { color: var(--accent-text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .dashboard-stats { animation: admin-overview-enter .28s ease-out; }
+    .dashboard-stats .stat { transition: border-color .18s, background-color .18s; }
+    .dashboard-stat-arrow { transition: transform .18s, color .18s; }
+    .dashboard-stats .stat:is(:hover, :focus-visible) .dashboard-stat-arrow { transform: translateX(3px); }
+}
+@keyframes admin-overview-enter {
+    from { transform: translateY(6px); }
+    to { transform: translateY(0); }
+}
 .trend-header { flex-wrap: wrap; }
 .text-link { display: inline-flex; align-items: center; gap: 3px; min-height: 38px; color: var(--accent-text); font-size: 13px; font-weight: 600; }
 .text-link .icon { width: 14px; height: 14px; }

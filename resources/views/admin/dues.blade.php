@@ -79,7 +79,7 @@
                             @endphp
                             <tr>
                                 <td class="record-name"><button type="button" class="dues-student-name" data-open-dialog="{{ $student->payment_status === 'review' && $review ? 'review-'.$review->id : 'student-'.$student->id }}">{{ $student->title }}</button></td>
-                                <td data-label="Kelas">{{ $studentClasses[$class] ?? $class ?? '—' }}</td>
+                                <td data-label="Kelas">{{ $studentClasses[$class] ?? $class ?? 'Belum ditentukan' }}</td>
                                 <td data-label="Status">
                                     @if($student->payment_status === 'review')
                                         <span class="pill pill-info">Perlu validasi</span>
@@ -87,7 +87,7 @@
                                         <x-admin.status-badge :status="$settled ? 'paid' : 'unpaid'" />
                                     @endif
                                 </td>
-                                <td class="money" data-label="Nominal">{{ $due ? $rupiah($settled ? $due->amount : ($family->amount ?? $due->amount)) : '—' }}</td>
+                                <td class="money" data-label="Nominal">{{ $due ? $rupiah($settled ? $due->amount : ($family->amount ?? $due->amount)) : 'Belum terbit' }}</td>
                                 <td class="record-actions">
                                     @if($due?->status === 'waived')
                                         <span class="dues-action-note">SPP dibebaskan bersyarat</span>

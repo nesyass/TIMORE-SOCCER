@@ -37,17 +37,23 @@
     @endif
     @php
         $cards = [
-            ['users', 'Siswa aktif', $counts['students'], 'Siswa dengan status aktif', 'students', ['status' => 'active']],
-            ['file', 'Pendaftaran dalam proses', $counts['registrations'], 'Pendaftaran, pembayaran, dan pengiriman akses', 'registrations', ['status' => 'attention', 'period' => $period]],
+            ['student-card', 'Siswa aktif', $counts['students'], 'Siswa dengan status aktif', 'students', ['status' => 'active']],
+            ['file-plus', 'Pendaftaran dalam proses', $counts['registrations'], 'Pendaftaran, pembayaran, dan pengiriman akses', 'registrations', ['status' => 'attention', 'period' => $period]],
             ['clock', 'Kedaluwarsa', $counts['expired'], 'Pendaftaran melewati batas '.\App\Models\AdminRecord::STUDENT_REGISTRATION_DAYS.' hari', 'registrations', ['status' => 'expired', 'period' => $period]],
             ['trophy', 'Turnamen', $counts['tournaments'], 'Turnamen terbit yang mendatang', 'tournaments', ['status' => 'upcoming']],
         ];
+        $activityIcons = [
+            'registrations' => 'file-plus', 'team-registrations' => 'file-plus',
+            'students' => 'student-card', 'attendances' => 'clipboard-check',
+            'dues' => 'wallet', 'cashbook' => 'wallet', 'schedules' => 'calendar', 'tournaments' => 'trophy',
+        ];
     @endphp
-    <section class="stats" aria-label="Ringkasan operasional">
+    <section class="stats dashboard-stats" aria-label="Ringkasan operasional">
         @foreach ($cards as [$icon, $label, $value, $hint, $section, $filters])
             <a class="stat" href="{{ route('admin.index', ['section' => $section, ...$filters]) }}">
-                <span class="stat-label"><span class="stat-icon"><x-admin.icon :name="$icon" /></span>{{ $label }}</span>
+                <span class="dashboard-stat-top"><span class="stat-icon"><x-admin.icon :name="$icon" /></span><x-admin.icon name="chevron" class="dashboard-stat-arrow" /></span>
                 <strong>{{ number_format($value, 0, ',', '.') }}</strong>
+                <span class="stat-label">{{ $label }}</span>
                 <small>{{ $hint }}</small>
             </a>
         @endforeach
@@ -108,7 +114,7 @@
             @endforelse
         </section>
 
-        <section class="panel" aria-labelledby="trend-title">
+        <section class="panel dashboard-trend" aria-labelledby="trend-title">
             <div class="panel-head trend-header">
                 <h2 id="trend-title">Tren Pendaftaran</h2>
                 <form class="inline-filter" data-auto-filter="navigate" action="{{ route('admin.dashboard') }}">
@@ -144,7 +150,7 @@
                 <a class="activity activity-link" href="{{ $record->section === 'attendances'
                     ? route('admin.attendances.index', ['class' => data_get($record->payload, 'group'), 'date' => $record->date?->toDateString()])
                     : route('admin.index', ['section' => $record->section, 'q' => $record->title]) }}">
-                    <span class="activity-icon"><x-admin.icon name="file" /></span>
+                    <span class="activity-icon"><x-admin.icon :name="$activityIcons[$record->section] ?? 'file'" /></span>
                     <div class="activity-copy"><strong>{{ $record->title }}</strong>
                         <small>{{ $sectionLabels[$record->section] ?? $record->section }} · {{ $record->updated_at->copy()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M, H.i') }} WIT</small></div>
                     <x-admin.icon name="chevron" />

@@ -2,23 +2,30 @@
 namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 class EnsureAdmin
 {
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user('web');
 
-        if ($user === null) {
+        abort_if($user === null && $request->expectsJson(), 401);
+        abort_unless($user?->is_admin, 403);
+
+        $guard = Auth::guard('web');
+        $fingerprint = $guard->hashPasswordForCookie($user->getAuthPassword());
+        $stored = $request->session()->get('admin.password_fingerprint');
+        if (($stored !== null || $request->session()->has($guard->getName()))
+            && (! is_string($stored) || ! hash_equals($fingerprint, $stored))) {
+            $guard->logoutCurrentDevice();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             abort_if($request->expectsJson(), 401);
 
-            if ($request->isMethod('GET')) {
-                $request->session()->put('dashboard_admin.intended', $request->fullUrl());
-            }
-
-            return redirect()->route('admin.login');
+            return redirect()->route('admin.login')->withErrors(['email' => 'Silakan masuk kembali.']);
         }
 
-        abort_unless($user->is_admin, 403);
         $response = $next($request);
         $response->headers->set('Cache-Control', 'private, no-store');
         return $response;

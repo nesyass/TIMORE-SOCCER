@@ -17,6 +17,44 @@ class AdminDuesBillingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_current_publication_covers_late_students_at_the_published_rate(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 09:00:00', 'Asia/Jayapura'));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $familyKey = StudentFamily::key('0123456789012345');
+        $sibling = AdminRecord::create([
+            'section' => 'students', 'title' => 'Saudara QA', 'status' => 'active', 'kk_key' => $familyKey,
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.dues.settings.publish'), [
+            'month' => '2026-12', 'publish_on' => '2026-12-11', 'amount' => 65000, 'cash' => 'Bayar tunai.',
+        ])->assertSessionHasNoErrors();
+        $month = '2026-12-01';
+        StudentDuesBilling::bills()->where('student_id', $sibling->id)->where('billing_month', $month)
+            ->update(['status' => 'paid']);
+        \App\Models\DuesSetting::findOrFail(1)->update(['amount' => 75000]);
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-14 09:00:00', 'Asia/Jayapura'));
+        $late = AdminRecord::create(['section' => 'students', 'title' => 'Nesya QA', 'status' => 'active']);
+        $lateSibling = AdminRecord::create([
+            'section' => 'students', 'title' => 'Saudara Baru QA', 'status' => 'active', 'kk_key' => $familyKey,
+        ]);
+        AdminStudentAccount::issueFor($late);
+        $account = $late->account()->sole();
+        $account->update(['must_change_password' => false]);
+
+        $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')->assertOk()->assertSee('65.000');
+        $this->actingAs($admin, 'web')->get('/admin/dues?month=2026-12&q=Nesya')->assertOk()->assertSee('65.000');
+        $this->get('/admin/dues?month=2026-12&q=Saudara')->assertOk()->assertSee('Saudara Baru QA');
+        $this->assertDatabaseHas('records', [
+            'section' => 'dues', 'student_id' => $late->id, 'billing_month' => $month, 'status' => 'unpaid', 'amount' => '65000.00',
+        ]);
+        $this->assertDatabaseHas('records', [
+            'section' => 'dues', 'student_id' => $lateSibling->id, 'billing_month' => $month, 'status' => 'paid',
+        ]);
+        $this->assertSame(3, StudentDuesBilling::bills()->count());
+    }
+
     public function test_scheduled_dues_snapshot_discounts_and_accept_one_family_payment(): void
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 12:00:00', 'Asia/Jayapura'));
@@ -74,10 +112,12 @@ class AdminDuesBillingTest extends TestCase
         $first = $makeStudent('Shinji QA', $key);
         $second = $makeStudent('Akbar QA', $key);
         $other = $makeStudent('Siswa QA', null);
-        AdminStudentAccount::issueFor($first);
+        $firstCredentials = AdminStudentAccount::issueFor($first);
         AdminStudentAccount::issueFor($second);
         $firstAccount = $first->account()->sole();
         $secondAccount = $second->account()->sole();
+        $firstAccount->update(['must_change_password' => false]);
+        $secondAccount->update(['must_change_password' => false]);
 
         $this->actingAs($admin, 'web')->get('/admin/dues/settings?month=2026-12')->assertOk()->assertSee('50000.00');
         $publish = ['month' => '2026-12', 'notice' => 'SPP Desember sudah tersedia untuk wali.'];
@@ -102,7 +142,12 @@ class AdminDuesBillingTest extends TestCase
         $upload = fn () => ['payment_method' => 'Transfer Bank', 'receipt' => UploadedFile::fake()->create('bukti.pdf', 15, 'application/pdf')];
         $this->actingAs($secondAccount, 'student')->get('/portal?tab=pembayaran')->assertOk()->assertSee($publish['notice']);
         $this->post(route('portal.dues.receipt', $secondDue), $upload())->assertSessionHasNoErrors();
-        $this->actingAs($firstAccount, 'student')->get('/portal?tab=pembayaran')->assertOk()
+        $this->post('/login', [
+            'login' => $firstCredentials['username'],
+            'password' => $firstCredentials['password'],
+        ])->assertRedirect('/portal');
+        $this->get(route('portal.dues.receipt.show', $secondDue))->assertNotFound();
+        $this->get('/portal?tab=pembayaran')->assertOk()
             ->assertSee('Bukti pembayaran keluarga sudah diunggah');
         $this->post(route('portal.dues.receipt', $firstDue), $upload())->assertSessionHasErrors('receipt');
 
@@ -131,6 +176,7 @@ class AdminDuesBillingTest extends TestCase
         $student = AdminRecord::create(['section' => 'students', 'title' => 'Siswa Bukti QA', 'status' => 'active']);
         AdminStudentAccount::issueFor($student);
         $account = $student->account()->sole();
+        $account->update(['must_change_password' => false]);
         $bill = AdminRecord::create(['section' => 'dues', 'title' => $student->title, 'student_id' => $student->id, 'status' => 'unpaid', 'amount' => 150000, 'billing_month' => '2026-11-01']);
         $upload = fn () => ['payment_method' => 'Transfer Bank', 'receipt' => UploadedFile::fake()->image('bukti.png', 48, 48)];
         $path = '/portal/dues/'.$bill->id.'/receipt';
@@ -164,6 +210,7 @@ class AdminDuesBillingTest extends TestCase
         $sibling = AdminRecord::create(['section' => 'students', 'title' => 'Siswa November', 'status' => 'active', 'payload' => ['group' => 'U-10']]);
         AdminStudentAccount::issueFor($student);
         $account = $student->account()->sole();
+        $account->update(['must_change_password' => false]);
         $this->actingAs($admin, 'web')->get('/admin/dues?month=2027-01')->assertOk()
             ->assertSee('Siswa Januari')->assertSee('Siswa November')->assertSee('Tagihan belum terbit')
             ->assertViewHas('stats', fn ($stats) => $stats['unpaid'] === 2 && (float) $stats['outstanding'] === 0.0);

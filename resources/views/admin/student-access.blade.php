@@ -11,7 +11,7 @@
             'Username: '.$access['username'],
             'Kata sandi sementara: '.$access['password'],
             '',
-            'Silakan ganti kata sandi setelah login pertama. Terima kasih!',
+            'Setelah masuk, buat kata sandi baru untuk membuka Portal Siswa. Terima kasih!',
         ]);
     @endphp
     <section class="panel access-card" data-student-access aria-labelledby="access-heading">

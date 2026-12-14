@@ -25,7 +25,7 @@ class AdminAttendanceTest extends TestCase
         $other = $this->student('Siswa Kelas Lain', 'U-12');
         $url = '/admin/attendances';
 
-        $this->get($url)->assertRedirect('/admin/login');
+        $this->get($url)->assertForbidden();
         $this->actingAs(User::factory()->create())->post($url, [])->assertForbidden();
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $this->get($url.'?class=U-10&date='.$date)->assertOk()->assertSee('Senin, 07 Desember 2026')
@@ -47,6 +47,7 @@ class AdminAttendanceTest extends TestCase
             ->assertSee('name="statuses['.$first->id.']" value="sick" checked', false);
 
         AdminStudentAccount::issueFor($first);
+        $first->account()->update(['must_change_password' => false]);
         $this->actingAs($first->account()->sole(), 'student')->get('/portal?tab=absensi')->assertOk()
             ->assertViewHas('attendances', fn ($records) => $records->count() === 1 && $records->first()->status === 'sick')
             ->assertViewHas('attendanceSummary', fn ($summary) => $summary['sick'] === 1 && $summary['absent'] === 0);
@@ -139,6 +140,7 @@ class AdminAttendanceTest extends TestCase
             'section' => 'attendances', 'title' => 'Salinan lama', 'student_id' => $student->id, 'date' => '2026-12-11', 'status' => 'absent',
         ]);
         AdminStudentAccount::issueFor($student);
+        $student->account()->update(['must_change_password' => false]);
         $this->actingAs($student->account()->sole(), 'student')->get('/portal?tab=absensi')->assertOk()
             ->assertViewHas('attendanceSummary', fn ($summary) => $summary['total'] === 1 && $summary['present'] === 1);
     }

@@ -38,7 +38,7 @@ class AdminRegistrationAccessController extends Controller
             'Username: '.$account->username,
             'Kata sandi sementara: '.$password,
             '',
-            'Ubah kata sandi setelah masuk pertama kali. Terima kasih!',
+            'Setelah masuk, buat kata sandi baru untuk membuka Portal Siswa. Terima kasih!',
         ]);
         $alreadyUsed = $account && !$account->must_change_password;
         $versionSource = $alreadyUsed ? $account->password : $encrypted;

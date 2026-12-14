@@ -8,8 +8,7 @@ use Illuminate\Database\Seeder;
 /**
  * Akun admin khusus QA/testing tim.
  * Jalankan: php artisan db:seed --class=QaAdminSeeder
- * Email: qa@timore.local — Password: password
- * Tidak berjalan di production.
+ * Isi TIMORE_QA_ADMIN_PASSWORD dengan password unik khusus QA.
  */
 class QaAdminSeeder extends Seeder
 {
@@ -21,13 +20,18 @@ class QaAdminSeeder extends Seeder
             return;
         }
 
+        $password = (string) env('TIMORE_QA_ADMIN_PASSWORD', '');
+        if (strlen($password) < 16 || strlen($password) > 72) {
+            throw new \RuntimeException('Isi TIMORE_QA_ADMIN_PASSWORD dengan password unik sepanjang 16–72 byte.');
+        }
+
         $user = User::firstOrNew(['email' => 'qa@timore.local']);
         $user->forceFill([
             'name' => 'Admin QA',
-            'password' => 'password',
+            'password' => $password,
             'is_admin' => true,
         ])->save();
 
-        $this->command?->info('Admin QA siap: qa@timore.local / password');
+        $this->command?->info('Admin QA siap: qa@timore.local');
     }
 }

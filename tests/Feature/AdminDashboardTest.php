@@ -44,21 +44,39 @@ class AdminDashboardTest extends TestCase
         $this->assertStringNotContainsString('Pendaftar Selesai', $panel);
     }
 
-    public function test_guest_is_redirected_to_login(): void
+    public function test_search_treats_like_wildcards_and_quotes_as_literal_characters(): void
     {
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $admin = User::factory()->create(['is_admin' => true]);
+        foreach (["O'Brian 100%_!", "O'Brian 100ABC!", 'Pendaftar lain'] as $name) {
+            AdminRecord::create(['section' => 'registrations', 'title' => $name, 'status' => 'new']);
+        }
+
+        $this->actingAs($admin)->get(route('admin.index', [
+            'section' => 'registrations', 'q' => "O'Brian 100%_!", 'status' => 'new',
+        ]))->assertOk()
+            ->assertViewHas('records', fn ($records) => $records->pluck('title')->all() === ["O'Brian 100%_!"]);
+    }
+
+    public function test_staff_login_is_unlisted_and_dashboard_requires_authentication(): void
+    {
+        $this->get('/')->assertOk()->assertDontSee(route('admin.login'))
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get('/admin/login')->assertOk();
+        $this->get('/admin')->assertForbidden();
+        $this->getJson('/admin')->assertUnauthorized();
     }
     public function test_admin_login_keeps_public_login_redirect_separate(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $this->withSession(['url.intended' => url('/portal')])
             ->get('/admin/registrations?status=pending')
-            ->assertRedirect(route('admin.login'));
+            ->assertForbidden();
 
         $this->post(route('admin.login.submit'), [
             'email' => $admin->email,
             'password' => 'password',
-        ])->assertRedirect(url('/admin/registrations?status=pending'))
+        ])->assertRedirect(route('admin.dashboard'))
             ->assertSessionHas('url.intended', url('/portal'));
 
         $this->post(route('admin.logout'))->assertRedirect(route('admin.login'));
@@ -70,6 +88,34 @@ class AdminDashboardTest extends TestCase
         $user = new User(['is_admin' => true]);
 
         $this->assertNull($user->is_admin);
+    }
+
+    public function test_admin_login_limits_attempts_for_the_same_email_across_clients(): void
+    {
+        for ($attempt = 1; $attempt <= 20; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "192.0.2.$attempt"])
+                ->post('/admin/login', ['email' => 'qa@example.test', 'password' => 'Invalid-Password'])
+                ->assertSessionHasErrors('email');
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.21'])
+            ->post('/admin/login', ['email' => 'QA@example.test', 'password' => 'Invalid-Password'])
+            ->assertTooManyRequests();
+    }
+
+    public function test_changing_the_admin_password_revokes_the_existing_session(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->post('/admin/login', ['email' => $admin->email, 'password' => 'password'])
+            ->assertRedirect('/admin');
+        $this->get('/admin')->assertOk();
+
+        $admin->update(['password' => 'New-Admin-Password']);
+        $this->app['auth']->forgetGuards();
+
+        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->assertGuest('web');
     }
 
     public function test_non_admin_cannot_access_dashboard(): void

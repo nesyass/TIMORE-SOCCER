@@ -18,7 +18,7 @@ class AdminHomeHeroTest extends TestCase
         Storage::fake('local');
         $url = '/admin/hero-beranda';
         $this->get('/')->assertOk()->assertSee(HomeHero::DEFAULT_TITLE);
-        $this->get($url)->assertRedirect('/admin/login');
+        $this->get($url)->assertForbidden();
         $this->actingAs(User::factory()->create())->put($url, ['title' => 'Perubahan'])->assertForbidden();
         $version = $this->getJson('/live/version')->json('version');
 

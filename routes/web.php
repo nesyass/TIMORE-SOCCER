@@ -29,12 +29,13 @@ Route::get('/media/{section}/{id}', [PublicSiteController::class, 'publicCover']
 
 Route::get('/login', [StudentPortalController::class, 'showLogin'])->name('login');
 Route::post('/login', [StudentPortalController::class, 'login'])
-    ->middleware('throttle:6,1,student-portal-login:')
+    ->middleware('throttle:student-login')
     ->name('login.submit');
 Route::post('/logout', [StudentPortalController::class, 'logout'])->name('logout');
 
 Route::middleware(EnsureStudent::class)->prefix('portal')->name('portal.')->group(function () {
     Route::get('/', [StudentPortalController::class, 'index'])->name('index');
+    Route::get('/password', [StudentPortalController::class, 'showPasswordSetup'])->name('password.setup');
     Route::post('/password', [StudentPortalController::class, 'updatePassword'])->name('password');
     Route::post('/profile', [StudentPortalController::class, 'updateProfile'])->name('profile.update');
     Route::get('/photo', [StudentPortalController::class, 'photo'])->name('photo');

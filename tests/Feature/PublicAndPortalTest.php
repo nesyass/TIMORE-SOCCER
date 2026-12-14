@@ -15,6 +15,24 @@ class PublicAndPortalTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_resetting_a_student_password_revokes_an_existing_portal_session(): void
+    {
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Siswa QA', 'status' => 'active']);
+        AdminStudentAccount::issueFor($student);
+        $account = $student->account()->sole();
+        $account->update(['must_change_password' => false]);
+
+        $this->actingAs($account, 'student')->get('/portal')->assertOk();
+        $replacement = AdminStudentAccount::issueFor($student);
+
+        $this->actingAs($account->fresh(), 'student')->get('/portal')->assertRedirect('/login');
+        $this->assertGuest('student');
+        $this->post('/login', [
+            'login' => $replacement['username'],
+            'password' => $replacement['password'],
+        ])->assertRedirect('/portal/password');
+    }
+
     private function registrationIdentity(): array
     {
         return [
@@ -91,7 +109,7 @@ class PublicAndPortalTest extends TestCase
         $this->assertStringNotContainsString('0000000000000001', json_encode($registration->payload));
         $documentUrl = "/admin/registrations/{$registration->id}/documents/dokumen_kk";
         $details = "/admin/registrations/{$registration->id}/details";
-        $this->get($documentUrl)->assertRedirect('/admin/login');
+        $this->get($documentUrl)->assertForbidden();
         $this->actingAs(User::factory()->create())->get($documentUrl)->assertForbidden();
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $this->get($details)->assertOk()->assertSee('0000000000000001')->assertSee('Nama Ibu QA');
@@ -312,6 +330,21 @@ class PublicAndPortalTest extends TestCase
         $this->post('/login', [
             'login' => $issued['username'],
             'password' => $issued['password'],
+        ])->assertRedirect('/portal/password');
+        $this->get('/portal/password')->assertOk()
+            ->assertSee('Buat kata sandi baru')->assertDontSee('Pembayaran Bulanan');
+        foreach (['/portal', '/portal?tab=pembayaran', '/portal/photo', '/portal/dues/1/receipt'] as $path) {
+            $this->get($path)->assertRedirect('/portal/password');
+        }
+        $this->post('/portal/profile')->assertRedirect('/portal/password');
+        $this->postJson('/portal/dues/1/receipt')->assertForbidden();
+        $this->from('/portal/password')->post('/portal/password', [
+            'password' => $issued['password'],
+            'password_confirmation' => $issued['password'],
+        ])->assertSessionHasErrors('password');
+        $this->post('/portal/password', [
+            'password' => 'NewStudentPass123!',
+            'password_confirmation' => 'NewStudentPass123!',
         ])->assertRedirect('/portal');
 
         $this->get('/portal')
@@ -323,18 +356,18 @@ class PublicAndPortalTest extends TestCase
             ->assertDontSee('999.000');
 
         // Student session must not grant admin access.
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/admin')->assertForbidden();
 
-        // Student updates temporary password.
+        // Subsequent password changes still require the current password.
         $this->post('/portal/password', [
-            'current_password' => $issued['password'],
-            'password' => 'NewStudentPass123!',
-            'password_confirmation' => 'NewStudentPass123!',
-        ])->assertSessionHasNoErrors();
+            'password' => 'SecondStudentPass123!',
+            'password_confirmation' => 'SecondStudentPass123!',
+        ])->assertSessionHasErrors('current_password');
 
         $account = AdminStudentAccount::where('student_id', $student->id)->sole();
         $this->assertFalse($account->must_change_password);
         $this->assertTrue(Hash::check('NewStudentPass123!', $account->password));
+        $this->get('/portal')->assertOk();
 
         // Inactive student cannot access portal.
         $student->update(['status' => 'inactive']);
@@ -464,7 +497,9 @@ class PublicAndPortalTest extends TestCase
             'title' => 'Siswa Lain',
             'status' => 'unpaid',
             'amount' => 250000,
+            'payload' => ['payment_receipt' => 'payment-receipts/private-other-student.pdf'],
         ]);
+        Storage::disk('local')->put('payment-receipts/private-other-student.pdf', 'Private receipt fixture');
 
         AdminRecord::create([
             'section' => 'attendances',
@@ -486,6 +521,10 @@ class PublicAndPortalTest extends TestCase
         $this->post('/login', [
             'login' => $issued['username'],
             'password' => $issued['password'],
+        ])->assertRedirect('/portal/password');
+        $this->post('/portal/password', [
+            'password' => 'ProfileStudentPass123!',
+            'password_confirmation' => 'ProfileStudentPass123!',
         ])->assertRedirect('/portal');
 
         $this->get('/portal')
@@ -523,6 +562,7 @@ class PublicAndPortalTest extends TestCase
         $this->get('/portal/photo')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
 
         // Monthly dues receipt upload (own due succeeds, other student's due returns 404)
+        $this->get("/portal/dues/{$otherDue->id}/receipt")->assertNotFound();
         $this->post("/portal/dues/{$otherDue->id}/receipt", [
             'payment_method' => 'Transfer Bank BRI',
             'receipt' => UploadedFile::fake()->image('proof.jpg'),

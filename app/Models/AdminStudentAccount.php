@@ -16,6 +16,11 @@ class AdminStudentAccount extends Authenticatable
     protected $hidden = ['password', 'student_id_section'];
     protected $casts = ['password' => 'hashed', 'must_change_password' => 'boolean'];
 
+    public function sessionPasswordFingerprint(): string
+    {
+        return hash_hmac('sha256', $this->getAuthPassword(), config('app.key'));
+    }
+
     public function student()
     {
         return $this->belongsTo(AdminRecord::class, 'student_id');

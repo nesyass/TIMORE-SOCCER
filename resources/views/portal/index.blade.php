@@ -10,12 +10,13 @@
         : null;
     $unpaidActionCount = $unpaidDues->count();
     $portalTabs = [
-        ['id' => 'dashboard', 'label' => 'Dashboard'],
-        ['id' => 'profil', 'label' => 'Profil Siswa'],
-        ['id' => 'jadwal', 'label' => 'Jadwal Latihan'],
-        ['id' => 'pembayaran', 'label' => 'Pembayaran Bulanan', 'badge' => $unpaidActionCount > 0 ? $unpaidActionCount : null],
-        ['id' => 'absensi', 'label' => 'Absensi Latihan'],
+        ['id' => 'dashboard', 'label' => 'Dashboard', 'compact' => 'Beranda'],
+        ['id' => 'profil', 'label' => 'Profil Siswa', 'compact' => 'Profil'],
+        ['id' => 'jadwal', 'label' => 'Jadwal Latihan', 'compact' => 'Jadwal'],
+        ['id' => 'pembayaran', 'label' => 'Pembayaran Bulanan', 'compact' => 'Iuran', 'badge' => $unpaidActionCount > 0 ? $unpaidActionCount : null],
+        ['id' => 'absensi', 'label' => 'Absensi Latihan', 'compact' => 'Absensi'],
     ];
+    $pageTitle = collect($portalTabs)->firstWhere('id', $activeTab)['label'];
 @endphp
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
@@ -25,122 +26,50 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Portal Siswa - Timore Soccer School</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @include('partials.timore-fonts')
 
     @include('partials.site-theme')
     <script src="{{ asset('assets/site/js/profile-photo.js') }}" defer></script>
-    <style>
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-    </style>
+    <link rel="stylesheet" href="{{ asset('assets/site/css/portal.css') }}">
 </head>
-<body class="bg-dark-bg text-white font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-gold selection:text-black">
+<body class="portal-shell bg-dark-bg text-white font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-gold selection:text-black">
 
-    <!-- Top Header -->
-    <header class="sticky top-0 z-40 bg-dark-bg/95 backdrop-blur-md border-b border-dark-border/70">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
-            <a href="{{ route('home') }}" class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shrink-0 overflow-hidden">
-                    <img src="{{ asset('assets/admin/images/timore-crest.png') }}" alt="Logo Timore Soccer School" class="w-full h-full object-contain">
-                </div>
-                <div class="leading-tight min-w-0">
-                    <span class="block font-display font-extrabold text-base sm:text-lg tracking-wide text-white uppercase truncate">TIMORE SOCCER SCHOOL</span>
-                    <span class="hidden sm:block text-[10px] font-semibold tracking-[0.12em] text-gold uppercase truncate">PORTAL SISWA &amp; WALI</span>
-                </div>
-            </a>
+    <a class="portal-skip" href="#portal-content">Lewati ke konten</a>
 
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                <div class="hidden lg:flex items-center gap-2.5 bg-dark-card border border-dark-border rounded-lg px-3 py-1.5">
-                    @if ($hasPhoto)
-                        <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-6 h-6 rounded-full object-cover object-top">
-                    @else
-                        <span class="w-6 h-6 rounded-full bg-gold/20 text-gold text-[10px] font-bold flex items-center justify-center">{{ $initials }}</span>
-                    @endif
-                    <div class="leading-tight">
-                        <span class="block text-xs font-semibold text-white">{{ $student->title }}</span>
-                        <span class="block text-[10px] text-gold font-medium">{{ $ageGroup ?? 'Umum' }} &bull; {{ $account->username }}</span>
-                    </div>
-                </div>
+    <header class="portal-header sticky top-0 z-40">
+        <a href="{{ route('home') }}" class="portal-brand" aria-label="Timore Soccer School, halaman utama">
+            <img src="{{ asset('assets/admin/images/timore-crest.png') }}" alt="" width="40" height="40">
+            <span class="portal-brand-label">
+                <strong>Timore Soccer School</strong>
+                <small>Portal siswa dan wali</small>
+            </span>
+        </a>
+        <div class="portal-header-inner">
+            <h1 id="portal-page-title" class="portal-page-title" tabindex="-1">{{ $pageTitle }}</h1>
+            <div class="portal-header-actions">
                 @include('partials.site-theme-toggle')
-                <button type="button" id="portalMobileMenuBtn" aria-label="Buka menu portal" aria-expanded="false" aria-controls="portalMobileMenu" class="site-button site-button--icon lg:hidden">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
+                <form method="POST" action="{{ route('logout') }}" class="lg:hidden">
+                    @csrf
+                    <button type="submit" class="site-button site-button--quiet">Keluar</button>
+                </form>
             </div>
         </div>
     </header>
 
-    <!-- Mobile Slide-Over Side Drawer Backdrop -->
-    <div id="portalMobileBackdrop" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm opacity-0 pointer-events-none transition-opacity duration-300 lg:hidden" aria-hidden="true"></div>
-
-    <!-- Mobile Slide-Over Side Drawer -->
-    <aside id="portalMobileMenu" aria-label="Menu Navigasi Portal" class="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] bg-dark-surface border-l border-dark-border shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col lg:hidden">
-        <div class="h-16 px-4 border-b border-dark-border flex items-center justify-between gap-3 shrink-0">
-            <span class="font-display font-extrabold text-base tracking-wider text-white uppercase">MENU PORTAL SISWA</span>
-            <button type="button" id="portalMobileCloseBtn" aria-label="Tutup menu portal" class="site-button site-button--icon">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </div>
-
-        <div class="p-4 border-b border-dark-border/60 shrink-0">
-            <div class="flex items-center gap-3">
-                @if ($hasPhoto)
-                    <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-10 h-10 rounded-full object-cover object-top border border-gold/40 shrink-0">
-                @else
-                    <span class="w-10 h-10 rounded-full bg-gold/20 text-gold text-xs font-bold flex items-center justify-center shrink-0">{{ $initials }}</span>
-                @endif
-                <div class="min-w-0">
-                    <p class="text-xs font-bold text-white truncate">{{ $student->title }}</p>
-                    <p class="text-[11px] text-gold font-medium truncate">{{ $ageGroup ?? 'Umum' }} &bull; {{ $account->username }}</p>
-                </div>
-            </div>
-        </div>
-
-        <nav class="flex-1 overflow-y-auto p-4 space-y-2">
-            @foreach ($portalTabs as $tabItem)
-                @php $isCurrent = $activeTab === $tabItem['id']; @endphp
-                <a
-                    href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
-                    data-tab-link="{{ $tabItem['id'] }}"
-                    class="site-button site-button--tab w-full" @if($isCurrent) aria-current="page" @endif
-                >
-                    <span>{{ $tabItem['label'] }}</span>
-                    @if (!empty($tabItem['badge']))
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold site-tab-badge">
-                            {{ $tabItem['badge'] }}
-                        </span>
-                    @endif
-                </a>
-            @endforeach
-        </nav>
-
-        <div class="p-4 border-t border-dark-border/70 shrink-0">
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="site-button w-full">
-                    Keluar dari Akun
-                </button>
-            </form>
-        </div>
-    </aside>
-
     <div class="flex-1 flex flex-col lg:flex-row">
-        <!-- Desktop Portal Feature Sidebar Navigation -->
-        <aside aria-label="Menu Portal Siswa" class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] bg-dark-surface/80 border-r border-dark-border/60">
-            <nav class="flex-1 overflow-y-auto px-3.5 py-5 space-y-1.5" aria-label="Menu Portal Siswa">
+        <!-- Portal navigation -->
+        <aside aria-label="Menu Portal Siswa" class="portal-sidebar">
+            <nav class="portal-nav" aria-label="Navigasi utama">
                 @foreach ($portalTabs as $tabItem)
                     @php $isCurrent = $activeTab === $tabItem['id']; @endphp
                     <a
                         href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
                         data-tab-link="{{ $tabItem['id'] }}"
-                        class="site-button site-button--tab w-full justify-between" @if($isCurrent) aria-current="page" @endif
+                        data-tab-title="{{ $tabItem['label'] }}"
+                        aria-label="{{ $tabItem['label'].(!empty($tabItem['badge']) ? ', '.$tabItem['badge'].' tagihan' : '') }}"
+                        class="portal-nav-link" @if($isCurrent) aria-current="page" @endif
                     >
-                        <span class="flex items-center gap-2.5 min-w-0">
+                        <span class="portal-nav-item">
                             @switch($tabItem['id'])
                                 @case('dashboard')
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -158,10 +87,11 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                                     @break
                             @endswitch
-                            <span class="truncate">{{ $tabItem['label'] }}</span>
+                            <span class="portal-nav-label">{{ $tabItem['label'] }}</span>
+                            <span class="portal-nav-label-mobile" aria-hidden="true">{{ $tabItem['compact'] }}</span>
                         </span>
                         @if (!empty($tabItem['badge']))
-                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold site-tab-badge">
+                            <span class="portal-nav-badge" aria-hidden="true">
                                 {{ $tabItem['badge'] }}
                             </span>
                         @endif
@@ -169,7 +99,7 @@
                 @endforeach
             </nav>
 
-            <div class="p-4 border-t border-dark-border/60 shrink-0">
+            <div class="portal-sidebar-footer">
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="site-button w-full">
@@ -180,7 +110,7 @@
         </aside>
 
         <div class="flex-1 min-w-0 flex flex-col">
-    <main class="w-full flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
+    <main id="portal-content" class="portal-main w-full flex-1 min-w-0" tabindex="-1">
 
         @if (session('success'))
             <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs sm:text-sm text-emerald-400">
@@ -196,45 +126,6 @@
                     @endforeach
                 </ul>
             </div>
-        @endif
-
-        <!-- Password Update Banner -->
-        @if ($account->must_change_password)
-            <section class="bg-amber-500/10 border border-gold/40 rounded-2xl p-5 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h2 class="font-display font-extrabold text-xl tracking-wide text-gold uppercase">
-                            GANTI KATA SANDI SEMENTARA
-                        </h2>
-                        <p class="text-xs sm:text-sm text-gray-300 mt-1">
-                            Anda masih menggunakan kata sandi sementara dari admin. Demi keamanan akun, segera buat kata sandi baru minimal 8 karakter.
-                        </p>
-                    </div>
-                    <button type="button" data-switch-tab="profil" class="site-button site-button--primary whitespace-nowrap shrink-0">
-                        Buka Pengaturan Sandi
-                    </button>
-                </div>
-                <form method="POST" action="{{ route('portal.password') }}" class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                    @csrf
-                    <div>
-                        <label for="banner_current_password" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Kata Sandi Saat Ini</label>
-                        <input id="banner_current_password" type="password" name="current_password" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gold">
-                    </div>
-                    <div>
-                        <label for="banner_password" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Kata Sandi Baru</label>
-                        <input id="banner_password" type="password" name="password" required minlength="8" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gold">
-                    </div>
-                    <div>
-                        <label for="banner_password_confirmation" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Konfirmasi Sandi Baru</label>
-                        <input id="banner_password_confirmation" type="password" name="password_confirmation" required minlength="8" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gold">
-                    </div>
-                    <div class="sm:col-span-3 flex justify-end">
-                        <button type="submit" class="site-button site-button--primary">
-                            Simpan Kata Sandi Baru
-                        </button>
-                    </div>
-                </form>
-            </section>
         @endif
 
 <!-- =========================================================
@@ -261,12 +152,10 @@
                     <a href="{{ route('portal.index', ['tab' => 'pembayaran']) }}" class="text-sm font-semibold text-gold hover:underline">Lihat pembayaran</a>
                 </section>
             @endif
-            <!-- Greeting & Identity Card -->
-            <section class="relative overflow-hidden bg-dark-surface border border-dark-border rounded-2xl p-6 sm:p-8 shadow-xl">
-                <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-gold/5 blur-3xl"></div>
-
-                <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                    <div class="flex items-center gap-4 sm:gap-5">
+            <section class="portal-overview" aria-labelledby="portal-student-name">
+                <div class="portal-overview-pitch" aria-hidden="true"><span></span></div>
+                <div class="portal-overview-inner">
+                    <div class="portal-overview-identity">
                         <button type="button" data-profile-photo-open title="Unggah atau ubah foto profil" aria-label="Unggah atau ubah foto profil" class="site-photo-action relative group shrink-0 cursor-pointer">
                             @if ($hasPhoto)
                                 <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover object-top border-2 border-gold/40 group-hover:border-gold bg-dark-card transition">
@@ -281,274 +170,194 @@
                         </button>
 
                         <div class="min-w-0">
-                            <div class="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold tracking-wider px-3 py-1 rounded-full mb-2">
-                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                                <span>KEANGGOTAAN AKTIF</span>
-                            </div>
-                            <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase leading-none">
+                            <h2 id="portal-student-name" class="portal-student-name">
                                 {{ $student->title }}
-                            </h1>
-                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-gray-400 mt-2">
-                                <span class="px-2 py-0.5 rounded bg-dark-card border border-dark-border text-gold font-mono text-xs font-semibold">
+                            </h2>
+                            <div class="portal-student-meta">
+                                <span>
                                     {{ $account->username }}
                                 </span>
-                                @if ($ageGroup)
-                                    <span>&bull;</span>
-                                    <span class="text-white font-semibold">{{ $ageGroup }}</span>
-                                @endif
                                 @if ($student->date)
-                                    <span>&bull;</span>
                                     <span>Bergabung {{ $student->date->locale('id')->translatedFormat('d M Y') }}</span>
                                 @endif
                             </div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0">
-                        <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] text-gray-400">Kelompok</span>
-                                <span class="w-6 h-6 rounded-lg bg-gold/10 text-gold flex items-center justify-center">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                </span>
-                            </div>
-                            <strong class="block font-display text-2xl text-gold mt-1.5 leading-none">{{ $ageGroup ?: ($student->subtitle ?: 'Umum') }}</strong>
+                    <dl class="portal-overview-stats">
+                        <div>
+                            <dt>Kelompok</dt>
+                            <dd>{{ $ageGroup ?: ($student->subtitle ?: 'Umum') }}</dd>
                         </div>
-
-                        <div class="bg-dark-card border {{ $unpaidActionCount > 0 ? 'border-amber-500/40' : 'border-dark-border' }} hover:border-gold/40 rounded-xl px-4 py-3.5 transition">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] text-gray-400">Tagihan Aktif</span>
-                                <span class="w-6 h-6 rounded-lg {{ $unpaidActionCount > 0 ? 'bg-amber-500/15 text-gold' : 'bg-dark-input text-gray-400' }} flex items-center justify-center">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                                </span>
-                            </div>
-                            <strong class="block font-display text-2xl {{ $unpaidActionCount > 0 ? 'text-gold' : 'text-white' }} mt-1.5 leading-none">{{ $unpaidActionCount }}</strong>
+                        <div>
+                            <dt>Tagihan aktif</dt>
+                            <dd>{{ $unpaidActionCount }}</dd>
                         </div>
-
-                        <div class="bg-dark-card border border-dark-border hover:border-emerald-500/40 rounded-xl px-4 py-3.5 transition">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] text-gray-400">Hadir Latihan</span>
-                                <span class="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                </span>
-                            </div>
-                            <strong class="block font-display text-2xl text-emerald-400 mt-1.5 leading-none">{{ $attendanceSummary['present'] }}</strong>
+                        <div>
+                            <dt>Hadir latihan</dt>
+                            <dd>{{ $attendanceSummary['present'] }}</dd>
                         </div>
-
-                    </div>
+                    </dl>
                 </div>
             </section>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <!-- Left Column: Schedules & Quick Links -->
-                <div class="lg:col-span-7 space-y-6">
-                    <!-- Jadwal Latihan Sesuai Umur -->
-                    <section class="bg-dark-surface border border-dark-border rounded-2xl p-6">
-                        <div class="flex flex-wrap items-start sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-dark-border/70">
-                            <div class="flex items-start gap-3">
-                                <span class="w-10 h-10 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0 mt-0.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                </span>
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
-                                            JADWAL LATIHAN SAYA (WIT)
-                                        </h2>
-                                        @if ($ageGroup)
-                                            <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded">
-                                                {{ $ageGroup }}
-                                            </span>
-                                        @endif
-                                    </div>
-                                    <p class="text-xs text-gray-400 mt-1.5">
-                                        {{ $ageGroup ? "Menampilkan jadwal latihan rutin khusus kelompok usia {$ageGroup}." : 'Jadwal latihan rutin Timore Soccer School.' }}
+            <div class="portal-dashboard-grid">
+                <section class="portal-panel portal-dashboard-section">
+                    <div class="flex flex-wrap items-start sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-dark-border/70">
+                        <div class="flex items-start gap-3">
+                            <span class="w-10 h-10 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0 mt-0.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            </span>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
+                                        Jadwal latihan
+                                    </h2>
+                                    @if ($ageGroup)
+                                        <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded">
+                                            {{ $ageGroup }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <p class="text-xs text-gray-400 mt-1.5">
+                                    Waktu latihan ditampilkan dalam WIT.
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" data-switch-tab="jadwal" class="site-button shrink-0">
+                            Lihat jadwal
+                        </button>
+                    </div>
+
+                    @if ($matchingScheduleChanges->isNotEmpty())
+                        <div class="mb-4 rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-2">
+                            <p class="text-[11px] font-bold tracking-wider text-gold uppercase">Penyesuaian Jadwal Kelompok {{ $ageGroup ?? 'Anda' }}</p>
+                            @foreach ($matchingScheduleChanges as $change)
+                                <div class="text-xs text-gray-200 flex items-center justify-between gap-3">
+                                    <span><strong class="text-white">{{ $change->title }}</strong> &mdash; {{ $change->subtitle }}</span>
+                                    <span class="text-gold shrink-0">{{ $change->date?->locale('id')->translatedFormat('d M Y') }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="space-y-3">
+                        @forelse ($matchingSchedules as $schedule)
+                            @php $slot = $schedule->scheduleSlot(); @endphp
+                            <div class="portal-activity-row portal-schedule-row">
+                                @if ($cover = $schedule->publicCoverUrl())
+                                    <img class="portal-schedule-photo" src="{{ $cover }}" alt="" width="64" height="52" loading="lazy" decoding="async">
+                                @endif
+                                <div class="min-w-0">
+                                    <h3 class="font-semibold text-sm text-white break-words">{{ $schedule->title }}</h3>
+                                    <p class="text-xs text-gold mt-1 flex items-center gap-1.5">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                        <span>{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</span>
                                     </p>
                                 </div>
                             </div>
-                            <button type="button" data-switch-tab="jadwal" class="site-button shrink-0">
-                                Semua Jadwal &rarr;
-                            </button>
-                        </div>
-
-                        @if ($matchingScheduleChanges->isNotEmpty())
-                            <div class="mb-4 rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-2">
-                                <p class="text-[11px] font-bold tracking-wider text-gold uppercase">Penyesuaian Jadwal Kelompok {{ $ageGroup ?? 'Anda' }}</p>
-                                @foreach ($matchingScheduleChanges as $change)
-                                    <div class="text-xs text-gray-200 flex items-center justify-between gap-3">
-                                        <span><strong class="text-white">{{ $change->title }}</strong> &mdash; {{ $change->subtitle }}</span>
-                                        <span class="text-gold shrink-0">{{ $change->date?->locale('id')->translatedFormat('d M Y') }}</span>
-                                    </div>
-                                @endforeach
+                        @empty
+                            <div class="portal-empty">
+                                <x-admin.icon name="calendar" />
+                                <p>{{ $ageGroup ? "Belum ada jadwal latihan untuk {$ageGroup}." : 'Belum ada jadwal latihan.' }}</p>
                             </div>
-                        @endif
+                        @endforelse
+                    </div>
+                </section>
 
-                        <div class="space-y-3">
-                            @forelse ($matchingSchedules as $schedule)
-                                <div class="group relative bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl p-4 pl-5 flex items-center justify-between gap-4 transition">
-                                    <span class="absolute left-0 top-3 bottom-3 w-1 rounded-r bg-gold/60 group-hover:bg-gold transition"></span>
-                                    <div class="min-w-0">
-                                        <h3 class="font-bold text-sm text-white group-hover:text-gold transition truncate">{{ $schedule->title }}</h3>
-                                        @php $slot = $schedule->scheduleSlot(); @endphp
-                                        <p class="text-xs text-gold mt-1 flex items-center gap-1.5">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                            <span>{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</span>
-                                        </p>
-                                    </div>
-                                    <span class="bg-gold/10 border border-gold/30 text-gold text-[10px] font-bold uppercase px-2.5 py-1 rounded shrink-0">
-                                        {{ $ageGroup ?: 'Rutin' }}
-                                    </span>
-                                </div>
-                            @empty
-                                <div class="bg-dark-card/60 border border-dashed border-dark-border rounded-xl p-5 text-center">
-                                    <p class="text-xs text-gray-400">Belum ada jadwal khusus kelompok {{ $ageGroup }} yang tercatat.</p>
-                                </div>
-                            @endforelse
-                        </div>
-                    </section>
-
-                    <!-- Akses Cepat Fitur Portal -->
-                    <section class="bg-dark-surface border border-dark-border rounded-2xl p-6">
-                        <div class="mb-4">
-                            <h2 class="font-display font-extrabold text-xl tracking-wide text-white uppercase leading-none">
-                                AKSES CEPAT PORTAL
+                <section class="portal-panel portal-dashboard-section">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-dark-border/70">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-9 h-9 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                            </span>
+                            <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
+                                Status pembayaran
                             </h2>
                         </div>
+                        <button type="button" data-switch-tab="pembayaran" class="site-button shrink-0">
+                            Lihat iuran
+                        </button>
+                    </div>
 
-                        <div class="grid gap-3">
-                            <button type="button" data-switch-tab="profil" class="site-button site-button--card group">
-                                <span class="w-8 h-8 rounded-lg bg-gold/10 border border-gold/30 text-gold flex items-center justify-center mb-2.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                </span>
-                                <span class="block text-xs font-bold text-white group-hover:text-gold transition">Profil &amp; Foto</span>
-                                <span class="block text-[11px] text-gray-400 mt-0.5">Kelola biodata siswa</span>
-                            </button>
-                        </div>
-                    </section>
-                </div>
-
-                <!-- Right Column: Payment Status, Attendance Snapshot -->
-                <div class="lg:col-span-5 space-y-6">
-                    <!-- Status Pembayaran Bulanan -->
-                    <section class="bg-dark-surface border border-dark-border rounded-2xl p-6">
-                        <div class="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-dark-border/70">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-9 h-9 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                                </span>
-                                <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
-                                    STATUS PEMBAYARAN
-                                </h2>
-                            </div>
-                            <button type="button" data-switch-tab="pembayaran" class="site-button shrink-0">
-                                Kelola Tagihan &rarr;
-                            </button>
-                        </div>
-
-                        <div class="space-y-2.5">
-                            @forelse ($dues->take(5) as $due)
-                                <div class="bg-dark-card border border-dark-border rounded-xl p-3.5 flex items-center justify-between gap-3">
-                                    <div>
-                                        <p class="text-xs font-semibold text-white">
-                                            {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? $due->date?->locale('id')->translatedFormat('F Y') ?? 'Periode Iuran' }}
-                                        </p>
-                                        <p class="text-[11px] text-gray-400 mt-0.5">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</p>
-                                    </div>
-                                    @if ($due->status === 'paid')
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                            <span>Lunas</span>
-                                        </span>
-                                    @elseif ($due->status === 'waived')
-                                        <span class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Dibebaskan</span>
-                                    @elseif ($reviewStatus($due) === 'rejected')
-                                        <button type="button" data-switch-tab="pembayaran" class="site-button site-button--issue">Pembayaran gagal</button>
-                                    @elseif ($reviewStatus($due) === 'pending')
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 border border-sky-500/30 text-sky-300">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
-                                            <span>Menunggu Verifikasi</span>
-                                        </span>
-                                    @else
-                                        <button type="button" data-switch-tab="pembayaran" class="site-button">
-                                            Unggah Bukti &rarr;
-                                        </button>
-                                    @endif
+                    <div class="space-y-2.5">
+                        @forelse ($dues->take(5) as $due)
+                            <div class="portal-activity-row flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-semibold text-white">
+                                        {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? $due->date?->locale('id')->translatedFormat('F Y') ?? 'Periode Iuran' }}
+                                    </p>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</p>
                                 </div>
-                            @empty
-                                <div class="bg-dark-card/60 border border-dashed border-dark-border rounded-xl p-4 text-center">
-                                    <p class="text-xs text-gray-400">Belum ada tagihan iuran tercatat.</p>
+                                @if ($due->status === 'paid')
+                                    <span class="portal-payment-status text-emerald-400"><x-admin.icon name="check" /> Lunas</span>
+                                @elseif ($due->status === 'waived')
+                                    <span class="portal-payment-status text-sky-300">Dibebaskan</span>
+                                @elseif ($reviewStatus($due) === 'rejected')
+                                    <button type="button" data-switch-tab="pembayaran" class="site-button site-button--issue">Pembayaran gagal</button>
+                                @elseif ($reviewStatus($due) === 'pending')
+                                    <span class="portal-payment-status text-sky-300"><x-admin.icon name="clock" /> Menunggu verifikasi</span>
+                                @else
+                                    <button type="button" data-switch-tab="pembayaran" class="site-button">
+                                        Unggah Bukti &rarr;
+                                    </button>
+                                @endif
+                            </div>
+                        @empty
+                            <div class="portal-empty">
+                                <x-admin.icon name="wallet" />
+                                <p>Belum ada tagihan iuran tercatat.</p>
+                            </div>
+                        @endforelse
+                    </div>
+                </section>
+
+                <section class="portal-panel portal-dashboard-section portal-attendance-band">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-dark-border/70">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                            </span>
+                            <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
+                                Kehadiran latihan
+                            </h2>
+                        </div>
+                        <button type="button" data-switch-tab="absensi" class="site-button shrink-0">
+                            Lihat absensi
+                        </button>
+                    </div>
+
+                    <div class="portal-attendance-content">
+                        <div class="portal-attendance-rate">
+                            @if ($attendanceRate !== null)
+                                <div class="portal-attendance-caption">
+                                    <span>{{ $attendanceSummary['present'] }} dari {{ $attendanceSummary['total'] }} sesi dihadiri</span>
+                                    <strong>{{ $attendanceRate }}%</strong>
                                 </div>
-                            @endforelse
+                                <div class="portal-attendance-track" role="progressbar" aria-label="Tingkat kehadiran"
+                                    aria-valuenow="{{ $attendanceRate }}" aria-valuemin="0" aria-valuemax="100">
+                                    <span style="width: {{ $attendanceRate }}%"></span>
+                                </div>
+                            @else
+                                <p class="portal-row-meta">Belum ada sesi latihan yang dicatat.</p>
+                            @endif
                         </div>
-                    </section>
-
-                    <!-- Rekap Absensi Latihan -->
-                    <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-4">
-                        <div class="flex items-center justify-between gap-3 pb-4 border-b border-dark-border/70">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                                </span>
-                                <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
-                                    ABSENSI LATIHAN
-                                </h2>
-                            </div>
-                            <button type="button" data-switch-tab="absensi" class="site-button shrink-0">
-                                Detail Absensi &rarr;
-                            </button>
-                        </div>
-
-                        <div class="bg-dark-card border border-dark-border rounded-xl px-4 py-3">
-                            <div class="flex items-center justify-between text-[11px] mb-1.5">
-                                <span class="text-gray-400">Tingkat Kehadiran ({{ $attendanceSummary['total'] }} Sesi)</span>
-                                <span class="font-bold {{ $attendanceRate !== null ? 'text-emerald-400' : 'text-gray-400' }}">
-                                    {{ $attendanceRate !== null ? $attendanceRate.'%' : '0%' }}
-                                </span>
-                            </div>
-                            <div class="w-full h-1.5 bg-dark-input rounded-full overflow-hidden">
-                                <div class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: {{ $attendanceRate ?? 0 }}%"></div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2.5 text-center">
-                            <div class="bg-dark-card border border-emerald-500/30 rounded-xl p-3">
-                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-emerald-400">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                    <span>Hadir</span>
-                                </span>
-                                <strong class="block font-display text-2xl text-emerald-400 mt-0.5">{{ $attendanceSummary['present'] }}</strong>
-                            </div>
-                            <div class="bg-dark-card border border-gold/30 rounded-xl p-3">
-                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-gold">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-gold"></span>
-                                    <span>Izin</span>
-                                </span>
-                                <strong class="block font-display text-2xl text-gold mt-0.5">{{ $attendanceSummary['excused'] }}</strong>
-                            </div>
-                            <div class="bg-dark-card border border-sky-500/30 rounded-xl p-3">
-                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-sky-300">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
-                                    <span>Sakit</span>
-                                </span>
-                                <strong class="block font-display text-2xl text-sky-300 mt-0.5">{{ $attendanceSummary['sick'] }}</strong>
-                            </div>
-                            <div class="bg-dark-card border border-red-500/30 rounded-xl p-3">
-                                <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-red-400">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
-                                    <span>Alpa</span>
-                                </span>
-                                <strong class="block font-display text-2xl text-red-400 mt-0.5">{{ $attendanceSummary['absent'] }}</strong>
-                            </div>
-                        </div>
-                    </section>
-                </div>
+                        <dl class="portal-attendance-counts">
+                            <div><dt>Hadir</dt><dd>{{ $attendanceSummary['present'] }}</dd></div>
+                            <div><dt>Izin</dt><dd>{{ $attendanceSummary['excused'] }}</dd></div>
+                            <div><dt>Sakit</dt><dd>{{ $attendanceSummary['sick'] }}</dd></div>
+                            <div><dt>Alpa</dt><dd>{{ $attendanceSummary['absent'] }}</dd></div>
+                        </dl>
+                    </div>
+                </section>
             </div>
         </div>
 
         <!-- =========================================================
              TAB 2: PROFIL SISWA
         ========================================================== -->
-        <div data-tab-panel="profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <section class="lg:col-span-5 bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-5">
+        <div data-tab-panel="profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <section class="xl:col-span-5 portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-5">
                 <div class="flex items-center gap-4">
                     <button type="button" data-profile-photo-open aria-label="Unggah atau ubah foto profil" class="site-photo-action relative block shrink-0 cursor-pointer group">
                             @if ($hasPhoto)
@@ -602,9 +411,9 @@
                 </dl>
             </section>
 
-            <div class="lg:col-span-7 space-y-6">
+            <div class="min-w-0 xl:col-span-7 space-y-5">
                 <!-- Update Profil & Foto -->
-                <section class="bg-dark-surface border border-dark-border rounded-2xl p-5 sm:p-6">
+                <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl">
                     <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mb-1">
                         PERBARUI DATA &amp; FOTO SISWA
                     </h2>
@@ -642,7 +451,7 @@
                 </section>
 
                 <!-- Ganti Kata Sandi -->
-                <section class="bg-dark-surface border border-dark-border rounded-2xl p-5 sm:p-6">
+                <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl">
                     <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mb-1">
                         KEAMANAN KATA SANDI
                     </h2>
@@ -675,7 +484,7 @@
              TAB 3: JADWAL LATIHAN SESUAI KELOMPOK USIA
         ========================================================== -->
         <div data-tab-panel="jadwal" data-live="portal-jadwal" class="{{ $activeTab === 'jadwal' ? '' : 'hidden' }} space-y-6">
-            <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-5">
+            <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <div class="flex items-center gap-2.5">
@@ -769,7 +578,7 @@
             </section>
 
             <!-- Tagihan Aktif -->
-            <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-4">
+            <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
@@ -887,7 +696,7 @@
             </section>
 
             <!-- Riwayat Pembayaran (dalam Tab Pembayaran Bulanan) -->
-            <section id="riwayat-pembayaran" class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-4">
+            <section id="riwayat-pembayaran" class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-4">
                 <div>
                     <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
                         RIWAYAT PEMBAYARAN
@@ -1040,7 +849,7 @@
         </div>
 
         <!-- =========================================================
-             TAB 5: ABSENSI LATIHAN
+             TAB 5: Kehadiran latihan
         ========================================================== -->
         <div data-tab-panel="absensi" data-live="portal-absensi" class="{{ $activeTab === 'absensi' ? '' : 'hidden' }} space-y-6">
             <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -1069,11 +878,11 @@
                 </div>
             </section>
 
-            <section class="bg-dark-surface border border-dark-border rounded-2xl p-6 space-y-4">
+            <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                            REKAP ABSENSI LATIHAN
+                            REKAP Kehadiran latihan
                         </h2>
                         <p class="text-xs text-gray-400 mt-0.5">Catatan kehadiran sesi latihan oleh pelatih &amp; admin Timore Soccer School.</p>
                     </div>
@@ -1131,91 +940,43 @@
         document.addEventListener('DOMContentLoaded', function () {
             const tabLinks = document.querySelectorAll('[data-tab-link]');
             const tabPanels = document.querySelectorAll('[data-tab-panel]');
-            const mobileMenuBtn = document.getElementById('portalMobileMenuBtn');
-            const mobileMenu = document.getElementById('portalMobileMenu');
-            const mobileBackdrop = document.getElementById('portalMobileBackdrop');
-            const mobileCloseBtn = document.getElementById('portalMobileCloseBtn');
+            const title = document.getElementById('portal-page-title');
+            const tabs = new Map(Array.from(tabLinks, link => [link.dataset.tabLink, link]));
+            const currentTab = () => {
+                const tab = new URL(window.location.href).searchParams.get('tab');
+                return tab === 'riwayat' ? 'pembayaran' : tabs.has(tab) ? tab : 'dashboard';
+            };
 
-            function openMobileMenu() {
-                if (!mobileMenu || !mobileMenuBtn) return;
-                mobileMenu.classList.remove('translate-x-full');
-                mobileMenu.classList.add('translate-x-0');
-                if (mobileBackdrop) {
-                    mobileBackdrop.classList.remove('opacity-0', 'pointer-events-none');
-                    mobileBackdrop.classList.add('opacity-100');
-                }
-                document.body.classList.add('overflow-hidden');
-                mobileMenuBtn.setAttribute('aria-expanded', 'true');
-            }
+            function activateTab(tabId, updateHistory) {
+                const link = tabs.get(tabId);
+                if (!link) return;
 
-            function closeMobileMenu() {
-                if (!mobileMenu || !mobileMenuBtn) return;
-                mobileMenu.classList.add('translate-x-full');
-                mobileMenu.classList.remove('translate-x-0');
-                if (mobileBackdrop) {
-                    mobileBackdrop.classList.add('opacity-0', 'pointer-events-none');
-                    mobileBackdrop.classList.remove('opacity-100');
-                }
-                document.body.classList.remove('overflow-hidden');
-                mobileMenuBtn.setAttribute('aria-expanded', 'false');
-            }
-
-            if (mobileMenuBtn && mobileMenu) {
-                mobileMenuBtn.addEventListener('click', function () {
-                    const isClosed = mobileMenu.classList.contains('translate-x-full');
-                    if (isClosed) {
-                        openMobileMenu();
-                    } else {
-                        closeMobileMenu();
-                    }
-                });
-            }
-
-            if (mobileCloseBtn) {
-                mobileCloseBtn.addEventListener('click', closeMobileMenu);
-            }
-            if (mobileBackdrop) {
-                mobileBackdrop.addEventListener('click', closeMobileMenu);
-            }
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') {
-                    closeMobileMenu();
-                }
-            });
-
-            function activateTab(tabId) {
                 tabPanels.forEach(panel => {
-                    panel.classList.toggle('hidden', panel.getAttribute('data-tab-panel') !== tabId);
+                    panel.classList.toggle('hidden', panel.dataset.tabPanel !== tabId);
                 });
-
-                tabLinks.forEach(link => {
-                    const active = link.getAttribute('data-tab-link') === tabId;
-                    if (active) link.setAttribute('aria-current', 'page');
-                    else link.removeAttribute('aria-current');
+                tabLinks.forEach(tabLink => {
+                    if (tabLink === link) tabLink.setAttribute('aria-current', 'page');
+                    else tabLink.removeAttribute('aria-current');
                 });
-
-                closeMobileMenu();
-
-                const url = new URL(window.location.href);
-                url.searchParams.set('tab', tabId);
-                window.history.replaceState({}, '', url);
+                title.textContent = link.dataset.tabTitle;
+                if (updateHistory && currentTab() !== tabId) {
+                    window.history.pushState({}, '', link.href);
+                }
+                title.focus({ preventScroll: true });
+                window.scrollTo({ top: 0, behavior: 'instant' });
             }
 
-            tabLinks.forEach(link => {
-                link.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    activateTab(link.getAttribute('data-tab-link'));
-                });
+            document.addEventListener('click', function (event) {
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                const control = event.target.closest('[data-tab-link], [data-switch-tab]');
+                const tabId = control?.dataset.tabLink ?? control?.dataset.switchTab;
+                if (!tabs.has(tabId)) return;
+
+                event.preventDefault();
+                activateTab(tabId, true);
             });
 
-            // Delegated so buttons inside sections replaced by auto-update keep working.
-            document.addEventListener('click', function (e) {
-                const btn = e.target.closest('[data-switch-tab]');
-                if (!btn) return;
-                activateTab(btn.getAttribute('data-switch-tab'));
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            });
-
+            window.addEventListener('popstate', () => activateTab(currentTab(), false));
         });
     </script>
     @include('portal.profile-photo-editor')

@@ -13,6 +13,40 @@ use Illuminate\Support\Facades\DB;
 class StudentDuesBilling
 {
     public const DEFAULT_NOTICE = 'Tagihan SPP sudah terbit. Silakan cek nominal, jatuh tempo, dan cara pembayaran di menu Pembayaran.';
+
+    public static function syncPublishedCurrentMonth(?int $studentId = null): void
+    {
+        $today = today('Asia/Jayapura');
+        $month = $today->copy()->startOfMonth()->toDateString();
+        $publication = DB::table('dues_publications')->where('billing_month', $month)->first();
+        $settings = null;
+
+        if ($publication) {
+            if (!$publication->published_at || $publication->publish_on > $today->toDateString()) return;
+            $amount = $publication->amount;
+        } else {
+            $settings = DuesSetting::find(1);
+            $notices = DB::table('dues_notices')->where('published_at', '<=', now());
+            if (!(clone $notices)->where('billing_month', $month)->exists()) {
+                $period = $settings?->periodFor($today);
+                if (!$period || !$notices->where('billing_month', $period->toDateString())->exists()) return;
+                $month = $period->toDateString();
+            }
+        }
+
+        $missing = AdminRecord::where('section', 'students')->where('status', 'active')
+            ->when($studentId !== null, fn ($students) => $students->whereKey($studentId))
+            ->whereNotIn('records.id', self::bills()->where('billing_month', $month)->select('student_id'));
+        if (!$missing->exists()) return;
+
+        if (!$publication) {
+            $bill = self::bills()->where('billing_month', $month)->oldest('id')->first();
+            $amount = data_get($bill?->payload, 'base_amount') ?? $bill?->amount ?? $settings?->amount ?? DuesSetting::DEFAULT_AMOUNT;
+        }
+
+        self::issue(substr($month, 0, 7), $amount, $studentId, $settings, $publication?->publish_on);
+    }
+
     public static function publishReady(): void
     {
         DB::table('dues_publications')->whereNull('published_at')

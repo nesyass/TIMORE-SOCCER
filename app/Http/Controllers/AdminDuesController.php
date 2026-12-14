@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LiteralSearch;
+
 use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
 use App\Models\DuesSetting;
@@ -33,6 +35,9 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         }
 
         $start = $month.'-01';
+        if ($month === $current->format('Y-m')) {
+            StudentDuesBilling::syncPublishedCurrentMonth();
+        }
         $bills = StudentDuesBilling::bills()->where('records.billing_month', $start);
         $open = (clone $bills)->join('records as students', 'students.id', '=', 'records.student_id')
             ->where('records.status', 'unpaid')
@@ -76,7 +81,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         }
         $term = $request->query('q');
         if (is_string($term) && trim($term) !== '') {
-            $roster->where('records.title', 'like', '%'.trim($term).'%');
+            LiteralSearch::contains($roster, 'records.title', trim($term));
         }
 
         $dues = $roster->orderBy('records.title')->orderBy('records.id')->paginate(20)->withQueryString();

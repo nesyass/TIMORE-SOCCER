@@ -13,6 +13,7 @@ use App\Services\StudentClassHistory;
 use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use App\Support\UploadLimits;
+use App\Support\LiteralSearch;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -131,10 +132,11 @@ class AdminController extends \App\Http\Controllers\Controller
         if (is_string($term) && trim($term) !== '') {
             $term = trim($term);
             $query->where(function ($search) use ($section, $term, $studentClasses) {
-                $search->where('title', 'like', "%{$term}%")->orWhere('subtitle', 'like', "%{$term}%");
+                LiteralSearch::contains($search, 'title', $term);
+                LiteralSearch::contains($search, 'subtitle', $term, 'or');
                 if ($section === 'students') {
-                    $search->orWhere('payload->group', 'like', "%{$term}%")
-                        ->orWhereHas('account', fn ($account) => $account->where('username', 'like', "%{$term}%"));
+                    LiteralSearch::contains($search, 'payload->group', $term, 'or');
+                    $search->orWhereHas('account', fn ($account) => LiteralSearch::contains($account, 'username', $term));
                     $class = array_search(str_replace('-', '', strtoupper($term)), $studentClasses, true);
                     if ($class !== false) $search->orWhereIn('payload->group', [$class, $studentClasses[$class]]);
                 }
@@ -414,6 +416,9 @@ class AdminController extends \App\Http\Controllers\Controller
                 ])->save();
                 if ($section === 'students' && ($previousGroup !== data_get($record->payload, 'group') || $wasActive !== ($record->status === 'active'))) {
                     StudentClassHistory::sync($record, $previousAge, $wasActive);
+                    if (!$wasActive && $record->status === 'active') {
+                        StudentDuesBilling::syncPublishedCurrentMonth($record->id);
+                    }
                 }
                 if ($record->kk_key && $record->kk_key !== $familyKey) {
                     StudentDuesBilling::reconcileFamily($record->kk_key);
@@ -581,7 +586,10 @@ class AdminController extends \App\Http\Controllers\Controller
                             'group' => $group,
                         ],
                     ]);
-                if ($student->wasRecentlyCreated) StudentClassHistory::sync($student);
+                if ($student->wasRecentlyCreated) {
+                    StudentClassHistory::sync($student);
+                    StudentDuesBilling::syncPublishedCurrentMonth($student->id);
+                }
                 $payload = $payment['payload'];
                 if (!$student->account()->exists()) {
                     $payload = [...$payload, ...AdminStudentAccount::issuePendingAccess($student)];

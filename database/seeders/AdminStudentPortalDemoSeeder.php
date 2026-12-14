@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\AdminRecord;
+use App\Models\AdminStudentAccount;
 use App\Services\StudentClassHistory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -16,22 +17,24 @@ class AdminStudentPortalDemoSeeder extends Seeder
         }
 
         $student = DB::transaction(function () {
-            $student = AdminRecord::where('section', 'students')->lockForUpdate()->find(1);
-            if (!$student) return null;
+            $student = AdminRecord::firstOrCreate(
+                ['section' => 'students', 'subtitle' => 'DEMO-PORTAL-SISWA'],
+                ['title' => 'Siswa Simulasi Portal', 'status' => 'active', 'date' => '2026-11-01']
+            );
 
             $payload = $student->payload ?? [];
             $previousAge = StudentClassHistory::classAge($payload['group'] ?? null, $student->subtitle);
             $payload['group'] = 'U-10';
             $payload['birth_date'] ??= '2016-05-14';
-            $payload['address'] ??= 'Jl. Kemakmuran No. 18, Kel. Indonesiana, Tidore';
-            $payload['whatsapp'] ??= '0812-4012-8899';
+            $payload['whatsapp'] ??= '+1 202 555 0199';
             $student->update(['payload' => $payload]);
             StudentClassHistory::sync($student, $previousAge, $student->status === 'active');
+            if (!$student->account()->exists()) {
+                AdminStudentAccount::issueFor($student);
+            }
 
             return $student;
         }, 3);
-        if (!$student) return;
-
         AdminRecord::firstOrCreate(
             ['section' => 'dues', 'student_id' => $student->id, 'billing_month' => '2026-11-01'],
             [
@@ -55,11 +58,5 @@ class AdminStudentPortalDemoSeeder extends Seeder
             );
         }
 
-        if ($account = $student->account) {
-            $account->forceFill([
-                'password' => 'SiswaTimore2026!',
-                'must_change_password' => false,
-            ])->save();
-        }
     }
 }

@@ -9,6 +9,7 @@ use App\Models\RegistrationPaymentSetting;
 use App\Services\StudentFamily;
 use App\Services\StudentClassHistory;
 use App\Services\StudentEnrollment;
+use App\Services\StudentDuesBilling;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
             ]);
 
             StudentClassHistory::sync($student);
+            StudentDuesBilling::syncPublishedCurrentMonth($student->id);
 
             return [...AdminStudentAccount::issueFor($student), 'whatsapp' => RegistrationPaymentSetting::recipientNumber($student)];
         }, 3));

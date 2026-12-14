@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LiteralSearch;
+
 use App\Models\AdminContentFields;
 use App\Models\AdminRecord;
 use App\Models\RegistrationPaymentSetting;
@@ -29,7 +31,10 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
         ];
         if (filled($filters['q'] ?? null)) {
             $term = $filters['q'];
-            $query->where(fn ($search) => $search->where('title', 'like', "%{$term}%")->orWhere('subtitle', 'like', "%{$term}%"));
+            $query->where(function ($search) use ($term) {
+                LiteralSearch::contains($search, 'title', $term);
+                LiteralSearch::contains($search, 'subtitle', $term, 'or');
+            });
         }
         if (filled($filters['status'] ?? null)) $query->where('status', $filters['status']);
         $teams = $query->latest()->orderByDesc('id')->paginate(15)->withQueryString();

@@ -12,7 +12,7 @@ class AdminAuthController extends \App\Http\Controllers\Controller
             return redirect()->route('admin.dashboard');
         }
 
-        return view('admin.login');
+        return response()->view('admin.login')->header('Cache-Control', 'private, no-store');
     }
     public function login(Request $request)
     {
@@ -20,9 +20,11 @@ class AdminAuthController extends \App\Http\Controllers\Controller
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
         ]);
-        if (Auth::guard('web')->attempt($credentials + ['is_admin' => true])) {
-            $request->session()->regenerate();
-            return redirect()->to($request->session()->pull('dashboard_admin.intended', route('admin.dashboard')));
+        $guard = Auth::guard('web');
+        if ($guard->attempt($credentials + ['is_admin' => true])) {
+            $request->session()->regenerate(true);
+            $request->session()->put('admin.password_fingerprint', $guard->hashPasswordForCookie($guard->user()->getAuthPassword()));
+            return redirect()->route('admin.dashboard');
         }
         return back()->withErrors(['email'=>'Email atau password tidak sesuai.'])->onlyInput('email');
     }

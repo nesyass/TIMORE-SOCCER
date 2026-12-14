@@ -32,7 +32,7 @@ class AdminStudentAccessTest extends TestCase
         $this->from('/login')->post('/login', ['login' => 'shinji.kimura-tim', 'password' => $first['password']])->assertSessionHasErrors('login');
         $this->assertGuest('student');
         $this->post('/login', ['login' => $first['username'], 'password' => $first['password']])->assertSessionHasErrors('login');
-        $this->post('/login', ['login' => 'Shinji.Kimura-Tim', 'password' => $first['password']])->assertRedirect('/portal');
+        $this->post('/login', ['login' => 'Shinji.Kimura-Tim', 'password' => $first['password']])->assertRedirect('/portal/password');
         $reissued = AdminStudentAccount::issueFor($student);
         $this->assertSame('Shinji.Kimura-Tim', $reissued['username']);
     }
@@ -257,7 +257,7 @@ class AdminStudentAccessTest extends TestCase
 
         $message = "Halo, pembayaran pendaftaran Timore Soccer School untuk Siswa QA sudah dikonfirmasi.\n\n"
             ."Silakan masuk ke portal siswa dengan akses berikut.\nLogin: ".route('login')."\nUsername: {$account->username}\nKata sandi sementara: {$password}\n\n"
-            .'Ubah kata sandi setelah masuk pertama kali. Terima kasih!';
+            .'Setelah masuk, buat kata sandi baru untuk membuka Portal Siswa. Terima kasih!';
         $this->get('/admin/registrations?status=waiting_payment')->assertSee('Kirim akses portal')->assertSee('Pembayaran terverifikasi')->assertDontSee($password);
         $this->get($accessUrl)->assertOk()->assertSee('Buka WhatsApp')->assertSee('https://wa.me/12025550100?text='.rawurlencode($message))
             ->assertSee($password)->assertDontSee('Salin pesan')->assertHeader('Cache-Control', 'no-store, private');
