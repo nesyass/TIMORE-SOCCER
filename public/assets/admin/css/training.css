@@ -1,0 +1,97 @@
+/* Training calendar */
+.training-agenda, .panel.routine-panel {
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    margin-bottom: 20px;
+}
+.training-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 17px 17px 0 0;
+    background: linear-gradient(113deg,#101e35 12%,#163952 65%,#12635f);
+    padding: 22px 24px 18px;
+    color: #fff;
+}
+.training-banner > svg {
+    position: absolute;
+    z-index: -1;
+    color: #aceadd;
+    opacity: .19;
+    width: 340px;
+    top: -78px;
+    right: 12%;
+    transform: rotate(-18deg);
+}
+.training-banner header, .training-picker, .routine-panel .panel-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+.training-banner h2 { font-size: 22px; line-height: 1.3; margin: 0 0 4px; }
+.training-banner small { font-size: 13px; color: #d2e3ee; }
+.training-picker input {
+    width: auto; min-height: 40px; background: #fff; border: 0;
+    color: #13283c; color-scheme: light; border-radius: 10px;
+}
+.training-picker a { color: #ffda7b; font-weight: 650; }
+.training-picker a:hover { text-decoration: underline; }
+.training-week {
+    display: grid; align-items: center;
+    grid-template-columns: 36px repeat(7, minmax(0,1fr)) 36px;
+    gap: 8px; margin-top: 18px;
+}
+.training-week a {
+    display: grid; justify-items: center; align-content: center;
+    border-radius: 11px; border: 1px solid transparent;
+    color: #fff; background: rgb(255 255 255 / 8%);
+    text-decoration: none; min-height: 62px; line-height: 1.35;
+    transition: background .15s, border-color .15s;
+}
+.training-week a:first-child, .training-week a:last-child { min-height: 40px; background: transparent; }
+.training-week a:last-child svg { transform: rotate(180deg); }
+.training-week a span { font-size: 13px; }
+.training-week a strong { font-size: 19px; }
+.training-week a.is-today { border-color: #ffd46b; }
+.training-week a:hover { background: rgb(255 255 255 / 22%); }
+.training-week a[aria-current] { background: #ffd46b; color: #192739; font-weight: 650; }
+.training-sessions { padding: 6px 24px; }
+.training-sessions > p { text-align: center; color: var(--text-muted); margin: 22px auto; }
+.training-sessions .simple-row { padding: 17px 0; border-radius: 0; }
+.training-sessions .simple-row > span { overflow-wrap: anywhere; }
+.training-sessions .simple-row > span strong { font-size: 16px; font-weight: 660; }
+.training-sessions .simple-row small { font-size: 13px; }
+.training-time {
+    color: var(--accent-text); background: var(--nav-active);
+    border-radius: 9px; padding: 7px 11px; font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.routine-panel .panel-head { margin: 0 0 14px; }
+.routine-panel .panel-head h2 { font-size: 19px; margin: 0; }
+.routine-panel .panel-head small { color: var(--text-muted); font-size: 13px; }
+.routine-panel .record-name strong { display: block; }
+.routine-panel .record-thumbnail { width: 58px; height: 54px; border-radius: 10px; object-fit: cover; }
+.routine-panel .training-group { color: var(--accent-text); font-weight: 700; }
+.routine-panel .training-group + small { display: inline; margin-left: 6px; }
+.routine-panel .subtitle { font-size: 13px; }
+.routine-panel .records-table { min-width: 0; }
+@media(max-width: 767px) {
+    .training-banner { padding: 16px 10px 12px; }
+    .training-banner header { padding-inline: 5px; gap: 10px; }
+    .training-banner h2 { font-size: 18px; }
+    .training-week { grid-template-columns: 26px repeat(7,minmax(0,1fr)) 26px; gap: 3px; margin-top: 13px; }
+    .training-week a { min-height: 54px; border-radius: 8px; }
+    .training-week a span { font-size: 11px; }
+    .training-week a strong { font-size: 16px; }
+    .training-picker { flex-direction: row-reverse; justify-content: start; }
+    .training-picker input { min-height: 38px; font-size: 14px; }
+    .training-sessions { padding: 0 14px; }
+    .training-sessions .simple-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .training-sessions .simple-row > span:first-of-type { grid-row: 2; grid-column: 1 / -1; }
+    .training-sessions .simple-row > span:last-child { min-width: 0; }
+    .training-time { justify-self: start; font-size: 13px; padding: 6px 8px; }
+    .routine-panel .record-id { display: none; }
+}

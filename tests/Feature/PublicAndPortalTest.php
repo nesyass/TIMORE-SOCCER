@@ -45,6 +45,32 @@ class PublicAndPortalTest extends TestCase
         ];
     }
 
+    public function test_public_registration_detects_an_existing_family(): void
+    {
+        Storage::fake('local');
+        AdminRecord::create(['section' => 'students', 'title' => 'Kakak', 'status' => 'active',
+            'kk_key' => \App\Services\StudentFamily::key('0000000000000002')]);
+        $this->post('/pendaftaran', [
+            'nama_siswa' => 'Adik', 'tanggal_lahir' => '2015-05-10', 'program_usia' => 'U-12',
+            'nama_wali' => 'Wali', 'no_whatsapp' => '081234567890', 'catatan' => 'Tidak ada',
+        ] + $this->registrationIdentity())->assertSessionHasNoErrors();
+        $registration = AdminRecord::where('section', 'registrations')->sole();
+        $this->assertSame('0.00', $registration->amount);
+        $this->assertNotNull(data_get($registration->payload, 'family_registration_waiver'));
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.registrations.payment-instructions', $registration))->assertOk()
+            ->assertSee('Biaya pendaftaran dibebaskan')->assertSee('Iuran SPP mengikuti tagihan keluarga');
+        $this->get('/admin/registrations')->assertOk()->assertSee('Konfirmasi pendaftaran')->assertDontSee('Siapkan WhatsApp');
+        $path = route('admin.registrations.verify', $registration);
+        $this->post($path, ['confirmed' => 1, 'amount' => 100000])->assertSessionHasErrors('amount');
+        $this->post($path, ['confirmed' => 1])->assertRedirect(route('admin.registrations.access', $registration));
+        $this->post($path, ['confirmed' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('waiting_payment', $registration->refresh()->status);
+        $this->assertSame('0.00', $registration->amount);
+        $this->assertTrue(AdminRecord::where('section', 'students')->where('title', 'Adik')->sole()->account()->exists());
+        $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
+    }
+
     public function test_public_home_displays_published_content_only_and_handles_registration(): void
     {
         Storage::fake('local');
@@ -103,7 +129,7 @@ class PublicAndPortalTest extends TestCase
 
         $registration = AdminRecord::where('section', 'registrations')->where('title', 'Budi Santoso Junior')->sole();
         $this->assertSame('new', $registration->status);
-        $this->assertSame('250000.00', $registration->amount);
+        $this->assertSame('100000.00', $registration->amount);
         $this->assertSame('U-12', $registration->payload['group']);
         $this->assertSame('Budi Santoso', $registration->payload['guardian_name']);
         $this->assertStringNotContainsString('0000000000000001', json_encode($registration->payload));
@@ -115,6 +141,70 @@ class PublicAndPortalTest extends TestCase
         $this->get($details)->assertOk()->assertSee('0000000000000001')->assertSee('Nama Ibu QA');
         $this->get($documentUrl)->assertDownload('dokumen-kk.pdf');
         $this->get("/admin/registrations/{$registration->id}/documents/dokumen_ijazah")->assertNotFound();
+    }
+
+    public function test_enrolled_address_is_shared_with_the_portal_and_student_details_without_changing_original_application(): void
+    {
+        $identity = \Illuminate\Support\Facades\Crypt::encrypt(['alamat' => 'Alamat pendaftaran QA', 'nik' => '0000000000000009']);
+        $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Profil QA', 'status' => 'active',
+            'payload' => ['identity_details' => $identity]]);
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Profil QA', 'status' => 'active',
+            'payload' => ['registration_id' => $registration->id, 'group' => 'U-10']]);
+        AdminStudentAccount::issueFor($student);
+        $account = $student->account()->sole();
+        $account->update(['must_change_password' => false]);
+        $this->actingAs($account, 'student')->get('/portal?tab=profil')->assertOk()
+            ->assertSee('Alamat pendaftaran QA')->assertDontSee('0000000000000009');
+        $this->post('/portal/profile', ['whatsapp' => '0812----'])->assertSessionHasErrors('whatsapp');
+        $this->post('/portal/profile', ['address' => 'Domisili baru QA'])->assertSessionHas('success');
+        $this->get('/portal?tab=profil')->assertSee('Domisili baru QA')->assertDontSee('Alamat pendaftaran QA');
+        $this->actingAs(User::factory()->create(['is_admin' => true]), 'web')
+            ->get(route('admin.students.details', $student))->assertOk()->assertSee('Domisili baru QA');
+        $this->assertSame($identity, $registration->fresh()->payload['identity_details']);
+    }
+
+    public function test_public_training_days_cover_sessions_beyond_the_six_home_cards(): void
+    {
+        foreach (range(1, 7) as $day) {
+            AdminRecord::create(['section' => 'schedules', 'title' => 'Sesi '.$day, 'status' => 'active',
+                'date' => '2026-12-0'.$day, 'payload' => ['group' => 'U-10', 'start_time' => '15:00']]);
+        }
+        $this->get('/')->assertOk()->assertViewHas('schedules', fn ($rows) => $rows->count() === 6)
+            ->assertViewHas('stats', fn ($stats) => $stats['training_days']->count() === 7);
+    }
+
+    public function test_private_portal_refresh_tracks_family_dues_and_personal_attendance_only(): void
+    {
+        $url = route('portal.live-version');
+        $this->getJson($url)->assertUnauthorized();
+        $key = \App\Services\StudentFamily::key('0000000000000002');
+        $make = fn ($name, $family) => AdminRecord::create(['section' => 'students', 'status' => 'active',
+            'title' => $name, 'kk_key' => $family, 'payload' => ['group' => 'U-10']]);
+        $student = $make('Satu', $key);
+        $sibling = $make('Dua', $key);
+        $other = $make('Tiga', null);
+        AdminStudentAccount::issueFor($student);
+        $account = $student->account()->sole();
+        $this->actingAs($account, 'student')->getJson($url)->assertForbidden();
+        $account->update(['must_change_password' => false]);
+        $this->actingAs($account, 'student')->get('/portal')->assertOk()
+            ->assertSee(\Illuminate\Support\Js::from($url)->toHtml(), false);
+        $version = fn () => $this->getJson($url)->assertOk()->assertJsonCount(1)->json('version');
+        $initial = $version();
+        $bill = fn ($owner) => AdminRecord::create(['section' => 'dues', 'student_id' => $owner->id,
+            'billing_month' => '2026-11-01', 'amount' => 50000, 'title' => 'SPP', 'status' => 'unpaid']);
+        $bill($other);
+        $attendance = ['section' => 'attendances', 'date' => '2026-11-02', 'title' => 'Sesi pagi', 'status' => 'present'];
+        AdminRecord::create($attendance + ['student_id' => $sibling->id]);
+        $this->assertSame($initial, $version());
+        $due = $bill($sibling);
+        $this->assertNotSame($initial, $pending = $version());
+        $due->update(['status' => 'paid']);
+        $this->assertNotSame($pending, $paid = $version());
+        $mark = AdminRecord::create($attendance + ['student_id' => $student->id]);
+        $this->assertNotSame($paid, $present = $version());
+        $mark->update(['status' => 'sick']);
+        $this->assertNotSame($present, $version());
     }
 
     public function test_public_schedule_shows_admin_slot_and_holiday(): void
@@ -142,7 +232,7 @@ class PublicAndPortalTest extends TestCase
         ];
 
         $this->post('/pendaftaran', $form)->assertSessionHasErrors([
-            'nik', 'nomor_kk', 'nama_ayah', 'nama_ibu', 'asal_sekolah', 'catatan', 'dokumen_kk', 'dokumen_akta',
+            'nik', 'nomor_kk', 'nama_ayah', 'nama_ibu', 'asal_sekolah', 'dokumen_kk', 'dokumen_akta',
         ]);
         $response = $this->post('/pendaftaran', $form + $this->registrationIdentity())->assertRedirect(route('public.registrations.create'));
         $this->followRedirects($response)->assertOk()
@@ -270,14 +360,14 @@ class PublicAndPortalTest extends TestCase
         $this->actingAs($admin)->post('/admin/tournaments', [
             'title' => 'Turnamen Terbit',
             'status' => 'published',
-            'content' => ['categories' => 'U-10', 'entry_fee' => '250000'],
+            'content' => ['categories' => ['U-10'], 'entry_fee' => '250000'],
             'cover' => UploadedFile::fake()->image('event.jpg'),
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($admin)->post('/admin/tournaments', [
             'title' => 'Turnamen Draf',
             'status' => 'draft',
-            'content' => ['categories' => 'U-10', 'entry_fee' => '250000'],
+            'content' => ['categories' => ['U-10'], 'entry_fee' => '250000'],
             'cover' => UploadedFile::fake()->image('draft.jpg'),
         ])->assertSessionHasNoErrors();
 
@@ -478,7 +568,8 @@ class PublicAndPortalTest extends TestCase
             'status' => 'active',
         ]);
 
-        AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Dasar U-10', 'subtitle' => 'Sabtu 08.00 · Lapangan A', 'status' => 'active'])
+        $coach = AdminRecord::create(['section' => 'coaches', 'status' => 'active', 'title' => 'Pelatih Portal QA']);
+        AdminRecord::create(['section' => 'schedules', 'coach_id' => $coach->id, 'title' => 'Latihan Dasar U-10', 'subtitle' => 'Sabtu 08.00 · Lapangan A', 'status' => 'active'])
             ->scheduleHolidays()->create(['session_date' => now('Asia/Jayapura')->addDays(3)->toDateString(), 'reason' => 'Lapangan basah setelah hujan']);
         AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Taktik U-14', 'subtitle' => 'Minggu 10.00 · Lapangan B', 'status' => 'active']);
 
@@ -539,6 +630,7 @@ class PublicAndPortalTest extends TestCase
             ->assertDontSee('data-tab-panel="turnamen"', false)
             ->assertSee('Lapangan basah setelah hujan')
             ->assertSee('Latihan Dasar U-10')
+            ->assertSee('Pelatih Portal QA')
             ->assertDontSee('Info Detail Turnamen')
             ->assertDontSee('PRESTASI AKADEMI')
             ->assertDontSee('Latihan Taktik U-14')

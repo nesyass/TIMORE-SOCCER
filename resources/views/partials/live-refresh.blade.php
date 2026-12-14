@@ -6,7 +6,7 @@
 --}}
 <script>
     (function () {
-        const versionUrl = @js(route('public.live-version'));
+        const versionUrl = @js($liveVersionUrl ?? route('public.live-version'));
         const interval = {{ (int) ($liveInterval ?? 15) }} * 1000;
         let currentVersion = null;
         let pending = false;
@@ -20,7 +20,12 @@
             return fields.some(function (field) {
                 if (field.type === 'file') return field.files && field.files.length > 0;
                 if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
-                if (field.tagName === 'SELECT') return Array.from(field.options).some(function (option) { return option.selected !== option.defaultSelected; });
+                if (field.tagName === 'SELECT') {
+                    const options = Array.from(field.options);
+                    if (field.multiple) return options.some(option => option.selected !== option.defaultSelected);
+                    const initial = options.findIndex(option => option.defaultSelected);
+                    return field.selectedIndex !== (initial < 0 && options.length ? 0 : initial);
+                }
                 return field.value !== field.defaultValue;
             });
         }
@@ -32,6 +37,7 @@
                 if (!fresh || fresh.innerHTML === element.innerHTML) return;
                 if (isBusy(element)) { skipped = true; return; }
                 element.innerHTML = fresh.innerHTML;
+                if (fresh.hasAttribute('aria-label')) element.setAttribute('aria-label', fresh.getAttribute('aria-label'));
             });
             document.dispatchEvent(new CustomEvent('live:updated'));
             return !skipped;
@@ -55,6 +61,10 @@
             pending = true;
             try {
                 const response = await fetch(versionUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (response.redirected || response.status === 401 || response.status === 403) {
+                    window.location.reload();
+                    return;
+                }
                 if (response.ok) {
                     const { version } = await response.json();
                     if (currentVersion === null) {

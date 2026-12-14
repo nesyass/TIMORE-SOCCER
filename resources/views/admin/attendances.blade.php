@@ -1,5 +1,8 @@
 @extends('admin.layouts.admin')
 @section('title', 'Presensi Latihan')
+@section('header-return')
+<a class="btn page-return-button" href="{{ route('admin.index',['section'=>'schedules','date'=>$date]) }}" aria-label="Kembali ke latihan"><x-admin.icon name="arrow-left"/></a>
+@endsection
 @section('content')
     <section class="panel" aria-labelledby="page-title">
         <form method="GET" data-auto-filter action="{{ route('admin.attendances.index') }}" class="filters" aria-label="Pilih kelas dan tanggal">
@@ -14,7 +17,11 @@
             </div>
             <div class="field">
                 <label for="attendance-date">Tanggal latihan (WIT)</label>
-                <input id="attendance-date" type="date" name="date" value="{{ $date }}" min="1000-01-01" max="{{ today('Asia/Jayapura')->toDateString() }}" required>
+                <select id="attendance-date" name="date" required>
+                    @foreach($weeklyDates as $iso => $label)
+                        <option value="{{ $iso }}" @selected($iso === $date)>{{ $label }}</option>
+                    @endforeach
+                </select>
             </div>
             <noscript><button class="btn" type="submit">Lihat siswa</button></noscript>
         </form>
@@ -26,6 +33,11 @@
                 <a class="btn" href="{{ route('admin.index', 'schedules') }}">Lihat Jadwal Rutin</a>
             </div>
         @elseif($students->isNotEmpty())
+            @php
+                $readOnly = $submitted && !$editing;
+                $sessionParams = ['class' => $selected->code(), 'date' => $date];
+                $retry = old('date') === $date && old('class') === $selected->code() && !$readOnly;
+            @endphp
             <div data-attendance-search>
                 <div class="panel-head">
                     <h2 id="attendance-roster">{{ $selected->label() }} · {{ $day }}</h2>
@@ -49,15 +61,17 @@
                                 @foreach($students as $student)
                                     @php
                                         $entry = $saved->get($student->id);
-                                        $status = old('statuses.'.$student->id) ?? $entry?->status ?? 'absent';
+                                        $status = ($retry ? old('statuses.'.$student->id) : null) ?? $entry?->status ?? ($readOnly ? null : 'absent');
                                     @endphp
                                     <tr data-attendance-row>
                                         <td class="record-name">
                                             <strong data-attendance-name>{{ $student->title }}</strong>
+                                            @if($student->account)<small class="subtitle">{{ '@'.$student->account->username }}</small>@endif
                                             @if($entry && !$entry->daily_attendance_student_id)<small class="subtitle">{{ $entry->title }}</small>@endif
                                         </td>
                                         <td data-label="Status kehadiran">
-                                            <fieldset class="attendance-status-options">
+                                            @if($readOnly && !$entry)<small>Belum tercatat</small>@endif
+                                            <fieldset class="attendance-status-options" @disabled($readOnly)>
                                                 <legend class="sr-only">Status {{ $student->title }}</legend>
                                                 @foreach($statuses as $value => $label)
                                                     <label class="attendance-status-option">
@@ -74,7 +88,14 @@
                         <p data-attendance-empty hidden>Tidak ada nama siswa yang cocok.</p>
                     </div>
                     <div class="wide form-actions">
-                        <button class="btn primary" type="submit">Simpan presensi</button>
+                        @if($readOnly)
+                            <a class="btn primary" href="{{ route('admin.attendances.index', [...$sessionParams, 'edit' => 1]) }}">Edit presensi</a>
+                        @else
+                            @if($editing)
+                                <a class="btn" href="{{ route('admin.attendances.index', $sessionParams) }}">Batal</a>
+                            @endif
+                            <button class="btn primary" type="submit">{{ $editing ? 'Simpan perubahan' : 'Simpan presensi' }}</button>
+                        @endif
                     </div>
                 </form>
             </div>

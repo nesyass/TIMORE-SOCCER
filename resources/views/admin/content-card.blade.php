@@ -21,6 +21,9 @@
             <small class="poster-date">{{ $record->date->locale('id')->translatedFormat('d M Y') }}</small>
         @endif
         <h3>{{ $record->title }}</h3>
+        @if($record->section === 'tournaments')
+            <p>{{ $record->team_entries_count }} tim terdaftar &middot; {{ $record->waiting_teams }} belum aktif</p>
+        @endif
         @if($record->subtitle)<p>{{ $record->subtitle }}</p>@endif
         @if($isAchievement && ($group = $record->achievementGroup()))<p>{{ preg_replace('/^U-(\d+)$/', 'U$1', $group) }}</p>@endif
     </header>

@@ -1,28 +1,48 @@
-<dialog class="modal" id="student-{{ $record->id }}" aria-labelledby="student-heading-{{ $record->id }}">
+<dialog class="modal student-drawer" id="student-{{ $record->id }}" aria-labelledby="student-heading-{{ $record->id }}">
     <div class="modal-content">
-        <h2 id="student-heading-{{ $record->id }}">{{ $record->title }}</h2>
+        @php
+            $group = data_get($record->payload, 'group');
+            $birthDate = data_get($record->payload, 'birth_date');
+            $hasAccount = (bool) $record->account;
+        @endphp
+
+        <header class="student-drawer__head">
+            <div class="student-drawer__lead">
+                <button type="button" class="btn student-drawer__back" data-close-dialog aria-label="Kembali ke daftar siswa"><x-admin.icon name="arrow-left"/></button>
+                <div class="student-drawer__title">
+                    <h2 id="student-heading-{{ $record->id }}">{{ $record->title }}</h2>
+                    <p class="student-drawer__class">{{ ($studentClasses[$group] ?? $group) ?: 'Belum ditentukan kelas' }}</p>
+                </div>
+            </div>
+            <x-admin.status-badge :status="$record->status" />
+        </header>
+
         <dl class="student-details">
-            @php
-                $group = data_get($record->payload, 'group');
-                $birthDate = data_get($record->payload, 'birth_date');
-            @endphp
             <div><dt>Tanggal lahir</dt><dd>{{ $birthDate ? \Illuminate\Support\Carbon::parse($birthDate)->locale('id')->translatedFormat('d F Y') : '—' }}</dd></div>
-            <div><dt>Kelas usia</dt><dd>{{ ($studentClasses[$group] ?? $group) ?: 'Belum ditentukan' }}</dd></div>
-            <div><dt>Nama orang tua atau wali</dt><dd>{{ data_get($record->payload, 'guardian_name') ?: '—' }}</dd></div>
-            <div><dt>Nomor WhatsApp</dt><dd>{{ data_get($record->payload, 'whatsapp') ?: '—' }}</dd></div>
-            <div><dt>Catatan khusus</dt><dd class="preview-text">{{ data_get($record->payload, 'notes') ?: '—' }}</dd></div>
-            <div><dt>Status siswa</dt><dd><x-admin.status-badge :status="$record->status" /></dd></div>
-            <div><dt>Username</dt><dd>{{ $record->account?->username ?? 'Belum tersedia' }}</dd></div>
             <div><dt>Tanggal bergabung</dt><dd>{{ $record->date?->locale('id')->translatedFormat('d M Y') ?? '—' }}</dd></div>
-            <div><dt>Akses</dt><dd>{{ $record->account ? ($record->status === 'active' ? 'Akun tersedia' : 'Siswa nonaktif') : 'Belum punya akun' }}</dd></div>
+            <div><dt>Orang tua / wali</dt><dd>{{ data_get($record->payload, 'guardian_name') ?: '—' }}</dd></div>
+            <div><dt>Nomor WhatsApp</dt><dd>{{ data_get($record->payload, 'whatsapp') ?: '—' }}</dd></div>
+            <div><dt>Username</dt><dd>{{ $hasAccount ? $record->account->username : 'Belum tersedia' }}</dd></div>
+            <div><dt>Akses</dt><dd>{{ $hasAccount ? ($record->status === 'active' ? 'Akun tersedia' : 'Siswa nonaktif') : 'Belum punya akun' }}</dd></div>
+            <div class="student-details__full"><dt>Catatan khusus</dt><dd class="preview-text">{{ data_get($record->payload, 'notes') ?: '—' }}</dd></div>
         </dl>
+
+        <nav class="student-drawer__links" aria-label="Riwayat siswa">
+            <a class="simple-row" href="{{ route('admin.students.attendance',$record) }}"><x-admin.icon name="clipboard-check"/>Riwayat presensi <x-admin.icon name="chevron"/></a>
+            <a class="simple-row" href="{{ route('admin.dues.history',['studentId'=>$record->id,'from'=>'students']) }}"><x-admin.icon name="receipt"/>Riwayat SPP <x-admin.icon name="chevron"/></a>
+        </nav>
+
         <div class="form-actions">
-            <button type="button" class="btn" data-close-dialog>Tutup</button>
             @if(data_get($record->payload, 'identity_details') || data_get($record->payload, 'registration_id'))
-                <a class="btn" href="{{ route('admin.students.details', $record) }}">Data lengkap dan dokumen</a>
+                <a class="btn" href="{{ route('admin.students.details', $record) }}">Data & dokumen</a>
             @endif
-            @if($record->account)
+            @if($hasAccount)
                 <button type="button" class="btn" data-open-dialog="username-{{ $record->id }}" data-close-dialog>Ganti username</button>
+            @endif
+            @if($record->status === 'active' && ($hasAccount || data_get($record->payload, 'registration_id')))
+                <form method="post" action="{{ route('admin.students.account.reset',$record) }}" data-confirm-title="Buat kata sandi baru?" data-confirm-text="Kata sandi lama akan berhenti berlaku.">
+                    @csrf<button class="btn">{{ $hasAccount ? 'Reset sandi' : 'Terbitkan akses' }}</button>
+                </form>
             @endif
             <button type="button" class="btn primary" data-open-dialog="edit-{{ $record->id }}" data-close-dialog>{{ \App\Models\AdminStudentClass::activeCode($group, $studentClasses) ? 'Edit profil' : 'Pilih kelas' }}</button>
         </div>

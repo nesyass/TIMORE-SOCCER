@@ -21,7 +21,7 @@ class AdminWorkflowTest extends TestCase
         $this->post('/admin/tournaments', $tournament + ['content' => ['summary' => 'Tanpa kategori dan biaya.']])
             ->assertSessionHasErrors(['content.categories', 'content.entry_fee']);
         $this->post('/admin/tournaments', $tournament + ['content' => [
-            'summary' => 'Turnamen sepak bola kelompok usia.', 'categories' => 'U-10, U-12', 'entry_fee' => '250000',
+            'summary' => 'Turnamen sepak bola kelompok usia.', 'categories' => ['U-10', 'U-12'], 'entry_fee' => '250000',
         ]])->assertSessionHasNoErrors();
         $this->post('/admin/coaches', ['title' => 'Pelatih QA', 'status' => 'active', 'content' => [
             'visibility' => 'published', 'career' => [['role' => 'Asisten pelatih', 'organization' => 'Klub QA', 'period' => '2026']],
@@ -30,15 +30,18 @@ class AdminWorkflowTest extends TestCase
             'title' => 'Prestasi QA', 'subtitle' => 'Kompetisi QA', 'date' => $date,
             'group' => 'U-12', 'notes' => 'Penghargaan sportivitas.',
         ])->assertSessionHasNoErrors();
-        $this->get('/admin/achievements?view=table')->assertOk()->assertSee('content-card-achievements')
+        $this->get('/admin/coaches')->assertOk()->assertSee('records-table')->assertDontSee('content-card-coaches');
+        $this->get('/admin/achievements?view=table')->assertOk()->assertSee('records-table')->assertDontSee('content-card-achievements')
             ->assertSee('Kompetisi QA')->assertSee('Penghargaan sportivitas.')->assertSee('U12')
             ->assertDontSee('Daftar Prestasi')->assertDontSee('Tampilan daftar')->assertDontSee('Peringkat atau penghargaan');
         $this->post('/admin/tournaments', ['title' => 'Turnamen QA', 'status' => 'draft', 'date' => $date,
-            'content' => ['opens_on' => $date, 'closes_on' => '2000-01-01', 'categories' => 'U-10', 'entry_fee' => '250000']])->assertSessionHasErrors('content.closes_on');
-        $this->get('/admin/tournaments')->assertOk()->assertSee('Turnamen sepak bola kelompok usia.')
+            'content' => ['opens_on' => $date, 'closes_on' => '2000-01-01', 'categories' => ['U-10'], 'entry_fee' => '250000']])->assertSessionHasErrors('content.closes_on');
+        $this->get('/admin/tournaments')->assertOk()->assertSee('records-table')->assertDontSee('content-card-grid')
+            ->assertSee('name="content[categories][]"', false)->assertSee('value="U-10"', false)
+            ->assertSee('Tim terdaftar')->assertSee('Rp 250.000')->assertSee('Kelola tim')->assertSee('Turnamen sepak bola kelompok usia.')
             ->assertSee('Tanggal turnamen')->assertDontSee('Jam mulai')->assertDontSee('Tanggal selesai');
         $this->get('/admin/tournaments?view=table')->assertOk()->assertSee('Piala TSS');
-        $this->get('/admin')->assertOk()->assertSee('Sorotan Timore')->assertSee('Piala TSS')->assertSee('Pelatih QA')->assertSee('Prestasi QA');
+        $this->get('/admin/settings')->assertOk()->assertSee('Pelatih dan pengurus')->assertSee('Prestasi sekolah');
     }
 
     public function test_removed_content_routes_return_not_found(): void
@@ -103,7 +106,7 @@ class AdminWorkflowTest extends TestCase
         Storage::fake('local');
         $admin = User::factory()->create(['is_admin' => true]);
         $fields = ['title' => 'Timore QA Cup', 'status' => 'published', 'date' => '2026-12-20',
-            'content' => ['categories' => 'U-12', 'entry_fee' => '250000']];
+            'content' => ['categories' => ['U-12'], 'entry_fee' => '250000']];
 
         $this->actingAs($admin)->post('/admin/tournaments', $fields + ['cover' => UploadedFile::fake()->image('cover.jpg')])
             ->assertSessionHasNoErrors();
@@ -184,7 +187,7 @@ class AdminWorkflowTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $this->post('/admin/tournaments', ['title' => 'Invalid', 'status' => 'paid'])->assertSessionHasErrors('status');
-        $this->post('/admin/cashbook', ['title' => 'Invalid', 'status' => 'income'])->assertSessionHasErrors(['date', 'amount']);
+        $this->post('/admin/cashbook', ['title' => 'Invalid', 'status' => 'income'])->assertForbidden();
         $this->get('/admin/tournaments?q[]=foo&status[]=foo')->assertOk();
         $this->get('/admin/dues?month[]=foo')->assertOk();
         $this->get('/admin/tournaments/not-a-number/cover')->assertNotFound();

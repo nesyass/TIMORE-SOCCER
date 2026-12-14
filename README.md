@@ -26,7 +26,7 @@ Migrasi memakai nama tabel atau perubahan skema dan nama file yang sudah tercata
 
 4. Buka `/admin/login` pada URL yang ditampilkan Artisan.
 
-Untuk menjalankan jadwal kedaluwarsa pendaftaran saat pengembangan, jalankan `php artisan schedule:work` di terminal kedua. Untuk membangun ulang JavaScript admin dari root Laravel, jalankan `npm --prefix resources/js/admin ci` lalu `npm --prefix resources/js/admin run build`. Hasil build berada di `public/assets/admin/js/enhancements`.
+Untuk menjalankan kedaluwarsa pendaftaran dan penerbitan SPP otomatis saat pengembangan, jalankan `php artisan schedule:work` di terminal kedua. Di server, jalankan `php artisan schedule:run` setiap menit. SPP terbit tanggal 1 pukul 00.00 WIT. Jika penjadwal mati, tagihan bulan berjalan diterbitkan saat penjadwal aktif kembali. Jadwal yang sudah dibuat sebelumnya tetap berlaku. Untuk membangun ulang JavaScript admin dari root Laravel, jalankan `npm --prefix resources/js/admin ci` lalu `npm --prefix resources/js/admin run build`. Hasil build berada di `public/assets/admin/js/enhancements`.
 
 Jalankan `php artisan test --filter=Admin` dengan database MySQL khusus tes, misalnya `timore_admin_test`, dan akun yang hanya punya izin pada database tes. Isi variabel koneksi MySQL tes di terminal sebelum menjalankan perintah.
 

@@ -83,6 +83,19 @@ class AdminRecord extends Model
     /**
      * Weekly slot for public pages: day name, "15.00–17.00 WIT" and location.
      */
+    public function runsOn(Carbon $day): bool
+    {
+        if ($this->section !== 'schedules' || $this->status !== 'active') return false;
+
+        // Once started, a weekly slot also supports entering attendance for past weeks.
+        if ($this->date && $this->date->toDateString() > $day->toDateString()
+            && $this->date->toDateString() > today('Asia/Jayapura')->toDateString()) {
+            return false;
+        }
+
+        return $this->scheduleSlot()['weekday'] === $day->dayOfWeekIso;
+    }
+
     public function scheduleSlot(): array
     {
         $values = $this->scheduleFormValues();

@@ -22,7 +22,6 @@ class PublicSiteController extends Controller
             ->where('status', 'active')
             ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
             ->orderBy('id')
-            ->limit(6)
             ->get();
 
         // Turnamen mendatang lebih dulu (terdekat di depan), lalu yang sudah lewat (terbaru di depan),
@@ -39,8 +38,8 @@ class PublicSiteController extends Controller
         $coaches = AdminRecord::where('section', 'coaches')
             ->where('status', 'active')
             ->where('payload->content->visibility', 'published')
-            ->orderByDesc('updated_at')
-            ->orderByDesc('id')
+            ->orderBy('title')
+            ->orderBy('id')
             ->limit(6)
             ->get();
 
@@ -62,7 +61,61 @@ class PublicSiteController extends Controller
                 ->sortBy('weekday')->pluck('day')->unique()->values(),
         ];
 
+        $schedules = $schedules->take(6);
+
         return view('home', compact('schedules', 'tournaments', 'coaches', 'achievements', 'studentClasses', 'stats', 'hero'));
+    }
+
+    public function schedules()
+    {
+        $schedules = AdminRecord::where('section', 'schedules')
+            ->where('status', 'active')
+            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', today('Asia/Jayapura')->toDateString())->orderBy('session_date')])
+            ->orderBy('id')
+            ->get();
+
+        $studentClasses = AdminStudentClass::activeOptions();
+        $coaches = AdminRecord::where('section', 'coaches')->where('status', 'active')
+            ->where('payload->content->visibility', 'published')
+            ->orderBy('title')->orderBy('id')->get();
+
+        return view('public.schedules', ['activeNav' => 'jadwal'], compact('schedules', 'studentClasses', 'coaches'));
+    }
+
+    public function tournaments()
+    {
+        $today = today('Asia/Jayapura')->toDateString();
+        $tournaments = AdminRecord::where('section', 'tournaments')
+            ->where('status', 'published')
+            ->orderByRaw('CASE WHEN date IS NULL THEN 2 WHEN date >= ? THEN 0 ELSE 1 END', [$today])
+            ->orderByRaw('CASE WHEN date >= ? THEN date END ASC', [$today])
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('public.tournaments', ['activeNav' => 'turnamen'], compact('tournaments'));
+    }
+
+    public function coaches()
+    {
+        $coaches = AdminRecord::where('section', 'coaches')
+            ->where('status', 'active')
+            ->where('payload->content->visibility', 'published')
+            ->orderBy('title')->orderBy('id')
+            ->get();
+
+        return view('public.coaches', ['activeNav' => 'pelatih'], compact('coaches'));
+    }
+
+    public function achievements()
+    {
+        $achievements = AdminRecord::where('section', 'achievements')
+            ->where('status', 'published')
+            ->orderByDesc('date')->orderByDesc('id')
+            ->get();
+        $studentClasses = AdminStudentClass::activeOptions();
+
+        return view('public.achievements', ['activeNav' => 'prestasi'], compact('achievements', 'studentClasses'));
     }
 
     /**
@@ -72,6 +125,7 @@ class PublicSiteController extends Controller
     public function liveVersion()
     {
         $parts = [
+            today('Asia/Jayapura')->toDateString(),
             DB::table('home_hero')->where('id', HomeHero::ID)->first(['title', 'description', 'photo']),
             DB::table('records')->where(function ($records) {
                 $records->where(fn ($published) => $published->whereIn('section', ['achievements', 'tournaments'])->where('status', 'published'))
@@ -171,11 +225,13 @@ class PublicSiteController extends Controller
                 if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
                     throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
                 }
-                AdminRecord::create([
+                $registration = new AdminRecord([
                     'section' => 'registrations', 'title' => $data['nama_siswa'], 'subtitle' => 'Kelas '.$studentClasses[$group],
-                    'status' => 'new', 'amount' => 250000, 'date' => Carbon::today('Asia/Jayapura')->toDateString(),
+                    'status' => 'new', 'amount' => 100000, 'date' => Carbon::today('Asia/Jayapura')->toDateString(),
                     'payload' => [...StudentEnrollment::profile($data, $documents), 'registration_type' => 'Pendaftaran Siswa Reguler'],
                 ]);
+                \App\Services\StudentFamily::applyRegistrationFee($registration);
+                $registration->save();
             });
         });
 

@@ -18,8 +18,8 @@
             <input type="hidden" name="_form" value="{{ $formId }}">
             <div class="field">
                 <label for="{{ $formId }}-date">Tanggal sesi (WIT)</label>
-                <input type="date" id="{{ $formId }}-date" name="session_date" min="{{ $scheduleDate }}" max="9999-12-31"
-                    value="{{ $retry ? old('session_date') : $scheduleDate }}" required>
+                <input type="date" id="{{ $formId }}-date" name="session_date" min="{{ today('Asia/Jayapura')->toDateString() }} max="9999-12-31"
+                    value="{{ $retry ? old('session_date') : max($scheduleDate, today('Asia/Jayapura')->toDateString()) }}" required>
                 @if($retry) @error('session_date') <small class="field-error">{{ $message }}</small> @enderror @endif
             </div>
             <div class="field">

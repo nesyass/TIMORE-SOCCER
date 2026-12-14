@@ -8,7 +8,7 @@ class HomeHero extends Model
 {
     public const ID = 1;
     public const DEFAULT_TITLE = 'MEMBINA TALENTA MUDA SEPAKBOLA, MENCETAK GENERASI JUARA';
-    private const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=1920&q=80';
+    public const DEFAULT_PHOTO = 'https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=1920&q=80';
 
     protected $table = 'home_hero';
     protected $fillable = ['title', 'description', 'photo'];

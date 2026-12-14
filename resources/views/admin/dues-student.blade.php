@@ -17,7 +17,7 @@
                 <p>{{ data_get($due->payload, 'waiver_reason') ?? data_get($due->payload, 'discount_reason') }}</p>
             </div>
         @elseif($due?->status === 'paid')
-            <div class="dues-message">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga.' : 'Pembayaran tercatat.' }}</div>
+            <div class="dues-message">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran.' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga.' : 'Pembayaran tercatat.') }}</div>
             @if(data_get($due->payload, 'payment_receipt'))
                 <a class="dues-text-link" href="{{ route('admin.dues.receipt', ['id' => $due->id, 'preview' => 1]) }}" target="_blank" rel="noopener noreferrer">Lihat bukti pembayaran</a>
             @endif
@@ -45,7 +45,7 @@
                         </div>
                         <div class="field">
                             <label for="amount-{{ $form }}">Nominal diterima (Rp)</label>
-                            <input id="amount-{{ $form }}" name="amount_received" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01"
+                            <input id="amount-{{ $form }}" data-rupiah name="amount_received" type="number" inputmode="decimal" min="1" max="999999999999.99" step="0.01"
                                 value="{{ old('_form') === $form ? old('amount_received') : ($family->amount ?? $due->amount) }}" required>
                             @if(old('_form') === $form) @error('amount_received')<small class="field-error">{{ $message }}</small>@enderror @endif
                         </div>

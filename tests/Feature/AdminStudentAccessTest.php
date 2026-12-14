@@ -96,7 +96,7 @@ class AdminStudentAccessTest extends TestCase
         $this->assertSame($admin->id, $student->payload['enrolled_by']);
         $this->assertTrue($student->account()->sole()->must_change_password);
         $this->assertTrue(Hash::check($access['password'], $student->account()->sole()->password));
-        foreach (['registrations', 'dues', 'cashbook'] as $section) {
+        foreach (['registrations', 'dues'] as $section) {
             $this->assertDatabaseMissing('records', ['section' => $section]);
         }
         $this->post($url, $fields)->assertSessionHasErrors('title');
@@ -185,8 +185,8 @@ class AdminStudentAccessTest extends TestCase
         $this->assertSame('income', $entry->status);
         $this->assertSame('275000.00', $entry->amount);
         $this->assertSame('2026-11-23', $entry->date->toDateString());
-        $this->get('/admin/cashbook?month=2026-11')->assertOk()
-            ->assertViewHas('finance', fn ($finance) => (float) $finance['income'] === 275000.0 && (float) $finance['balance'] === 275000.0);
+        $this->get('/admin/cashbook?month=2026-11')->assertRedirect('/admin/dues?month=2026-11');
+        $this->get('/admin/dues?month=2026-11')->assertOk()->assertViewHas('income', fn ($income) => (float) $income['REG'] === 275000.0);
         $this->actingAs(User::factory()->create(['is_admin' => false]))->get($download)->assertForbidden();
     }
 

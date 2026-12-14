@@ -37,7 +37,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
             });
         }
         if (filled($filters['status'] ?? null)) $query->where('status', $filters['status']);
-        $teams = $query->latest()->orderByDesc('id')->paginate(15)->withQueryString();
+        $teams = $query->orderBy('title')->orderBy('id')->paginate(15)->withQueryString();
         $contentFields = AdminContentFields::for('tournaments');
 
         return view('admin.tournament', compact('tournament', 'teams', 'counts', 'filters', 'contentFields'));

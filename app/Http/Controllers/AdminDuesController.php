@@ -20,6 +20,18 @@ use Illuminate\Validation\ValidationException;
 
 class AdminDuesController extends \App\Http\Controllers\Controller
 {
+    public function history(int $studentId)
+    {
+        $student = AdminRecord::where('section', 'students')->findOrFail($studentId);
+        if ($student->status === 'active') StudentDuesBilling::syncFamilyHistory($student);
+        $history = StudentDuesBilling::bills()->where('student_id', $studentId)
+            ->orderByDesc('billing_month')->paginate(24)->withQueryString();
+        $history->getCollection()->each(fn ($bill) => $bill->setRelation('student', $student));
+        $familySummary = StudentDuesBilling::familySummary($history->getCollection());
+
+        return view('admin.dues-history', compact('student', 'history', 'familySummary'));
+    }
+
     public function index(Request $request)
     {
         $current = Carbon::now('Asia/Jayapura');
@@ -46,6 +58,9 @@ class AdminDuesController extends \App\Http\Controllers\Controller
 
         $pending = StudentDuesBilling::pendingReceiptSql('bill');
         $roster = AdminRecord::query()->where('records.section', 'students')
+            ->where(fn ($query) => $query->where('records.status', 'active')->orWhereNotNull('bill.id'))
+            ->where(fn ($query) => $query->whereNull('records.date')->orWhere('records.date', '<=', Carbon::parse($start)->endOfMonth()->toDateString())
+                ->orWhereNotNull('bill.id'))
             ->leftJoinSub((clone $bills)->select(['id', 'student_id', 'status', 'amount', 'payload']), 'bill', 'bill.student_id', '=', 'records.id')
             ->leftJoinSub(StudentDuesBilling::openFamilies([$start]), 'family', 'family.kk_key', '=', 'records.kk_key')
             ->select('records.*', 'bill.id as due_id', 'family.pending_id', 'family.rejected_id')
@@ -96,7 +111,11 @@ class AdminDuesController extends \App\Http\Controllers\Controller
 
         $scheduled = DB::table('dues_publications')->where('billing_month', $start)->whereNull('published_at')->first();
 
-        return view('admin.dues', compact('scheduled', 'month', 'dues', 'stats', 'studentClasses', 'selectedClass', 'monthlyBills', 'familySummary', 'reviews'));
+        $income = StudentDuesBilling::income(Carbon::parse($start))
+            ->selectRaw("SUBSTRING_INDEX(cash_payment_source, '-', 1) as source, SUM(amount) as total")
+            ->groupBy('source')->pluck('total', 'source');
+
+        return view('admin.dues', compact('income', 'scheduled', 'month', 'dues', 'stats', 'studentClasses', 'selectedClass', 'monthlyBills', 'familySummary', 'reviews'));
     }
 
     public function readNotice(Request $request)
@@ -126,7 +145,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         if ($settings && $settings->periodFor(Carbon::parse($data['month'].'-01'))?->format('Y-m') !== $data['month']) {
             throw ValidationException::withMessages(['month' => 'Pilih bulan awal periode sesuai pengaturan jadwal iuran.']);
         }
-        $amount = $data['amount'] ?? $settings?->amount ?? DuesSetting::DEFAULT_AMOUNT;
+        $amount = $data['amount'] ?? StudentDuesBilling::publishedRate($data['month'].'-01') ?? $settings?->amount ?? DuesSetting::DEFAULT_AMOUNT;
         $count = DB::transaction(function () use ($data, $amount, $settings) {
             $count = StudentDuesBilling::issue($data['month'], $amount, $data['student_id'] ?? null, $settings);
             if (empty($data['student_id'])) {
@@ -243,6 +262,9 @@ class AdminDuesController extends \App\Http\Controllers\Controller
             $first = $familyPayment ? $target : $bills->first();
             if (!$first || $first->status !== 'unpaid' || $bills->contains(fn ($bill) => $bill->status !== 'unpaid' || (float) $bill->amount <= 0)) {
                 throw ValidationException::withMessages(['bills' => 'Daftar tagihan sudah berubah. Pilih tagihan yang belum lunas.']);
+            }
+            if ($received !== null && $bills->contains(fn ($bill) => $bill->receiptReviewStatus() === 'pending')) {
+                throw ValidationException::withMessages(['bills' => 'Validasi bukti pembayaran terlebih dahulu.']);
             }
             if (isset($data['receipt_version']) || ($received === null && $first->receiptReviewStatus() === 'pending')) {
                 $this->checkReceipt($first, $data['receipt_version'] ?? '');

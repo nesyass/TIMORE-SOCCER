@@ -1,5 +1,8 @@
 @extends('admin.layouts.admin')
-@section('title', 'Iuran Siswa')
+@section('title', 'Pembayaran')
+@push('page-styles')
+    <link rel="stylesheet" href="{{ asset('assets/admin/css/billing.css') }}">
+@endpush
 @section('content')
     @php
         $formatMonth = \Illuminate\Support\Carbon::parse($month.'-01')->locale('id')->translatedFormat('F Y');
@@ -15,27 +18,36 @@
             @endforeach
             <noscript><button class="btn" type="submit">Lihat bulan</button></noscript>
         </form>
-        <a class="btn dues-settings-link" href="{{ route('admin.dues.settings', ['month' => $month]) }}">Pengaturan iuran</a>
+        <a class="btn dues-settings-link" href="{{ route('admin.dues.settings', ['month' => $month]) }}"><x-admin.icon name="settings"/>Pengaturan iuran</a>
         @if($scheduled)
             <p class="meta-count">Tagihan dijadwalkan terbit {{ \Illuminate\Support\Carbon::parse($scheduled->publish_on)->locale('id')->translatedFormat('d F Y') }}.</p>
         @endif
     </div>
 
-    <section class="stats dues-stats" aria-label="Ringkasan iuran {{ $formatMonth }}">
-        @foreach ([
-            ['check', 'Sudah lunas', $stats['paid'], 'Jumlah siswa'],
-            ['clock', 'Belum lunas', $stats['unpaid'], 'Jumlah siswa'],
-            ['wallet', 'Nominal belum lunas', $rupiah($stats['outstanding']), 'Total tagihan yang belum dibayar'],
-            ['receipt', 'Nominal sudah lunas', $rupiah($stats['received']), 'Total pembayaran tercatat'],
-        ] as [$icon, $label, $value, $hint])
-            <div class="stat">
-                <span class="stat-label"><span class="stat-icon"><x-admin.icon :name="$icon" /></span>{{ $label }}</span>
-                <strong>{{ $value }}</strong>
-                <small>{{ $hint }}</small>
-            </div>
-        @endforeach
+    @php
+        $studentTotal = $stats['paid'] + $stats['unpaid'];
+        $paidPercent = $studentTotal ? round(100 * $stats['paid'] / $studentTotal) : 0;
+    @endphp
+    <section class="billing-summary" aria-label="Ringkasan iuran {{ $formatMonth }}">
+        <div class="billing-progress">
+            <h2>SPP {{ $formatMonth }}</h2>
+            <div class="billing-percent"><strong>{{ $paidPercent }}%</strong> siswa lunas</div>
+            <progress max="100" value="{{ $paidPercent }}" aria-label="Persentase siswa lunas"></progress>
+        </div>
+        <div class="billing-amounts">
+            <div><span>Sudah lunas</span><strong>{{ $stats['paid'] }} siswa</strong></div>
+            <div><span>Belum lunas</span><strong>{{ $stats['unpaid'] }} siswa</strong></div>
+            <div><span>Nominal sudah lunas</span><strong>{{ $rupiah($stats['received']) }}</strong></div>
+            <div><span>Nominal belum lunas</span><strong>{{ $rupiah($stats['outstanding']) }}</strong></div>
+        </div>
     </section>
-
+    <details class="income-report billing-report">
+        <summary><x-admin.icon name="wallet"/><span>Pemasukan {{ $formatMonth }}</span><strong>{{ $rupiah($income->sum()) }}</strong><x-admin.icon name="chevron"/></summary>
+        <p>Berdasarkan tanggal uang diterima, termasuk pelunasan tunggakan.</p>
+        @foreach(['IURAN'=>'SPP','REG'=>'Pendaftaran siswa','TEAM'=>'Turnamen'] as $key=>$label)
+            <div class="simple-row"><span>{{ $label }}</span><strong>{{ $rupiah($income->get($key,0)) }}</strong></div>
+        @endforeach
+    </details>
     <section class="panel dues-roster" aria-label="Daftar iuran siswa">
         <form method="GET" action="{{ route('admin.dues') }}" class="dues-filters" data-auto-filter aria-label="Filter iuran siswa">
             <input type="hidden" name="month" value="{{ $month }}">
@@ -78,7 +90,7 @@
                                 $settled = $student->payment_status === 'paid';
                             @endphp
                             <tr>
-                                <td class="record-name"><button type="button" class="dues-student-name" data-open-dialog="{{ $student->payment_status === 'review' && $review ? 'review-'.$review->id : 'student-'.$student->id }}">{{ $student->title }}</button></td>
+                                <td class="record-name"><a class="dues-student-name" href="{{ route('admin.dues.history', ['studentId' => $student->id, ...request()->only(['month', 'q', 'class', 'status'])]) }}" aria-label="Lihat riwayat SPP {{ $student->title }}">@include('admin.player-photo', ['player'=>$student])<span>{{ $student->title }}</span></a></td>
                                 <td data-label="Kelas">{{ $studentClasses[$class] ?? $class ?? 'Belum ditentukan' }}</td>
                                 <td data-label="Status">
                                     @if($student->payment_status === 'review')
@@ -92,16 +104,16 @@
                                     @if($due?->status === 'waived')
                                         <span class="dues-action-note">SPP dibebaskan bersyarat</span>
                                     @elseif($settled)
-                                        <span class="dues-action-note">Pembayaran tercatat</span>
+                                        <span class="dues-action-note">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : 'Pembayaran tercatat') }}</span>
                                     @elseif($student->payment_status === 'review' && $review)
                                         <button type="button" class="btn primary mini" data-open-dialog="review-{{ $review->id }}">Validasi pembayaran</button>
                                     @elseif($due)
                                         <div class="dues-row-action">
-                                            <button type="button" class="btn mini" data-open-dialog="student-{{ $student->id }}">Catat pembayaran</button>
+                                            <button type="button" class="btn primary mini" data-open-dialog="student-{{ $student->id }}">Catat pembayaran</button>
                                             @if($rejected)<small class="dues-action-note">Bukti ditolak</small>@endif
                                         </div>
                                     @else
-                                        <span class="dues-action-note">Tagihan belum terbit</span>
+                                        <div class="dues-row-action"><span class="dues-action-note">Tagihan belum terbit</span><button type="button" class="btn mini" data-open-dialog="student-{{ $student->id }}">Bebaskan SPP</button></div>
                                     @endif
                                 </td>
                             </tr>
@@ -114,7 +126,7 @@
     </section>
 
     @foreach($dues as $student)
-        @continue($student->payment_status === 'review')
+        @continue($student->payment_status !== 'unpaid')
         @php
             $due = $monthlyBills->get($student->due_id);
             $family = $familyFor($student);

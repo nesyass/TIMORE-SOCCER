@@ -164,7 +164,7 @@
                 const updateTotal = () => {
                     const cents = [...groupPayment.querySelectorAll('[data-dues-amount]:checked')]
                         .reduce((sum, input) => sum + Number(input.dataset.duesAmount), 0);
-                    total.textContent = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'}).format(cents / 100);
+                    total.textContent = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR', minimumFractionDigits: 0}).format(cents / 100);
                 };
                 groupPayment.addEventListener('change', updateTotal);
                 updateTotal();
@@ -206,16 +206,27 @@
             document.addEventListener('toggle', (event) => {
                 const menu = event.target;
                 if (!menu.matches('[data-admin-menu]')) return;
+                const panel = menu.querySelector('.action-menu-panel');
+                // Keep the dropdown above scrolling tables and transformed rows.
+                if (panel?.showPopover && menu.isConnected) {
+                    panel.popover = 'manual';
+                    if (menu.open) panel.showPopover();
+                    else panel.hidePopover();
+                }
                 if (menu.open) {
                     if (openMenu && openMenu !== menu) openMenu.open = false;
                     openMenu = menu;
                     positionMenu();
-                } else if (openMenu === menu) {
-                    openMenu = undefined;
+                } else {
+                    panel?.classList.remove('is-positioned');
+                    if (openMenu === menu) openMenu = undefined;
                 }
             }, true);
             document.addEventListener('click', (event) => {
-                if (openMenu?.open && !openMenu.contains(event.target)) openMenu.open = false;
+                if (!openMenu?.open) return;
+                if (!openMenu.contains(event.target) || event.target.closest('.action-menu-panel :is(a,button)')) {
+                    openMenu.open = false;
+                }
             });
             document.addEventListener('keydown', (event) => {
                 if (event.key !== 'Escape') return;
@@ -340,6 +351,17 @@
 
         window.addEventListener('pageshow', () => {
             submitStatus.textContent = '';
+        });
+
+        // Toast notifications: auto-dismiss after a few seconds.
+        document.querySelectorAll('[data-toast]').forEach((toast) => {
+            const close = () => {
+                if (toast.classList.contains('is-leaving')) return;
+                toast.classList.add('is-leaving');
+                setTimeout(() => toast.remove(), 300);
+            };
+            toast.querySelector('[data-toast-close]')?.addEventListener('click', close);
+            setTimeout(close, 4500);
         });
     });
 

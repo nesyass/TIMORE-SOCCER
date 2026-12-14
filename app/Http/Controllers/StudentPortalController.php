@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Services\StudentDuesBilling;
+use App\Services\StudentEnrollment;
+use App\Services\WhatsAppClickToChat;
 use App\Services\AdminManualPayment;
 use Illuminate\Http\Request;
 use App\Support\UploadLimits;
@@ -41,6 +43,10 @@ class StudentPortalController extends Controller
 
     public function showLogin(Request $request)
     {
+        if ($request->user('web')?->is_admin) {
+            return redirect()->route('admin.dashboard');
+        }
+
         $account = $request->user('student');
         if ($account && $account->student?->status === 'active') {
             return redirect()->route($account->must_change_password ? 'portal.password.setup' : 'portal.index');
@@ -52,39 +58,53 @@ class StudentPortalController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'login' => ['required', 'string', 'max:100'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
         ]);
 
-        $username = trim($credentials['login']);
-        if (!Auth::guard('student')->attemptWhen(
-            ['username' => $username, 'password' => $credentials['password']],
-            fn ($account) => $account->username === $username,
-        )) {
-            return back()->withErrors([
-                'login' => 'Username siswa atau password tidak sesuai.',
-            ])->onlyInput('login');
-        }
+        $login = trim($credentials['login']);
+        $password = $credentials['password'];
 
-        $account = Auth::guard('student')->user();
-        if (!$account->student || $account->student->section !== 'students' || $account->student->status !== 'active') {
+        // Admin (peran super) masuk memakai email + password, lalu diarahkan ke dashboard admin.
+        if (Auth::guard('web')->attempt(['email' => $login, 'password' => $password, 'is_admin' => true])) {
             Auth::guard('student')->logout();
+            $guard = Auth::guard('web');
+            $request->session()->regenerate(true);
+            $request->session()->put('admin.password_fingerprint', $guard->hashPasswordForCookie($guard->user()->getAuthPassword()));
 
-            return back()->withErrors([
-                'login' => 'Akun siswa belum aktif atau sedang dinonaktifkan.',
-            ])->onlyInput('login');
+            return redirect()->route('admin.dashboard');
         }
 
-        $request->session()->regenerate(true);
-        $request->session()->put('student.password_fingerprint', $account->sessionPasswordFingerprint());
+        // Siswa masuk memakai username + password.
+        if (Auth::guard('student')->attemptWhen(
+            ['username' => $login, 'password' => $password],
+            fn ($account) => $account->username === $login,
+        )) {
+            Auth::guard('web')->logout();
+            $account = Auth::guard('student')->user();
+            if (!$account->student || $account->student->section !== 'students' || $account->student->status !== 'active') {
+                Auth::guard('student')->logout();
 
-        if ($account->must_change_password) {
-            $request->session()->forget('url.intended');
+                return back()->withErrors([
+                    'login' => 'Akun siswa belum aktif atau sedang dinonaktifkan.',
+                ])->onlyInput('login');
+            }
 
-            return redirect()->route('portal.password.setup');
+            $request->session()->regenerate(true);
+            $request->session()->put('student.password_fingerprint', $account->sessionPasswordFingerprint());
+
+            if ($account->must_change_password) {
+                $request->session()->forget('url.intended');
+
+                return redirect()->route('portal.password.setup');
+            }
+
+            return redirect()->intended(route('portal.index'));
         }
 
-        return redirect()->intended(route('portal.index'));
+        return back()->withErrors([
+            'login' => 'Username atau password tidak sesuai.',
+        ])->onlyInput('login');
     }
 
     public function logout(Request $request)
@@ -94,6 +114,37 @@ class StudentPortalController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    public function liveVersion(Request $request)
+    {
+        $account = $request->user('student');
+        $student = $account->student;
+        $family = $student->kk_key
+            ? StudentDuesBilling::familyBills($student->kk_key)
+            : StudentDuesBilling::bills()->where('student_id', $student->id);
+
+        // Include changes within one timestamp tick without sending private rows to the browser.
+        $fingerprint = static fn ($query) => $query->toBase()
+            ->selectRaw("COUNT(*) AS total, SUM(CRC32(CONCAT_WS('|', id, student_id, status, title,
+                subtitle, amount, date, billing_month, coach_id, payload))) AS revision")->first();
+        $sessions = AdminRecord::where('section', 'schedules')->where('status', 'active');
+        $parts = [
+            today('Asia/Jayapura')->toDateString(), $account->username, $student->id,
+            $student->title, $student->subtitle, $student->payload,
+            $fingerprint($family),
+            $fingerprint(AdminRecord::where('section', 'attendances')->where('student_id', $student->id)),
+            $fingerprint(AdminRecord::whereIn('id', (clone $sessions)->select('id'))
+                ->orWhereIn('id', (clone $sessions)->select('coach_id'))),
+            DB::table('schedule_holidays')->whereIn('schedule_id', $sessions->select('id'))
+                ->where('session_date', '>=', today('Asia/Jayapura')->toDateString())
+                ->orderBy('id')->get(['schedule_id', 'session_date', 'reason']),
+            DB::table('dues_settings')->where('id', 1)->first(['cash', 'bank', 'wallet']),
+            DB::table('dues_notices')->orderByDesc('published_at')->orderByDesc('billing_month')
+                ->limit(3)->get(['billing_month', 'published_at', 'message']),
+        ];
+
+        return response()->json(['version' => hash_hmac('sha256', json_encode($parts, JSON_THROW_ON_ERROR), config('app.key'))]);
     }
 
     public function index(Request $request)
@@ -111,7 +162,7 @@ class StudentPortalController extends Controller
 
         $allSchedules = AdminRecord::where('section', 'schedules')
             ->where('status', 'active')
-            ->with(['scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
+            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
             ->orderBy('id')
             ->get();
 
@@ -131,6 +182,7 @@ class StudentPortalController extends Controller
             ->values();
 
         StudentDuesBilling::syncPublishedCurrentMonth($student->id);
+        StudentDuesBilling::syncFamilyHistory($student);
         $duesQuery = AdminRecord::where('section', 'dues')
             ->where('student_id', $student->id)
             ->orderByDesc('billing_month')
@@ -146,7 +198,7 @@ class StudentPortalController extends Controller
         $familyRejections = StudentDuesBilling::bills()->whereKey($rejectedIds->all())->get(['id', 'payload'])
             ->mapWithKeys(fn ($due) => [$due->id => data_get($due->payload, 'receipt_rejection_reason')]);
         $duesNotices = DB::table('dues_notices')
-            ->whereIn('billing_month', $dues->pluck('billing_month')->filter()->map->toDateString())
+            ->whereIn('billing_month', $unpaidDues->pluck('billing_month')->filter()->map->toDateString())
             ->orderByDesc('published_at')->limit(3)->get();
         $duesSettings = \App\Models\DuesSetting::find(1);
 
@@ -157,6 +209,7 @@ class StudentPortalController extends Controller
                 ->first();
         }
 
+        $addressValue = StudentEnrollment::identityFor($student, $registrationRecord)['alamat'] ?? null;
         $attendanceQuery = AdminRecord::where('section', 'attendances')->where('student_id', $student->id)
             ->whereNotExists(fn ($duplicate) => $duplicate->selectRaw('1')->from('records as preferred')
                 ->where('preferred.section', 'attendances')
@@ -201,6 +254,7 @@ class StudentPortalController extends Controller
             'familyRejections',
             'duesNotices',
             'registrationRecord',
+            'addressValue',
             'attendances',
             'attendanceSummary',
             'paymentMethods'
@@ -214,7 +268,7 @@ class StudentPortalController extends Controller
         $data = $request->validate([
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1995-01-01', 'before:today'],
             'address' => ['nullable', 'string', 'max:500'],
-            'whatsapp' => ['nullable', 'regex:/^\+?[0-9][0-9 ()-]{7,20}$/'],
+            'whatsapp' => WhatsAppClickToChat::numberRules(false),
             'photo' => UploadLimits::photo(UploadLimits::PROFILE_EDGE),
             'remove_photo' => ['nullable', 'boolean'],
         ], [
@@ -223,18 +277,6 @@ class StudentPortalController extends Controller
             ...UploadLimits::photoMessages('photo', UploadLimits::PROFILE_EDGE),
         ]);
 
-        $payload = $student->payload ?? [];
-        if (array_key_exists('birth_date', $data)) {
-            $payload['birth_date'] = $data['birth_date'];
-        }
-        if (array_key_exists('address', $data)) {
-            $payload['address'] = trim((string) ($data['address'] ?? ''));
-        }
-        if (array_key_exists('whatsapp', $data) && $data['whatsapp'] !== null && $data['whatsapp'] !== '') {
-            $payload['whatsapp'] = trim($data['whatsapp']);
-        }
-
-        $oldPhoto = $payload['photo'] ?? null;
         $newPhoto = null;
 
         if ($request->hasFile('photo')) {
@@ -242,13 +284,24 @@ class StudentPortalController extends Controller
             if (!$newPhoto) {
                 return back()->withErrors(['photo' => 'Foto profil gagal disimpan. Silakan coba lagi.']);
             }
-            $payload['photo'] = $newPhoto;
-        } elseif ($request->boolean('remove_photo')) {
-            unset($payload['photo']);
         }
 
         try {
-            $student->update(['payload' => $payload]);
+            $oldPhoto = DB::transaction(function () use ($student, $data, $newPhoto) {
+                // Re-read after upload so a parallel class transfer is not overwritten.
+                $current = AdminRecord::where('section', 'students')->where('status', 'active')
+                    ->lockForUpdate()->findOrFail($student->id);
+                $payload = $current->payload ?? [];
+                $oldPhoto = $payload['photo'] ?? null;
+                if (array_key_exists('birth_date', $data)) $payload['birth_date'] = $data['birth_date'];
+                if (array_key_exists('address', $data)) $payload['address'] = trim((string) $data['address']);
+                if (!empty($data['whatsapp'])) $payload['whatsapp'] = trim($data['whatsapp']);
+                if ($newPhoto) $payload['photo'] = $newPhoto;
+                elseif (!empty($data['remove_photo'])) unset($payload['photo']);
+                $current->update(['payload' => $payload]);
+
+                return $oldPhoto;
+            });
         } catch (\Throwable $error) {
             if ($newPhoto) {
                 Storage::disk('local')->delete($newPhoto);

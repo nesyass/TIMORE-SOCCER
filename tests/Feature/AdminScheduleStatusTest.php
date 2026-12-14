@@ -13,6 +13,23 @@ class AdminScheduleStatusTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_device_day_matches_dashboard_and_schedule_while_attendance_uses_school_date(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-15 00:08:00', 'Asia/Jayapura'));
+        $this->actingAs(\App\Models\User::factory()->create(['is_admin'=>true]));
+        AdminRecord::create(['section'=>'schedules','title'=>'Sesi Senin','status'=>'active','date'=>'2026-12-14',
+            'payload'=>['group'=>'U-10','start_time'=>'16:00','end_time'=>'17:00']]);
+        AdminRecord::create(['section'=>'schedules','title'=>'Sesi dini hari','status'=>'active','date'=>'2026-12-15',
+            'payload'=>['group'=>'U-10','start_time'=>'01:00','end_time'=>'01:45']]);
+        $this->get('/admin')->assertOk()->assertDontSee('Sesi Senin')->assertSee('Sesi dini hari');
+        $this->withUnencryptedCookie('admin_timezone','Asia/Jakarta');
+        foreach (['/admin','/admin/schedules'] as $url) {
+            $this->get($url)->assertOk()->assertSee('14:00 - 15:00')->assertSee('23:00 - 23:45')
+                ->assertViewHas('sessions', fn ($rows) => $rows->pluck(3)->all() === ['2026-12-14','2026-12-15']);
+        }
+    }
+
+
     public function test_schedule_photo_and_holiday_are_managed_from_the_weekly_schedule(): void
     {
         Storage::fake('local');
@@ -69,13 +86,13 @@ class AdminScheduleStatusTest extends TestCase
         $this->assertDatabaseCount('schedule_holidays', 2);
         $this->assertSame('active', $schedule->refresh()->status);
         $this->get('/admin/schedules?status=holiday')->assertOk()->assertSee('Lapangan sedang diperbaiki.');
-        $this->get('/admin')->assertOk()->assertSee('Lapangan sedang diperbaiki.')->assertSee('Penutupan lapangan.')
-            ->assertViewHas('routine', fn ($routine) => $routine->isEmpty());
+        $this->get('/admin')->assertOk()->assertSee('Lapangan sedang diperbaiki.')->assertDontSee('Isi presensi');
+        $this->get('/admin/schedules?date='.$nextWeek)->assertOk()->assertSee('Penutupan lapangan.');
 
         $this->put($url, ['status' => 'regular', 'session_date' => $today])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('schedule_holidays', 1);
-        $this->get('/admin')->assertOk()->assertDontSee('Lapangan sedang diperbaiki.')->assertSee('Penutupan lapangan.')
-            ->assertViewHas('routine', fn ($routine) => $routine->first()->id === $schedule->id);
+        $this->get('/admin')->assertOk()->assertDontSee('Lapangan sedang diperbaiki.')->assertSee('Isi presensi')
+            ->assertSee(route('admin.attendances.index',['date'=>$today,'class'=>'U-17']));
 
         $this->post('/admin/schedules', ['title' => 'Latihan tanpa foto'] + $slot)->assertSessionHasNoErrors();
         $this->assertNull(data_get(AdminRecord::where('title', 'Latihan tanpa foto')->sole()->payload, 'cover'));

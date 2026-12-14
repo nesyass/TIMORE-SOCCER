@@ -40,6 +40,7 @@ class EnsureStudent
             ]);
         }
 
+        $account->setRelation('student', $student);
         $request->session()->put('student.password_fingerprint', $fingerprint);
         if ($account->must_change_password && ! $request->routeIs('portal.password.setup', 'portal.password')) {
             abort_if($request->expectsJson(), 403, 'Buat kata sandi baru untuk melanjutkan.');

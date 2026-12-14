@@ -23,7 +23,7 @@ class EnsureAdmin
 
             abort_if($request->expectsJson(), 401);
 
-            return redirect()->route('admin.login')->withErrors(['email' => 'Silakan masuk kembali.']);
+            return redirect()->route('login')->withErrors(['login' => 'Silakan masuk kembali.']);
         }
 
         $response = $next($request);

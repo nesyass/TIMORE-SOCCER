@@ -2,45 +2,28 @@
     <img class="brand-mark" src="{{ asset('assets/admin/images/timore-crest.png') }}" alt="" width="48" height="48">
     <span><strong>Timore Soccer School</strong><small>Administrator</small></span>
 </a>
+@php
+    $sectionKey = request()->route('section');
+    $activeMenu = match(true) {
+        request()->routeIs('admin.dashboard*') => 'home',
+        request()->routeIs('admin.settings', 'admin.home-hero.*', 'admin.registrations.payment-settings', 'admin.dues.settings') || in_array($sectionKey, ['coaches','achievements']) => 'settings',
+        request()->routeIs('admin.dues*') || $sectionKey === 'cashbook' => 'dues',
+        request()->routeIs('admin.attendances.*') || $sectionKey === 'schedules' => 'schedules',
+        request()->routeIs('admin.tournaments.*') || in_array($sectionKey, ['tournaments','team-registrations']) => 'tournaments',
+        default => 'students',
+    };
+@endphp
 <nav class="admin-nav" aria-label="Navigasi admin">
-    <a class="nav-item {{ request()->routeIs('admin.dashboard*') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}" @if(request()->routeIs('admin.dashboard*')) aria-current="page" @endif><x-admin.icon name="dashboard" /> Dashboard</a>
-    @php
-        $groups = [
-            ['Pendaftaran', 'file-plus', ['registrations' => 'Pendaftaran siswa']],
-            ['Data Siswa', 'student-card', ['students' => 'Data Siswa']],
-            ['Pelatih & Pengurus', 'users', ['coaches' => 'Pelatih & Pengurus']],
-            ['Jadwal Rutin', 'calendar', ['schedules' => 'Jadwal rutin']],
-            ['Presensi Latihan', 'clipboard-check', ['attendances' => 'Presensi Latihan']],
-            ['Turnamen TSS', 'trophy', ['tournaments' => 'Turnamen TSS']],
-            ['Prestasi', 'award', ['achievements' => 'Prestasi']],
-            ['Keuangan', 'wallet', ['cashbook' => 'Buku kas', 'dues' => 'Iuran siswa']],
-        ];
-        $current = match (true) {
-            request()->routeIs('admin.registrations.payment-settings', 'admin.registrations.payment-instructions') => 'registrations',
-            request()->routeIs('admin.dues', 'admin.dues.*') => 'dues',
-            request()->routeIs('admin.attendances.index') => 'attendances',
-            request()->routeIs('admin.students.classes') => 'students',
-            request()->routeIs('admin.tournaments.show') => 'tournaments',
-            default => request()->route('section'),
-        };
-    @endphp
-    @foreach ($groups as [$group, $icon, $links])
-        @if (count($links) === 1)
-            @php($slug = array_key_first($links))
-            @php($url = match ($slug) { 'attendances' => route('admin.attendances.index'), default => route('admin.index', $slug) })
-            <a href="{{ $url }}" class="nav-item {{ $current === $slug ? 'active' : '' }}" @if($current === $slug) aria-current="page" @endif><x-admin.icon :name="$icon" /> {{ $group }}</a>
-        @else
-            <details @if(isset($links[$current])) open @endif>
-                <summary class="nav-item"><x-admin.icon :name="$icon" /> {{ $group }} <x-admin.icon name="chevron" class="nav-caret" /></summary>
-                <div class="nav-submenu">
-                    @foreach ($links as $slug => $label)
-                        <a href="{{ route('admin.index', $slug) }}" class="nav-item {{ $current === $slug ? 'active' : '' }}" @if($current === $slug) aria-current="page" @endif><x-admin.icon :name="$slug === 'cashbook' ? 'ledger' : 'receipt'" /> {{ $label }}</a>
-                    @endforeach
-                </div>
-            </details>
-        @endif
+    @foreach([
+        ['home','Beranda','dashboard',route('admin.dashboard')],
+        ['students','Siswa','users',route('admin.index','students')],
+        ['schedules','Latihan','calendar',route('admin.index','schedules')],
+        ['dues','Pembayaran','wallet',route('admin.dues')],
+        ['tournaments','Turnamen','trophy',route('admin.index','tournaments')],
+        ['settings','Pengaturan','settings',route('admin.settings')],
+    ] as [$key,$label,$icon,$url])
+        <a href="{{ $url }}" class="nav-item {{ $key === $activeMenu ? 'active' : '' }}" @if($activeMenu === $key) aria-current="page" @endif><x-admin.icon :name="$icon" /> {{ $label }}</a>
     @endforeach
-    <a class="nav-item {{ request()->routeIs('admin.home-hero.*') ? 'active' : '' }}" href="{{ route('admin.home-hero.edit') }}" @if(request()->routeIs('admin.home-hero.*')) aria-current="page" @endif><x-admin.icon name="image" /> Hero Beranda</a>
 </nav>
 <div class="sidebar-foot">
     <details class="account" data-admin-menu>

@@ -9,10 +9,100 @@ use Illuminate\Support\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StudentDuesBilling
 {
-    public const DEFAULT_NOTICE = 'Tagihan SPP sudah terbit. Silakan cek nominal, jatuh tempo, dan cara pembayaran di menu Pembayaran.';
+    public const DEFAULT_NOTICE = 'Tagihan SPP sudah terbit. Silakan cek nominal dan cara pembayaran di menu Pembayaran.';
+
+    // Dipanggil dalam transaksi perubahan KK. Bukti yang masih diperiksa harus tetap di keluarga asal.
+    public static function changeFamily(AdminRecord $student, ?string $previousKey): void
+    {
+        $open = self::bills()->where('student_id', $student->id)->where('status', 'unpaid');
+        $months = (clone $open)->lockForUpdate()->pluck('billing_month');
+        if ($months->isNotEmpty()) {
+            $pending = self::bills()->where('status', 'unpaid')->whereIn('billing_month', $months)
+                ->whereRaw(self::pendingReceiptSql('records'))
+                ->whereHas('student', fn ($q) => $q->whereKey($student->id)
+                    ->orWhereIn('kk_key', array_filter([$previousKey, $student->kk_key])));
+            if ($pending->lockForUpdate()->first(['id'])) {
+                throw ValidationException::withMessages(['nomor_kk' => 'Selesaikan validasi bukti SPP sebelum mengubah nomor KK.']);
+            }
+            // Salinan tunggakan sebelum siswa masuk tidak boleh berpindah ke KK baru.
+            if ($student->date) {
+                $open->whereNotNull('payload->family_source_id')
+                    ->where('billing_month', '<', $student->date->copy()->startOfMonth()->toDateString())->delete();
+            }
+        }
+        if ($student->kk_key) {
+            self::reconcileFamily($student->kk_key);
+            if ($student->status === 'active') self::syncFamilyHistory($student);
+        }
+    }
+
+    public static function syncFamilyHistory(AdminRecord $student): void
+    {
+        if (!$student->kk_key || !self::familyBills($student->kk_key)
+            ->whereIn('status', ['paid', 'unpaid'])
+            ->whereNotIn('billing_month', self::bills()->where('student_id', $student->id)->select('billing_month'))
+            ->where(fn ($q) => $q->where('status', 'unpaid')
+                ->orWhere('billing_month', '>=', $student->date?->copy()->startOfMonth()->toDateString() ?? '1000-01-01'))
+            ->exists()) return;
+
+        DB::transaction(function () use ($student) {
+            $student = AdminRecord::where('section', 'students')->lockForUpdate()->findOrFail($student->id);
+            if (!$student->kk_key) return;
+            $bills = self::familyBills($student->kk_key)->whereIn('status', ['paid', 'unpaid'])
+                ->orderBy('id')->lockForUpdate()->get();
+            foreach ($bills->groupBy(fn ($bill) => $bill->billing_month->toDateString()) as $month => $period) {
+                if ($period->contains('student_id', $student->id)) continue;
+                $paid = self::familyPayment($period, $student->kk_key);
+                if ($paid && $student->date && $month < $student->date->copy()->startOfMonth()->toDateString()) continue;
+                $source = $paid ?? $period->where('status', 'unpaid')->sortByDesc('amount')->first();
+                if (!$source) continue;
+                $payload = array_intersect_key($source->payload ?? [], array_flip(['base_amount', 'period_end', 'due_on']));
+                $payload['family_source_id'] = $source->id;
+                $bill = AdminRecord::create(['section' => 'dues', 'student_id' => $student->id, 'title' => $student->title,
+                    'billing_month' => $month, 'date' => $month, 'status' => 'unpaid', 'amount' => $source->amount, 'payload' => $payload]);
+                if ($paid) self::coverFamily(collect([$bill]), $paid);
+            }
+        }, 3);
+    }
+
+    public static function coverEnrollmentMonth(AdminRecord $student, AdminRecord $registration, array $payment): void
+    {
+        $month = $student->date->copy()->startOfMonth()->toDateString();
+        $bill = self::bills()->where('student_id', $student->id)->where('billing_month', $month)->lockForUpdate()->first();
+        if ($bill && $bill->status !== 'unpaid') return;
+
+        $coversFamily = $student->kk_key && (float) $payment['amount'] > 0;
+        if ($coversFamily && self::familyBills($student->kk_key)->where('billing_month', $month)
+            ->where('status', 'unpaid')->whereRaw(self::pendingReceiptSql('records'))->lockForUpdate()->exists()) {
+            throw ValidationException::withMessages(['payment' => 'Ada bukti SPP keluarga bulan ini yang menunggu validasi. Periksa bukti tersebut sebelum mengonfirmasi pendaftaran.']);
+        }
+
+        $values = [
+            'status' => 'paid', 'amount' => '0.00',
+            'payload' => [...($bill?->payload ?? []), 'enrollment_registration_id' => $registration->id,
+                'paid_on' => $payment['date'], 'payment_method' => 'Termasuk biaya pendaftaran',
+                ...($coversFamily ? ['paid_family_key' => $student->kk_key] : [])],
+        ];
+        if ($bill) {
+            $bill->update($values);
+        } else {
+            AdminRecord::create([...$values, 'section' => 'dues', 'student_id' => $student->id,
+                'billing_month' => $month, 'date' => $month, 'title' => $student->title]);
+        }
+        if ($coversFamily) self::reconcileFamily($student->kk_key, $month);
+    }
+
+    // Hanya tarif dasar yang dikunci, bukan nominal setelah potongan atau pelunasan keluarga.
+    public static function publishedRate(string $month): ?string
+    {
+        return DB::table('dues_publications')->where('billing_month', $month)->whereNotNull('published_at')->value('amount')
+            ?? self::bills()->where('billing_month', $month)->whereNotNull('payload->base_amount')
+                ->oldest('id')->value('payload->base_amount');
+    }
 
     public static function syncPublishedCurrentMonth(?int $studentId = null): void
     {
@@ -40,11 +130,33 @@ class StudentDuesBilling
         if (!$missing->exists()) return;
 
         if (!$publication) {
-            $bill = self::bills()->where('billing_month', $month)->oldest('id')->first();
-            $amount = data_get($bill?->payload, 'base_amount') ?? $bill?->amount ?? $settings?->amount ?? DuesSetting::DEFAULT_AMOUNT;
+            $bill = self::bills()->where('billing_month', $month)->where('amount', '>', 0)->oldest('id')->first();
+            $amount = self::publishedRate($month) ?? $bill?->amount ?? $settings?->amount ?? DuesSetting::DEFAULT_AMOUNT;
         }
 
         self::issue(substr($month, 0, 7), $amount, $studentId, $settings, $publication?->publish_on);
+    }
+
+    public static function income(Carbon $day): Builder
+    {
+        return AdminRecord::where('section', 'cashbook')->where('status', 'income')
+            ->whereNotNull('cash_payment_source')
+            ->whereBetween('date', [$day->copy()->startOfMonth()->toDateString(), $day->copy()->endOfMonth()->toDateString()]);
+    }
+
+    public static function ensureMonthly(): void
+    {
+        $month = today('Asia/Jayapura')->startOfMonth()->toDateString();
+        $publication = DB::table('dues_publications')->where('billing_month', $month)->first();
+        if ($publication?->published_at) return;
+        if (!$publication) {
+            DB::table('dues_publications')->insertOrIgnore([
+                'billing_month' => $month,
+                'amount' => self::publishedRate($month) ?? DuesSetting::find(1)?->amount ?? DuesSetting::DEFAULT_AMOUNT,
+                'publish_on' => $month,
+            ]);
+        }
+        self::publish($month);
     }
 
     public static function publishReady(): void
@@ -79,7 +191,7 @@ class StudentDuesBilling
         if (!$period || $today->lt($period->copy()->day($settings->issue_day))) return;
 
         DB::transaction(function () use ($period, $settings) {
-            $count = self::issue($period->format('Y-m'), $settings->amount, null, $settings);
+            $count = self::issue($period->format('Y-m'), self::publishedRate($period->toDateString()) ?? $settings->amount, null, $settings);
             if ($count) {
                 DB::table('dues_notices')->insertOrIgnore([
                     'billing_month' => $period->toDateString(),
@@ -100,10 +212,15 @@ class StudentDuesBilling
         }
 
         return DB::transaction(function () use ($start, $end, $dueOn, $amount, $studentId) {
+            $lockedRate = self::publishedRate($start->toDateString());
+            if ($lockedRate !== null && self::cents($lockedRate) !== self::cents($amount)) {
+                throw ValidationException::withMessages(['amount' => 'Tarif periode ini sudah terkunci. Pilih bulan lain untuk mengubah tarif.']);
+            }
             // Penerbitan manual per siswa juga mencakup saudara aktif dengan KK yang sama.
             $familyKey = $studentId ? AdminRecord::where('section', 'students')->whereKey($studentId)->value('kk_key') : null;
             $count = 0;
             $students = AdminRecord::where('section', 'students')->where('status', 'active')
+                ->where(fn ($query) => $query->whereNull('date')->orWhere('date', '<=', $end->toDateString()))
                 ->when($studentId, fn ($query) => $familyKey ? $query->where('kk_key', $familyKey) : $query->whereKey($studentId));
             $students->select(['id', 'title', 'payload'])->lockForUpdate()->chunkById(200, function ($batch) use ($start, $end, $dueOn, $amount, &$count) {
                 $issued = AdminRecord::where('section', 'dues')->whereIn('student_id', $batch->modelKeys())
@@ -215,6 +332,7 @@ class StudentDuesBilling
     {
         return $bills->first(fn ($bill) => $bill->status === 'paid'
             && !data_get($bill->payload, 'covered_by_due_id')
+            && (!data_get($bill->payload, 'enrollment_registration_id') || data_get($bill->payload, 'paid_family_key'))
             && data_get($bill->payload, 'paid_family_key', $key) === $key);
     }
 

@@ -1,0 +1,182 @@
+/* =========================================================
+   UI/UX Pro Max — enhancement layer (visible redesign)
+   Glassmorphism, gradient, motion, typography, contrast
+   ========================================================= */
+
+/* ---------- Typography ---------- */
+body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1, h2, h3, .brand strong, .stat strong, .fieldset legend, legend {
+    font-family: "Space Grotesk", "Arial Narrow", system-ui, sans-serif;
+}
+
+/* ---------- Glassmorphism tokens ---------- */
+:root {
+    --glass-blur: 20px;
+    --glass: rgb(255 255 255 / 62%);
+    --glass-strong: rgb(255 255 255 / 85%);
+    --glass-border: rgb(255 255 255 / 90%);
+    --glass-sheen: rgb(255 255 255 / 65%);
+    --brand-glow: rgb(233 179 59 / 30%);
+    --accent-glow: rgb(99 102 241 / 24%);
+    --accent2-glow: rgb(14 165 233 / 20%);
+}
+:root[data-theme="dark"] {
+    --glass: rgb(255 255 255 / 5%);
+    --glass-strong: rgb(17 24 39 / 70%);
+    --glass-border: rgb(255 255 255 / 15%);
+    --glass-sheen: rgb(255 255 255 / 11%);
+    --brand-glow: rgb(233 179 59 / 27%);
+    --accent-glow: rgb(99 102 241 / 28%);
+    --accent2-glow: rgb(14 165 233 / 23%);
+}
+
+/* ---------- Ambient gradient background (makes glass visible) ---------- */
+body {
+    background:
+        radial-gradient(1100px 760px at 4% -8%, var(--brand-glow), transparent 56%),
+        radial-gradient(920px 700px at 100% -2%, var(--accent2-glow), transparent 52%),
+        radial-gradient(1000px 820px at 104% 104%, var(--accent-glow), transparent 58%),
+        var(--canvas);
+    background-attachment: fixed;
+}
+
+/* ---------- Frosted surfaces with border + top shine ---------- */
+.sidebar {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 38%), var(--glass);
+    backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+    border-right: 1px solid var(--glass-border);
+}
+.navigation-drawer {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 35%), var(--glass-strong);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+}
+dialog.modal {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 30%), var(--glass-strong);
+    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 45%), inset 0 1px 0 var(--glass-sheen);
+}
+.stat, .login-card, .content-card {
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 40%), var(--glass);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    border: 1px solid var(--glass-border);
+}
+
+/* ---------- Motion ---------- */
+@keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to { opacity: 1; transform: none; }
+}
+.panel, .table-wrap, .simple-list { animation: fade-in-up .5s cubic-bezier(.22, 1, .36, 1) both; }
+.stat { animation: pop-in .45s cubic-bezier(.22, 1, .36, 1) both; }
+.simple-stats .stat:nth-child(1) { animation-delay: .04s; }
+.simple-stats .stat:nth-child(2) { animation-delay: .1s; }
+.simple-stats .stat:nth-child(3) { animation-delay: .16s; }
+.simple-stats .stat:nth-child(4) { animation-delay: .22s; }
+
+.stat { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.stat:hover { transform: translateY(-3px); box-shadow: 0 16px 34px var(--overlay); }
+
+/* ---------- Contrast: primary CTA & active nav ---------- */
+.btn.primary {
+    background: linear-gradient(135deg, var(--brand-hover), var(--brand));
+    color: var(--brand-contrast);
+    border-color: transparent;
+    box-shadow: 0 4px 18px rgb(233 179 59 / 45%);
+}
+.btn.primary:hover { box-shadow: 0 6px 26px rgb(233 179 59 / 60%); filter: brightness(1.04); }
+.nav-item.active { border-left-color: var(--brand); background: var(--nav-active); }
+
+/* ---------- Toast notifications ---------- */
+.toast-region {
+    position: fixed; top: 16px; right: 16px; z-index: 200;
+    display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.toast {
+    display: flex; align-items: flex-start; gap: 10px;
+    min-width: 260px; max-width: 400px; padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--glass-strong);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 12px 32px var(--overlay), inset 0 1px 0 var(--glass-sheen);
+    pointer-events: auto;
+    animation: toast-in .35s cubic-bezier(.21, 1.02, .73, 1);
+}
+.toast--success { border-left: 4px solid var(--success); }
+.toast__icon { flex: none; color: var(--success); margin-top: 1px; }
+.toast__icon .icon { width: 20px; height: 20px; }
+.toast__message { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text); flex: 1; }
+.toast__close {
+    flex: none; border: 0; background: transparent; color: var(--text-muted);
+    cursor: pointer; font-size: 22px; line-height: 1; padding: 0 4px; border-radius: 6px;
+}
+.toast__close:hover { color: var(--text); background: var(--surface-hover); }
+.toast.is-leaving { animation: toast-out .28s ease forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(-10px) scale(.97); } }
+
+/* ---------- Smooth transitions & focus ---------- */
+a, button, .btn, .nav-item, .simple-row, .stat, .tabs a, .student-class-nav a {
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease,
+                box-shadow .18s ease, transform .18s ease, opacity .18s ease, filter .18s ease;
+}
+.records-table tbody tr { transition: background-color .14s ease; }
+.records-table tbody tr:hover { background: var(--surface-soft); }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* ---------- Student drawer ---------- */
+.student-drawer__head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px;
+}
+.student-drawer__lead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.student-drawer__back {
+    width: 38px; min-height: 38px; padding: 0; flex: none;
+    display: grid; place-items: center; border-radius: 10px;
+}
+.student-drawer__back .icon { width: 20px; height: 20px; }
+.student-drawer__title { min-width: 0; }
+.student-drawer__title h2 { margin: 0; }
+.student-drawer__class { margin: 3px 0 0; color: var(--text-muted); font-size: 13px; }
+.student-details__full { grid-column: 1 / -1; }
+.student-drawer__links { display: grid; gap: 8px; margin: 0 0 20px; }
+.student-drawer__links .simple-row { gap: 10px; }
+.student-drawer__links .simple-row > .icon:last-child { margin-left: auto; }
+
+/* ---------- Form fieldset grouping ---------- */
+.data-form fieldset.form-section {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px; margin: 0; padding: 0; border: 0;
+}
+.data-form fieldset.form-section legend {
+    grid-column: 1 / -1; padding: 0; margin: 0 0 4px;
+    font-size: 13px; font-weight: 600; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--accent-text);
+}
+
+/* ---------- Category checkboxes ---------- */
+.classes-options {
+    display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 8px 12px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft);
+}
+.classes-options .check-field { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; }
+.classes-options .check-field input { width: 16px; height: 16px; accent-color: var(--brand); }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

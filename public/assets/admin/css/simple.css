@@ -1,0 +1,73 @@
+/* Shared work lists and compact navigation */
+.simple-row, .simple-stats a, .simple-tabs a {
+    color: var(--text);
+    text-decoration: none;
+    border-radius: 10px;
+    transition: background-color .16s, box-shadow .16s;
+}
+.simple-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: transparent;
+    border: 0;
+    width: 100%;
+    padding: 16px 10px;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.simple-row + .simple-row, .simple-list details { border-top: 1px solid var(--border); }
+.simple-row span:not(.stat-icon,.badge) { flex: 1; min-width: 0; }
+.simple-row small, .monthly-form small, .income-report p {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+.simple-row svg, .simple-stats svg { width: 21px; height: 21px; flex: none; }
+.simple-list summary, button.simple-row, .income-report summary { cursor: pointer; }
+.simple-list summary::-webkit-details-marker { display: none; }
+.simple-list details[open] summary > svg { transform: rotate(90deg); }
+.simple-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-bottom: 20px; }
+.simple-stats a { display: grid; gap: 6px; padding: 20px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+.simple-stats strong { font-size: clamp(20px,2vw,28px); color: var(--text); overflow-wrap: anywhere; }
+.simple-stats svg { justify-self: end; grid-row: 1; grid-column: 2; }
+.simple-stats strong { grid-row: 1; grid-column: 1; }
+.simple-tabs, .simple-date { display: flex; align-items: center; gap: 6px; }
+.simple-tabs { margin-bottom: 18px; }
+.simple-tabs a { padding: 11px 16px; font-weight: 600; }
+.simple-tabs [aria-current] { background: var(--text); color: var(--surface); }
+.simple-date input { width: auto; min-width: 0; }
+.simple-date .btn { font-size: 22px; line-height: 1; min-width: 40px; }
+.panel.simple-list, .panel.income-report { margin-bottom: 18px; padding: 20px; }
+.simple-list .panel-head { padding: 0 0 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.simple-list h2, .monthly-form h2 { margin: 0; font-size: 18px; }
+.income-report summary { font-weight: 650; }
+.monthly-form { display: grid; gap: 20px; max-width: 640px; padding: 24px; }
+dialog.modal.student-drawer { margin: 0 0 0 auto; width: min(520px,100%); max-height: 100dvh; height: 100dvh; border-radius: 16px 0 0 16px; }
+.student-drawer .form-actions { flex-wrap: wrap; }
+:is(button,a,summary).simple-row:is(:hover,:focus-visible), .simple-tabs a:not([aria-current]):hover, .simple-stats a:hover {
+    background: var(--surface-hover);
+    box-shadow: inset 0 0 0 1px var(--input-border);
+}
+@media (max-width: 620px) {
+    .simple-stats { grid-template-columns: 1fr; gap: 8px; }
+    .simple-stats a { padding: 14px; }
+    .simple-row { flex-wrap: wrap; padding: 14px 6px; gap: 10px; }
+    .simple-row > span:first-of-type:not(.stat-icon) { min-width: 120px; }
+    .panel.simple-list, .monthly-form { padding: 14px; }
+    .simple-date { width: 100%; }
+    .simple-date input { flex: 1; }
+}
+
+.player-photo {
+    flex: none; width: 46px; height: 46px; position: relative; overflow: hidden;
+    border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 720;
+    color: #175854; background: #d8f2eb;
+}
+.player-photo.tone-1 { background: #fff0c9; color: #794810; }
+.player-photo.tone-2 { background: #dfebfc; color: #254775; }
+.player-photo.tone-3 { background: #ece6fa; color: #503787; }
+.player-photo img { position: absolute; inset: 0; object-fit: cover; width: 100%; height: 100%; }

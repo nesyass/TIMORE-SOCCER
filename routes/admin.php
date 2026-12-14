@@ -16,12 +16,13 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Middleware\EnsureAdmin;
 
 Route::prefix('admin')->name('admin.')->group(function () {
-    Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login')->name('login.submit');
+    Route::redirect('/login', '/login')->name('login');
+    Route::post('/login', fn () => redirect()->route('login'))->name('login.submit');
 
     Route::middleware(EnsureAdmin::class)->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
+        Route::view('/settings', 'admin.settings')->name('settings');
         Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard.overview');
         Route::get('/registrations/payment-settings', [AdminRegistrationPaymentController::class, 'edit'])->name('registrations.payment-settings');
         Route::put('/registrations/payment-settings', [AdminRegistrationPaymentController::class, 'update'])->name('registrations.payment-settings.update');
@@ -35,7 +36,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/attendances', [AdminAttendanceController::class, 'index'])->name('attendances.index');
         Route::post('/attendances', [AdminAttendanceController::class, 'store'])->name('attendances.store');
         Route::get('/dues', [AdminDuesController::class, 'index'])->name('dues');
+        Route::get('/dues/students/{studentId}/history', [AdminDuesController::class, 'history'])->whereNumber('studentId')->name('dues.history');
         Route::post('/dues/notices/read', [AdminDuesController::class, 'readNotice'])->name('dues.notices.read');
+        Route::put('/dues/monthly', [AdminDuesSettingsController::class, 'monthly'])->name('dues.monthly');
         Route::get('/dues/settings', [AdminDuesSettingsController::class, 'edit'])->name('dues.settings');
         Route::put('/dues/settings', [AdminDuesSettingsController::class, 'update'])->name('dues.settings.update');
         Route::post('/dues/families', [AdminDuesSettingsController::class, 'family'])->name('dues.families');
@@ -49,6 +52,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/dues/{id}/reject', [AdminDuesController::class, 'reject'])->whereNumber('id')->name('dues.reject');
         Route::get('/dues/{id}/receipt', [AdminDuesController::class, 'receipt'])->whereNumber('id')->name('dues.receipt');
         Route::put('/schedules/{id}/session-status', [AdminScheduleStatusController::class, 'update'])->whereNumber('id')->name('schedules.session-status');
+        Route::get('/students/{id}/photo', [AdminController::class, 'studentPhoto'])->whereNumber('id')->name('students.photo');
+        Route::get('/students/{id}/attendance', [AdminController::class,'attendanceHistory'])->whereNumber('id')->name('students.attendance');
         Route::get('/students/{id}/details', [AdminController::class, 'studentDetails'])->whereNumber('id')->name('students.details');
         Route::get('/students/{id}/documents/{document}', [AdminController::class, 'studentDocument'])
             ->whereNumber('id')->whereIn('document', ['dokumen_kk', 'dokumen_akta', 'dokumen_ijazah'])->name('students.documents');

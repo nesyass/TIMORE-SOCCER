@@ -18,12 +18,12 @@
     @if($recover) @error('coach_id') <small class="field-error" id="{{ $prefix }}-coach-error">{{ $message }}</small> @enderror @endif
 </div>
 <div class="field">
-    <label for="{{ $prefix }}-date">Tanggal sesi pertama</label>
+    <label for="{{ $prefix }}-date">Tanggal acuan latihan</label>
     <input id="{{ $prefix }}-date" type="date" name="date" required min="1000-01-01" max="9999-12-31"
         value="{{ $value('date', $scheduleValues['date'] ?? '') }}"
         aria-describedby="{{ $prefix }}-date-hint{{ $recover && $errors->has('date') ? ' '.$prefix.'-date-error' : '' }}"
         @if($recover && $errors->has('date')) aria-invalid="true" @endif>
-    <small id="{{ $prefix }}-date-hint">Latihan rutin berulang pada hari yang sama setiap minggu.</small>
+    <small id="{{ $prefix }}-date-hint">Latihan berulang setiap minggu pada hari ini. Setelah jadwal aktif, presensi pekan sebelumnya juga bisa diisi.</small>
     @if($recover) @error('date') <small class="field-error" id="{{ $prefix }}-date-error">{{ $message }}</small> @enderror @endif
 </div>
 @foreach(['start_time' => 'Jam mulai (WIT)', 'end_time' => 'Jam selesai (WIT)'] as $key => $label)

@@ -8,8 +8,9 @@
     <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="{{ ($team || $registration > 0) ? 'Kembali ke pratinjau WhatsApp' : 'Kembali ke daftar pendaftaran' }}"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
-    <section class="panel registration-payment-editor" aria-labelledby="page-title">
-        <p>Pengaturan ini berlaku untuk semua pesan instruksi berikutnya. Isi setidaknya satu metode. Kolom yang kosong tidak akan muncul di pesan.</p>
+    <section class="panel club-editor registration-payment-editor" aria-labelledby="page-title">
+        @unless($team)<p>Biaya pendaftaran standar <strong>Rp 100.000</strong> sudah termasuk SPP bulan pertama.</p>@endunless
+        <p>Isi minimal satu metode pembayaran.</p>
         <form action="{{ route('admin.registrations.payment-settings.update') }}" method="POST" class="data-form">
             @csrf @method('PUT')
             @if($team)<input type="hidden" name="team" value="{{ $team->id }}">@endif
@@ -20,7 +21,7 @@
                     <textarea id="payment-{{ $key }}" name="{{ $key }}" rows="2" maxlength="240">{{ old($key, $settings->$key) }}</textarea>
                 </div>
             @endforeach
-            <div class="wide form-actions"><button class="btn" type="submit">{{ ($team || $registration > 0) ? 'Simpan dan lihat pesan' : 'Simpan metode' }}</button></div>
+            <div class="wide form-actions"><button class="btn primary" type="submit">{{ ($team || $registration > 0) ? 'Simpan dan lihat pesan' : 'Simpan metode' }}</button></div>
         </form>
     </section>
 @endsection

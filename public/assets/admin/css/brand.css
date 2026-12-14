@@ -1,0 +1,158 @@
+/* =========================================================
+   TIMORE COMMAND CENTER — soccer club identity & motion
+   ========================================================= */
+
+/* ---------- Tokens ---------- */
+:root {
+    --pitch-line: rgb(233 179 59 / 7%);
+    --brand-sheen: rgb(255 255 255 / 45%);
+    --brand-glow-strong: rgb(233 179 59 / 55%);
+}
+:root[data-theme="dark"] {
+    --pitch-line: rgb(233 179 59 / 6%);
+    --brand-sheen: rgb(255 255 255 / 14%);
+}
+
+@font-face {
+    font-family: 'DM Sans';
+    src: url('../fonts/dm-sans.woff2') format('woff2');
+    font-weight: 100 1000;
+    font-display: swap;
+}
+body, h1, h2, h3, .brand strong, .stat strong, .fieldset legend, legend, .page-heading h1 {
+    font-family: 'DM Sans', system-ui, sans-serif;
+}
+body { font-size: 14.5px; line-height: 1.55; }
+.page-heading h1 { font-size: clamp(24px, 2.2vw, 30px); font-weight: 720; letter-spacing: -.035em; }
+h2, h3, .brand strong { letter-spacing: -.022em; font-weight: 680; }
+.nav-item, .btn { font-weight: 580; }
+th, .btn.mini, .record-name .subtitle { font-size: 13px; }
+.money, .stat strong { font-variant-numeric: tabular-nums; }
+.action-menu > summary.btn.menu-trigger { scale: none; transform: none; }
+.action-menu .action-menu-panel:not(.is-positioned) {
+    position: fixed;
+    visibility: hidden;
+    inset: 0 auto auto 0;
+    margin: 0;
+}
+
+/* ---------- Ambient: diagonal pitch-line texture over the gradient ---------- */
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+        135deg,
+        transparent 0,
+        transparent 38px,
+        var(--pitch-line) 38px,
+        var(--pitch-line) 40px
+    );
+    background-attachment: fixed;
+}
+
+/* ---------- Brand crest treatment ---------- */
+.brand { position: relative; }
+.brand::before {
+    content: '';
+    position: absolute;
+    left: -12px; top: -20px; bottom: -20px; width: 3px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--brand), var(--brand-hover));
+    box-shadow: 0 0 12px var(--brand-glow-strong);
+}
+.brand .brand-mark {
+    box-shadow: 0 0 0 1px var(--brand-glow-strong), 0 4px 16px rgb(0 0 0 / 20%);
+}
+
+/* ---------- Nav active: bold left accent + soft glow ---------- */
+.nav-item {
+    position: relative;
+    border-radius: 10px;
+}
+.nav-item.active {
+    background: var(--nav-active);
+    border-left-color: var(--brand);
+    box-shadow: inset 0 0 0 1px var(--brand-glow-strong);
+}
+.nav-item.active .icon { color: var(--brand); }
+
+/* ---------- Primary CTA: gold gradient + sheen sweep ---------- */
+.btn.primary {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--brand-hover), var(--brand));
+    color: var(--brand-contrast);
+    border-color: transparent;
+    box-shadow: 0 4px 18px rgb(233 179 59 / 45%);
+}
+.btn.primary::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -60%; width: 40%; height: 100%;
+    background: linear-gradient(100deg, transparent, var(--brand-sheen), transparent);
+    transform: skewX(-18deg);
+    transition: left .5s ease;
+}
+.btn.primary:hover::after { left: 130%; }
+.btn.primary:hover { box-shadow: 0 6px 26px rgb(233 179 59 / 60%); }
+
+/* ---------- Cards: entrance + hover lift ---------- */
+@keyframes rise {
+    from { opacity: 0; transform: translateY(14px) scale(.985); }
+    to { opacity: 1; transform: none; }
+}
+.panel, .stat, .table-wrap, .simple-list { animation: rise .5s cubic-bezier(.22, 1, .36, 1) both; }
+.stat { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.stat:hover { transform: translateY(-3px); box-shadow: 0 16px 34px var(--overlay); }
+
+/* Stagger the stat cards on the dashboard */
+.simple-stats .stat:nth-child(1) { animation-delay: .05s; }
+.simple-stats .stat:nth-child(2) { animation-delay: .12s; }
+.simple-stats .stat:nth-child(3) { animation-delay: .19s; }
+.simple-stats .stat:nth-child(4) { animation-delay: .26s; }
+
+/* ---------- Brand accent pulse on the dashboard notice ---------- */
+.dashboard-notice {
+    position: relative;
+    border-left: 3px solid var(--brand);
+    box-shadow: 0 0 0 1px var(--brand-glow-strong), 0 8px 26px var(--overlay);
+}
+.dashboard-notice-icon { color: var(--brand); }
+
+/* ---------- Modal entrance ---------- */
+dialog.modal[open], dialog.student-drawer[open] { animation: rise .25s ease; }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* Desktop navigation already provides a return path. */
+@media (min-width: 1024px) {
+    .page-heading .page-heading-return { display: none; }
+}
+.action-menu-panel.is-positioned {
+    right: auto;
+    bottom: auto;
+    color: var(--text);
+    text-align: start;
+    animation: none;
+    transition: none;
+}
+.action-menu > .menu-trigger { transition-property: color, background-color, border-color; }
+.panel:has(.action-menu), .table-wrap:has(.action-menu) { animation: none; }
+
+.brand { gap: 9px; padding-inline: 5px; }
+.brand .brand-mark { width: 40px; height: 40px; }
+.brand strong { white-space: nowrap; font-size: 14.5px; line-height: 1.4; }
+@media (max-width: 300px) {
+    .brand strong { font-size: 13px; }
+    .brand .brand-mark { width: 32px; height: 32px; }
+}

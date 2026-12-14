@@ -13,17 +13,17 @@
     <a class="btn page-return-button" href="{{ route('admin.index', 'tournaments') }}" aria-label="Kembali ke Turnamen TSS" title="Kembali ke Turnamen TSS"><x-admin.icon name="arrow-left" /></a>
 @endsection
 @section('content')
-    <div class="dashboard-grid tournament-overview">
+    <div class="cup-overview">
         <section class="panel">
-            <div class="panel-head"><h2>Pengaturan turnamen</h2><x-admin.status-badge :status="$tournament->status" /></div>
+            <div class="panel-head"><h2>Detail turnamen</h2><x-admin.status-badge :status="$tournament->status" /></div>
             <dl class="student-details">
-                <div><dt>Lokasi</dt><dd>{{ $tournament->subtitle ?: '—' }}</dd></div>
                 <div><dt>Tanggal turnamen</dt><dd>{{ $date($tournament->date) }}</dd></div>
-                <div><dt>Pendaftaran WIT</dt><dd>{{ $date($info['opens_on'] ?? null) }} – {{ $date($info['closes_on'] ?? null) }}</dd></div>
+                <div><dt>Lokasi</dt><dd>{{ $tournament->subtitle ?: 'Belum diatur' }}</dd></div>
+                <div><dt>Kelompok usia</dt><dd>{{ implode(', ', $tournament->tournamentCategories()) ?: 'Belum diatur' }}</dd></div>
+                <div><dt>Status pendaftaran</dt><dd>{{ $state === 'open' ? 'Pendaftaran terbuka' : 'Pendaftaran tertutup' }}</dd></div>
+                <div><dt>Pendaftaran (WIT)</dt><dd>{{ $date($info['opens_on'] ?? null) }} – {{ $date($info['closes_on'] ?? null) }}</dd></div>
                 <div><dt>Biaya per tim</dt><dd>{{ isset($info['entry_fee']) ? $rupiah($info['entry_fee']) : 'Belum diatur' }}</dd></div>
-                <div><dt>Kategori</dt><dd>{{ implode(', ', $tournament->tournamentCategories()) ?: 'Belum diatur' }}</dd></div>
                 <div><dt>Status kegiatan</dt><dd>{{ $tournament->eventStatusLabel() }}</dd></div>
-                <div><dt>Status pendaftaran</dt><dd><span class="pill {{ $state === 'open' ? 'pill-success' : '' }}">{{ $state === 'open' ? 'Terbuka' : 'Tertutup' }}</span></dd></div>
             </dl>
             <div class="actions tournament-actions">
                 <button class="btn" type="button" data-open-dialog="edit-tournament">Edit detail</button>
@@ -40,33 +40,29 @@
                 </form>
             </div>
             <p class="section-caption">
-                Pendaftaran tim terbuka saat turnamen diterbitkan, statusnya <strong>Berlangsung</strong>, dan tanggalnya berada dalam periode pendaftaran yang diatur.
-                @if($blockers) Saat ini tertutup karena {{ implode(', ', $blockers) }}. @endif
+                @if($blockers) Pendaftaran ditutup karena {{ implode(', ', $blockers) }}. @endif
             </p>
         </section>
         <section class="panel">
             <div class="panel-head"><h2>Ringkasan tim</h2></div>
-            <dl class="student-details">
-                <div><dt>Total pendaftar</dt><dd>{{ $counts->sum() }}</dd></div>
-                <div><dt>Pendaftaran baru</dt><dd>{{ $counts->get('new', 0) }}</dd></div>
-                <div><dt>Menunggu pembayaran</dt><dd>{{ $counts->get('waiting_payment', 0) }}</dd></div>
-                <div><dt>Pembayaran berhasil</dt><dd>{{ $counts->get('active', 0) }}</dd></div>
-                <div><dt>Kedaluwarsa</dt><dd>{{ $counts->get('expired', 0) }}</dd></div>
-            </dl>
+            <div class="cup-counts" data-live-filter-links>
+                @foreach([''=>'Semua tim', ...$teamStatuses] as $key=>$label)
+                    <a href="{{ route('admin.tournaments.show', ['id'=>$tournament->id, ...($key ? ['status'=>$key] : [])]) }}" @if(($filters['status'] ?? '')===$key) aria-current="page" @endif>
+                        <span>{{ $label }}</span><strong>{{ $key ? $counts->get($key,0) : $counts->sum() }}</strong>
+                    </a>
+                @endforeach
+            </div>
         </section>
     </div>
 
     <section class="panel tournament-teams" aria-labelledby="team-list-heading">
         <div class="panel-head">
-            <div><h2 id="team-list-heading">Tim pendaftar</h2><p class="section-caption">Daftar tim dari SSB atau klub eksternal.</p></div>
+            <h2 id="team-list-heading">Tim pendaftar</h2>
             @if($state === 'open')<button type="button" class="btn primary" data-open-dialog="add-team">Catat tim</button>@endif
         </div>
         <form class="filters" method="GET" data-auto-filter action="{{ route('admin.tournaments.show', $tournament) }}" aria-label="Filter tim pendaftar">
             <div class="field"><label for="team-query" class="sr-only">Cari tim atau SSB</label><input id="team-query" type="search" name="q" placeholder="Cari tim atau SSB" value="{{ $filters['q'] ?? '' }}"></div>
-            <div class="field"><label for="team-status" class="sr-only">Status pembayaran</label><select id="team-status" name="status">
-                <option value="">Semua status</option>
-                @foreach($teamStatuses as $value => $label)<option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>@endforeach
-            </select></div>
+            @if($filters['status'])<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
             <noscript><button type="submit" class="btn">Cari</button></noscript>
         </form>
         @if($teams->isEmpty())
@@ -117,7 +113,7 @@
     <dialog class="modal" id="add-team" aria-labelledby="add-team-heading" @if($errors->any() && old('_form') === 'add-team') data-restore-form @endif>
         <div class="modal-content">
             <h2 id="add-team-heading">Catat pendaftaran tim</h2>
-            <p>@if(!empty($info['entry_fee']))Jumlah yang ditagihkan adalah {{ $rupiah($info['entry_fee']) }}.@else Biaya per tim belum diatur; nominal diisi saat konfirmasi pembayaran.@endif Tim dicatat sebagai pendaftaran baru. Kirim instruksi pembayaran ke PIC dari daftar tim.</p>
+            <p class="cup-fee">@if(!empty($info['entry_fee']))Biaya per tim <strong> {{ $rupiah($info['entry_fee']) }}</strong>@else Biaya per tim belum diatur; nominal diisi saat konfirmasi pembayaran.@endif Tim dicatat sebagai pendaftaran baru. Kirim instruksi pembayaran ke PIC dari daftar tim.</p>
             <form class="data-form" method="POST" action="{{ route('admin.tournaments.teams.store', $tournament) }}" aria-labelledby="add-team-heading">
                 @csrf <input type="hidden" name="_form" value="add-team">
                 @foreach(['club' => 'Nama SSB / klub', 'team' => 'Nama tim', 'contact_name' => 'Nama penanggung jawab', 'whatsapp' => 'Nomor WhatsApp PIC'] as $field => $label)

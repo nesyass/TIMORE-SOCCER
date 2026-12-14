@@ -7,6 +7,10 @@ use App\Http\Middleware\EnsureStudent;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicSiteController::class, 'home'])->name('home');
+Route::get('/jadwal', [PublicSiteController::class, 'schedules'])->name('public.schedules');
+Route::get('/turnamen', [PublicSiteController::class, 'tournaments'])->name('public.tournaments');
+Route::get('/pelatih', [PublicSiteController::class, 'coaches'])->name('public.coaches');
+Route::get('/prestasi', [PublicSiteController::class, 'achievements'])->name('public.achievements');
 Route::get('/media/hero-beranda', [HomeHeroController::class, 'photo'])->name('public.hero.photo');
 Route::get('/turnamen/{id}', [PublicSiteController::class, 'showTournament'])
     ->whereNumber('id')
@@ -35,6 +39,7 @@ Route::post('/logout', [StudentPortalController::class, 'logout'])->name('logout
 
 Route::middleware(EnsureStudent::class)->prefix('portal')->name('portal.')->group(function () {
     Route::get('/', [StudentPortalController::class, 'index'])->name('index');
+    Route::get('/live/version', [StudentPortalController::class, 'liveVersion'])->name('live-version');
     Route::get('/password', [StudentPortalController::class, 'showPasswordSetup'])->name('password.setup');
     Route::post('/password', [StudentPortalController::class, 'updatePassword'])->name('password');
     Route::post('/profile', [StudentPortalController::class, 'updateProfile'])->name('profile.update');

@@ -420,6 +420,8 @@ tbody tr:hover { background: var(--surface-soft); }
 [data-attendance-search-form][hidden], [data-attendance-row][hidden] { display: none; }
 .attendance-status-options { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .attendance-status-option { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 6px; cursor: pointer; white-space: nowrap; }
+.attendance-status-options:disabled .attendance-status-option { cursor: default; }
+.attendance-status-options:disabled input:checked + span { color: var(--accent-text); font-weight: 700; }
 .attendance-status-option input[type="radio"] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--brand); }
 .upload-area { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; padding: 12px; border: 1px dashed var(--input-border); border-radius: 10px; background: var(--surface-soft); }
 .upload-area.drag-over { border-color: var(--brand); outline: 2px solid var(--brand); }
@@ -444,8 +446,13 @@ tbody tr:hover { background: var(--surface-soft); }
 .dues-filters .field { flex: 0 1 152px; }
 .dues-table th:last-child, .dues-table td:last-child { padding-inline-start: 22px; }
 .dues-table td.money { font-variant-numeric: tabular-nums; }
-.dues-student-name { padding: 3px 0; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
-.dues-student-name:hover { text-decoration: underline; text-underline-offset: 4px; }
+.dues-student-name { display: inline-block; padding: 3px 0; border-radius: 3px; color: var(--text); font: inherit; font-weight: 650; text-decoration: none; text-align: left; cursor: pointer; }
+.dues-student-name:is(:hover, :focus-visible) { text-decoration: none; color: var(--text); }
+.dues-table tbody tr:has(.dues-student-name:is(:hover, :focus-visible)) { background: var(--surface-hover); }
+.dues-student-name:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
+.dues-history-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.dues-history-heading span { color: var(--text-muted); font-size: 13px; }
+.dues-history-heading h2 { margin: 4px 0 0; font-size: 20px; }
 .dues-action-note { color: var(--text-muted); font-size: 13px; }
 .dues-row-action { display: flex; align-items: flex-start; flex-direction: column; gap: 3px; }
 .dues-dialog .modal-content { display: grid; gap: 16px; }

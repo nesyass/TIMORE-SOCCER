@@ -31,7 +31,9 @@ class AdminRegistrationAccessController extends Controller
             }
         }
         $message = $password === null ? null : implode("\n", [
-            "Halo, pembayaran pendaftaran Timore Soccer School untuk {$student->title} sudah dikonfirmasi.",
+            data_get($registration->payload, 'family_registration_waiver')
+                ? "Halo, pendaftaran {$student->title} di Timore Soccer School sudah dikonfirmasi."
+                : "Halo, pembayaran pendaftaran Timore Soccer School untuk {$student->title} sudah dikonfirmasi.",
             '',
             'Silakan masuk ke portal siswa dengan akses berikut.',
             'Login: '.route('login'),

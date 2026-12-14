@@ -1,0 +1,104 @@
+/* Shared surfaces for competitions and school settings */
+.banner-preview {
+    isolation: isolate;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 25px 28px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: linear-gradient(112deg,#101e35 12%,#163952 68%,#12635f);
+    color: white;
+    margin-bottom: 18px;
+}
+.banner-preview h2 { font-size: 23px; line-height: 1.2; margin: 0; }
+.banner-preview p { margin: 5px 0 0; color: #dfeaf4; }
+.banner-preview div { max-width: 74%; overflow-wrap: anywhere; }
+.setting-icon {
+    width: 52px; height: 52px; display: grid; place-items: center; flex: none;
+    background: #ffffff12; color: #ffd46b; border-radius: 15px; border: 1px solid #ffffff24;
+}
+.settings-groups, .cup-overview {
+    display: grid; gap: 18px; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start;
+}
+.panel { background: var(--surface); border-radius: 16px; }
+.panel, .table-wrap { animation: none; }
+.settings-groups .panel, .cup-overview .panel { padding: 22px; }
+.settings-groups h2, .cup-overview h2, .tournament-teams h2 { margin: 0; font-size: 18px; }
+.settings-groups h2 { margin-bottom: 12px; }
+.settings-link {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 6px; text-decoration: none; color: var(--text);
+}
+.settings-link + .settings-link { border-top: 1px solid var(--border); }
+.settings-link span:nth-child(2) { flex: 1; }
+.settings-link small { color: var(--text-muted); display: block; font-size: 13px; margin-top: 2px; }
+.settings-link:hover, .cup-counts a:hover { background: var(--surface-hover); border-radius: 10px; }
+.setting-icon { width: 44px; height: 44px; background: var(--nav-active); color: var(--accent-text); }
+.settings-groups section:nth-child(2) .setting-icon { background: var(--success-bg); color: var(--success); }
+.settings-link > svg { color: var(--text-muted); width: 17px; }
+.club-editor.panel { padding: 24px; width: 100%; max-width: none; }
+.club-editor .field { gap: 7px; }
+.club-editor textarea { resize: vertical; }
+.club-editor label, .modal .field > label { font-weight: 630; }
+.club-editor .form-actions, .modal .form-actions.wide {
+    background: var(--surface); border-top: 1px solid var(--border); padding-top: 16px;
+}
+.monthly-form.club-editor { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.monthly-form.club-editor > :is(h2,div:first-of-type,div:last-child,div:nth-last-child(2)) { grid-column: 1/-1; }
+.monthly-form #amount { font-size: 21px; font-weight: 670; }
+.monthly-form.club-editor > div:last-child { display: flex; justify-content: flex-end; gap: 10px; }
+.banner-preview { min-height: 190px; background: #10243b; }
+.banner-preview img, .banner-preview::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.banner-preview::before { content: ''; z-index: -1; background: linear-gradient(90deg,#07192cf5,#07192cb8 67%,#07192c40); }
+.banner-preview small { display: block; color: #ffda7b; font-weight: 700; margin-bottom: 10px; }
+.banner-preview h2 { font-size: clamp(21px,2vw,30px); }
+.banner-preview p { white-space: pre-line; }
+.cup-overview { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); margin-bottom: 18px; }
+.cup-overview .student-details { margin: 0 0 16px; }
+.cup-overview .section-caption { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); }
+.cup-counts a {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 9px 12px; border-radius: 10px; color: var(--text); text-decoration: none;
+}
+.cup-counts strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.cup-counts a[aria-current] { background: var(--nav-active); color: var(--accent-text); font-weight: 650; }
+.cup-overview .tournament-actions { gap: 8px; justify-content: start; }
+.cup-overview .btn, .tournament-teams .btn.mini { font-size: 13px; }
+.records-table .record-thumbnail { width: 52px; height: 54px; border-radius: 10px; object-fit: cover; }
+.records-table .subtitle { font-size: 13px; }
+.records-table .btn.primary { box-shadow: none; }
+.records-table .actions { flex-wrap: wrap; }
+.records-table .money { white-space: nowrap; }
+.records-table { min-width: 0; }
+.modal:has(.content-fields), #add-team { width: min(730px,calc(100vw - 28px)); }
+.modal .content-fields {
+    margin: 4px 0 0; background: var(--surface-soft); border: 1px solid var(--border);
+    padding: 16px; border-radius: 14px; min-width: 0;
+}
+.modal .content-fields legend { color: var(--accent-text); font-size: 15px; font-weight: 680; }
+.modal .field > :is(input:not([type=checkbox],[type=radio]),select) { min-width: 0; height: 44px; }
+.modal .classes-options { padding: 0; background: none; border: 0; gap: 8px; }
+.modal .classes-options .check-field {
+    min-height: 40px; border-radius: 22px; padding: 7px 14px; background: var(--surface);
+    border: 1px solid var(--border); cursor: pointer;
+}
+.modal .classes-options .check-field:has(:checked) { background: var(--nav-active); border-color: var(--brand); }
+.modal .classes-options .check-field span { color: var(--text); font-weight: 600; }
+.modal .form-actions.wide { position: sticky; bottom: 0; z-index: 1; padding-bottom: 10px; }
+.cup-fee { padding: 12px 14px; border-radius: 10px; background: var(--surface-soft); }
+@media(max-width: 850px) {
+    .settings-groups, .cup-overview { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width: 767px) {
+    .banner-preview { padding: 18px 16px; gap: 12px; }
+    .banner-preview p { font-size: 13px; }
+    .banner-preview div { max-width: 100%; }
+    .club-editor.panel, .settings-groups .panel, .cup-overview .panel { padding: 16px; }
+    .monthly-form.club-editor { grid-template-columns: minmax(0,1fr); }
+    .modal .content-fields { padding: 12px; }
+    .modal .form-actions.wide { position: static; }
+    .tournament-teams .filters .field, .filters .field { flex: 1 1 100%; }
+    .records-table .record-actions .actions { justify-content: flex-start; }
+}

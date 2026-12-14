@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
 use App\Models\RegistrationPaymentSetting;
+use App\Services\StudentFamily;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,6 +18,7 @@ class AdminRegistrationPaymentController extends Controller
         if (!in_array($registration->status, AdminRecord::OPEN_REGISTRATION_STATUSES, true) || data_get($registration->payload, 'verified_at')) {
             return redirect()->route('admin.index', 'registrations');
         }
+        StudentFamily::applyRegistrationFee($registration);
         $settings = RegistrationPaymentSetting::current();
         $message = $settings->message($registration);
         $number = RegistrationPaymentSetting::recipientNumber($registration);

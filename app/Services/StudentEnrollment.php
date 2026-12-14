@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdminRecord;
 use App\Support\UploadLimits;
 use Closure;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class StudentEnrollment
             'program_usia' => ['required', 'string', Rule::in(array_keys($studentClasses))],
             'nama_wali' => ['required', 'string', 'max:120'],
             'no_whatsapp' => WhatsAppClickToChat::numberRules(),
-            'catatan' => ['required', 'string', 'max:1000'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
             'nik' => ['required', 'digits:16'],
             'nomor_kk' => ['required', 'digits:16'],
             'nama_ayah' => ['required', 'string', 'max:120'],
@@ -75,7 +76,6 @@ class StudentEnrollment
             'nama_ayah.required' => 'Isi nama lengkap ayah.',
             'nama_ibu.required' => 'Isi nama lengkap ibu.',
             'asal_sekolah.required' => 'Isi sekolah asal siswa.',
-            'catatan.required' => 'Isi catatan. Jika tidak ada, tulis “Tidak ada”.',
             'dokumen_kk.required' => 'Unggah kartu keluarga.',
             'dokumen_akta.required' => 'Unggah akta kelahiran.',
             'dokumen_*.max' => 'Ukuran setiap dokumen maksimal 2 MB.',
@@ -97,6 +97,21 @@ class StudentEnrollment
         }
 
         return $data;
+    }
+
+    public static function identityFor(AdminRecord $record, ?AdminRecord $registration): array
+    {
+        $identity = [];
+        foreach ([$registration, $record] as $source) {
+            if ($encrypted = data_get($source?->payload, 'identity_details')) {
+                $identity = array_replace($identity, Crypt::decrypt($encrypted));
+            }
+        }
+        if ($record->section === 'students' && array_key_exists('address', $record->payload ?? [])) {
+            $identity['alamat'] = $record->payload['address'];
+        }
+
+        return $identity;
     }
 
     public static function profile(array $data, array $documents): array

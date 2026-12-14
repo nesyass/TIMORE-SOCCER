@@ -28,6 +28,7 @@ class HomeHeroController extends Controller
             'remove_photo' => ['sometimes', 'boolean'],
         ], UploadLimits::photoMessages('photo', UploadLimits::HERO_EDGE));
         $disk = Storage::disk('local');
+        $removePhoto = $request->boolean('remove_photo');
         $photo = null;
         if ($request->hasFile('photo')) {
             $photo = $request->file('photo')->store('home-hero', 'local');
@@ -35,10 +36,10 @@ class HomeHeroController extends Controller
         }
 
         try {
-            $oldPhoto = DB::transaction(function () use ($data, $photo) {
+            $oldPhoto = DB::transaction(function () use ($data, $photo, $removePhoto) {
                 $hero = HomeHero::lockForUpdate()->findOrFail(HomeHero::ID);
                 $previous = $hero->photo;
-                $next = $photo ?? (!empty($data['remove_photo']) ? null : $previous);
+                $next = $photo ?? ($removePhoto ? null : $previous);
                 $hero->update(['title' => $data['title'], 'description' => $data['description'] ?? '', 'photo' => $next]);
 
                 return $next !== $previous ? $previous : null;

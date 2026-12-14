@@ -11,7 +11,7 @@
         'active' => 'Aktif', 'inactive' => 'Nonaktif', 'published' => 'Terbit', 'draft' => 'Draf',
         'regular' => 'Sesuai jadwal', 'holiday' => 'Libur',
         'paid' => 'Lunas', 'unpaid' => 'Belum lunas', 'waived' => 'Dibebaskan', 'completed' => 'Selesai',
-        'present' => 'Hadir', 'excused' => 'Izin', 'absent' => 'Tidak hadir',
+        'present' => 'Hadir', 'excused' => 'Izin', 'absent' => 'Alpa', 'sick' => 'Sakit',
         'income' => 'Pemasukan', 'expense' => 'Pengeluaran', 'pending' => 'Menunggu',
         'new' => 'Pendaftaran baru', 'waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu verifikasi',
         'postponed' => 'Ditunda', 'cancelled' => 'Dibatalkan', 'expired' => 'Kedaluwarsa',

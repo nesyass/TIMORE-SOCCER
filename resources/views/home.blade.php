@@ -197,12 +197,17 @@
                         </svg>
                         <span>SESI LATIHAN RUTIN</span>
                     </div>
-                    <h2 class="font-display font-extrabold text-2xl sm:text-3xl tracking-wide text-white uppercase">
-                        JADWAL LATIHAN AKHIR PEKAN
-                    </h2>
-                    <p class="text-xs sm:text-sm text-gray-400 mt-1">
-                        {{ $stats['training_days']->isNotEmpty() ? 'Sesi latihan teratur setiap '.$stats['training_days']->join(', ', ' dan ').'.' : 'Jadwal latihan rutin Timore Soccer School.' }}
-                    </p>
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                        <div>
+                            <h2 class="font-display font-extrabold text-2xl sm:text-3xl tracking-wide text-white uppercase">
+                                JADWAL LATIHAN AKHIR PEKAN
+                            </h2>
+                            <p class="text-xs sm:text-sm text-gray-400 mt-1">
+                                {{ $stats['training_days']->isNotEmpty() ? 'Sesi latihan teratur setiap '.$stats['training_days']->join(', ', ' dan ').'.' : 'Jadwal latihan rutin Timore Soccer School.' }}
+                            </p>
+                        </div>
+                        <a href="{{ route('public.schedules') }}" class="site-button shrink-0">LIHAT SEMUA &rarr;</a>
+                    </div>
                 </div>
 
                 <!-- Schedule Rows -->
@@ -296,12 +301,17 @@
                     </svg>
                     <span>AGENDA KOMPETISI &amp; TURNAMEN</span>
                 </div>
-                <h2 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">
-                    TURNAMEN
-                </h2>
-                <p class="text-xs sm:text-sm text-gray-400 mt-1.5 max-w-lg">
-                    Informasi turnamen dan jadwal kompetisi resmi yang diselenggarakan Timore Soccer School.
-                </p>
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <h2 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">
+                            TURNAMEN
+                        </h2>
+                        <p class="text-xs sm:text-sm text-gray-400 mt-1.5 max-w-lg">
+                            Informasi turnamen dan jadwal kompetisi resmi yang diselenggarakan Timore Soccer School.
+                        </p>
+                    </div>
+                    <a href="{{ route('public.tournaments') }}" class="site-button shrink-0">LIHAT SEMUA &rarr;</a>
+                </div>
             </div>
 
             <!-- Cards Grid -->
@@ -395,13 +405,16 @@
 
             <!-- Header -->
             <div class="pb-6 border-b border-dark-border mb-8">
-                <div>
-                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">
-                        PROFIL COACH / PELATIH
-                    </h2>
-                    <p class="text-xs sm:text-sm text-gray-400 mt-2 max-w-2xl leading-relaxed">
-                        Dipandu langsung oleh jajaran pelatih berlisensi resmi federasi (AFC &amp; PSSI) dengan rekam jejak profesional dalam membentuk disiplin, karakter, dan teknik dasar calon atlet sepak bola masa depan.
-                    </p>
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <h2 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">
+                            PROFIL COACH / PELATIH
+                        </h2>
+                        <p class="text-xs sm:text-sm text-gray-400 mt-2 max-w-2xl leading-relaxed">
+                            Dipandu langsung oleh jajaran pelatih berlisensi resmi federasi (AFC &amp; PSSI) dengan rekam jejak profesional dalam membentuk disiplin, karakter, dan teknik dasar calon atlet sepak bola masa depan.
+                        </p>
+                    </div>
+                    <a href="{{ route('public.coaches') }}" class="site-button shrink-0">LIHAT SEMUA &rarr;</a>
                 </div>
             </div>
 
@@ -516,6 +529,7 @@
                         Perjalanan, perjuangan, dan pencapaian Timore Soccer School dalam membina pemain muda.
                     </p>
                 </div>
+                <a href="{{ route('public.achievements') }}" class="site-button shrink-0">LIHAT SEMUA &rarr;</a>
             </div>
 
             <!-- Achievement Cards -->

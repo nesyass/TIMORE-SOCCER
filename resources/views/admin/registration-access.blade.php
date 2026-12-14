@@ -10,7 +10,7 @@
             <x-admin.status-badge :status="$registration->status" />
         </div>
         @if($message)
-            <p class="registration-recipient">Pembayaran sudah diterima. Kirim pesan berikut ke siswa atau wali{{ $number ? ' di +'.$number : '' }}.</p>
+            <p class="registration-recipient">{{ data_get($registration->payload, 'family_registration_waiver') ? 'Pendaftaran keluarga sudah dikonfirmasi.' : 'Pembayaran sudah diterima.' }} Kirim pesan berikut ke siswa atau wali{{ $number ? ' di +'.$number : '' }}.</p>
             <p class="registration-message-preview">{{ $message }}</p>
         @elseif($alreadyUsed)
             <p class="registration-recipient">Siswa sudah mengganti kata sandi di portal. Tandai sudah dikirim bila akses sudah dibagikan.</p>

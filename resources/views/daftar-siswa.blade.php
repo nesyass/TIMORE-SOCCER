@@ -295,19 +295,18 @@
                             </fieldset>
                             <div>
                                 <label for="catatan" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">
-                                    CATATAN KHUSUS / PENGALAMAN BOLA SEBELUMNYA
+                                    CATATAN KHUSUS / PENGALAMAN BOLA SEBELUMNYA <span class="text-gray-500 font-normal normal-case">(opsional)</span>
                                 </label>
                                 <textarea
                                     id="catatan"
                                     name="catatan"
-                                    required
                                     maxlength="1000"
                                     aria-describedby="catatan-hint"
                                     rows="3"
                                     placeholder="Misal: Posisi bermain gelandang, pernah ikut ekstrakurikuler SD"
                                     class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition"
                                 >{{ old('catatan') }}</textarea>
-                                <small id="catatan-hint" class="text-xs text-gray-400">Jika tidak ada catatan, tulis “Tidak ada”.</small>
+                                <small id="catatan-hint" class="text-xs text-gray-400">Opsional. Boleh dikosongkan.</small>
                                 @error('catatan')<p class="text-xs text-red-400">{{ $message }}</p>@enderror
                             </div>
 

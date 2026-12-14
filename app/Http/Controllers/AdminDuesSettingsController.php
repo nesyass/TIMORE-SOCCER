@@ -24,15 +24,26 @@ class AdminDuesSettingsController extends Controller
         }
 
         $settings = DuesSetting::find(1);
-        $selected = $request->query('month');
-        $today = today('Asia/Jayapura');
-        $month = is_string($selected) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/D', $selected)
-            ? $selected : $today->format('Y-m');
-        $queued = DB::table('dues_publications')->whereNull('published_at')->orderBy('publish_on')->get();
-        $publication = $queued->firstWhere('billing_month', $month.'-01');
-        $publishOn = $publication?->publish_on ?? max($today->toDateString(), $month.'-01');
+        return view('admin.dues-settings', compact('settings'));
+    }
 
-        return view('admin.dues-settings', compact('settings', 'month', 'publication', 'publishOn', 'queued'));
+    public function monthly(Request $request)
+    {
+        $values = $request->validate([
+            'amount' => ['required', 'integer', 'min:1', 'max:999999999999'],
+            'cash' => ['nullable', 'string', 'max:240'],
+            'bank' => ['nullable', 'string', 'max:240'],
+            'wallet' => ['nullable', 'string', 'max:240'],
+        ]);
+        StudentDuesBilling::ensureMonthly();
+        $settings = [
+            'amount' => $values['amount'], 'start_month' => today('Asia/Jayapura')->startOfMonth()->toDateString(),
+            'automatic' => true, 'interval_months' => 1, 'issue_day' => 1, 'due_day' => 10,
+            'cash' => $values['cash'] ?? null, 'bank' => $values['bank'] ?? null, 'wallet' => $values['wallet'] ?? null,
+        ];
+        DuesSetting::upsert([['id' => 1, ...$settings]], ['id'], array_keys($settings));
+
+        return redirect()->route('admin.dues')->with('success', 'Pengaturan iuran disimpan.');
     }
 
     public function publish(Request $request)
@@ -49,19 +60,35 @@ class AdminDuesSettingsController extends Controller
         $today = today('Asia/Jayapura');
         $publishOn = max($data['publish_on'], $today->toDateString());
 
-        DB::transaction(function () use ($data, $month, $publishOn, $today) {
+        $alreadyPublished = DB::transaction(function () use ($data, $month, $publishOn, $today) {
+            $existing = DB::table('dues_publications')->where('billing_month', $month)->lockForUpdate()->first();
+            if ($existing?->published_at && StudentDuesBilling::cents((string) $existing->amount) !== StudentDuesBilling::cents((string) $data['amount'])) {
+                throw ValidationException::withMessages(['amount' => 'Tarif bulan ini sudah terbit dan tidak dapat diubah. Pilih bulan berikutnya untuk tarif baru.']);
+            }
+            if ($existing?->published_at) {
+                DuesSetting::whereKey(1)->update([
+                    'cash' => $data['cash'] ?? null, 'bank' => $data['bank'] ?? null, 'wallet' => $data['wallet'] ?? null,
+                ]);
+                return true;
+            }
             $settings = [
                 'amount' => $data['amount'], 'start_month' => $today->copy()->startOfMonth()->toDateString(),
                 'interval_months' => 1, 'issue_day' => 1, 'due_day' => 10, 'automatic' => false,
                 'cash' => $data['cash'] ?? null, 'bank' => $data['bank'] ?? null, 'wallet' => $data['wallet'] ?? null,
             ];
             DuesSetting::upsert([['id' => 1, ...$settings]], ['id'], array_keys($settings));
+
             DB::table('dues_publications')->upsert([[
                 'billing_month' => $month, 'amount' => $data['amount'], 'publish_on' => $publishOn, 'published_at' => null,
             ]], ['billing_month'], ['amount', 'publish_on', 'published_at']);
             StudentDuesBilling::publish($month);
+            return false;
         }, 3);
 
+        if ($alreadyPublished) {
+            return redirect()->route('admin.dues', ['month' => $data['month']])
+                ->with('success', 'Instruksi pembayaran disimpan. Tagihan bulan ini sudah terbit.');
+        }
         $scheduled = $publishOn > $today->toDateString();
 
         return redirect()->route('admin.dues', ['month' => $data['month']])->with('success', $scheduled

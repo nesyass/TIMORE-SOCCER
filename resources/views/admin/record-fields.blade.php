@@ -1,4 +1,5 @@
 @php
+    $studentClasses ??= \App\Models\AdminStudentClass::activeOptions();
     $isEditing = isset($record);
     $studentIntake = $section === 'students' && !$isEditing;
     $prefix = $isEditing ? 'edit-'.$record->id : 'create';
@@ -8,7 +9,7 @@
     $defaultStatus = $isEditing ? $record->status : $meta[3];
     $options = array_unique([$defaultStatus, ...$allowedStatuses]);
     if ($section === 'students' && $defaultStatus === 'inactive' && !$record?->account) $options = ['inactive'];
-    $hasAmount = !in_array($section, ['achievements', 'coaches'], true) && (in_array($section, ['registrations', 'cashbook', 'team-registrations'], true) || ($record->amount ?? null) !== null);
+    $hasAmount = !in_array($section, ['achievements', 'coaches'], true) && (in_array($section, ['registrations', 'team-registrations'], true) || ($record->amount ?? null) !== null);
     $existingCover = data_get($record ?? null, 'payload.cover');
     $subtitleLabel = match ($section) {
         'tournaments' => 'Nama lokasi / lapangan', 'achievements' => 'Nama kompetisi',
@@ -113,21 +114,31 @@
 @endunless
 @unless(in_array($section, ['coaches', 'schedules', 'students'], true))
 <div class="field">
-    <label for="{{ $prefix }}-date">{{ match ($section) { 'tournaments' => 'Tanggal turnamen', 'achievements' => 'Tanggal pencapaian', 'cashbook' => 'Tanggal transaksi', default => 'Tanggal' } }} @unless($section === 'cashbook')<span>(opsional)</span>@endunless</label>
-    <input id="{{ $prefix }}-date" type="date" name="date" value="{{ $value('date', isset($record) ? $record->date?->format('Y-m-d') : ($section === 'cashbook' ? today('Asia/Jayapura')->toDateString() : '')) }}" @required($section === 'cashbook') @if($recover && $errors->has('date')) aria-invalid="true" aria-describedby="{{ $prefix }}-date-error" @endif>
+    <label for="{{ $prefix }}-date">{{ match ($section) { 'tournaments' => 'Tanggal turnamen', 'achievements' => 'Tanggal pencapaian', default => 'Tanggal' } }} <span>(opsional)</span></label>
+    <input id="{{ $prefix }}-date" type="date" name="date" value="{{ $value('date', isset($record) ? $record->date?->format('Y-m-d') : '') }}" @if($recover && $errors->has('date')) aria-invalid="true" aria-describedby="{{ $prefix }}-date-error" @endif>
     @if($recover && $errors->has('date'))<small class="field-error" id="{{ $prefix }}-date-error">{{ $errors->first('date') }}</small>@endif
 </div>
 @endunless
 @if($hasAmount)
 <div class="field">
-    <label for="{{ $prefix }}-amount">Nominal (Rp) @unless($section === 'cashbook')<span>(opsional)</span>@endunless</label>
+    <label for="{{ $prefix }}-amount">Nominal (Rp) <span>(opsional)</span></label>
     @if($section === 'registrations' && data_get($record ?? null, 'payload.registration_discount'))<small>Nominal sudah termasuk potongan. Ubah melalui Pengaturan Iuran dan Potongan.</small>@endif
-    <input id="{{ $prefix }}-amount" type="number" min="{{ $section === 'cashbook' ? 1 : 0 }}" max="999999999999.99" step="0.01" name="amount" value="{{ $value('amount', $record->amount ?? '') }}" @required($section === 'cashbook') @readonly($section === 'registrations' && ($defaultStatus === 'active' || data_get($record ?? null, 'payload.verified_at') || data_get($record ?? null, 'payload.registration_discount'))) @if($recover && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $prefix }}-amount-error" @endif>
+    <input id="{{ $prefix }}-amount" type="number" min="0" max="999999999999.99" step="0.01" data-rupiah name="amount" value="{{ $value('amount', $record->amount ?? ($section === 'registrations' ? 100000 : '')) }}" @readonly($section === 'registrations' && ($defaultStatus === 'active' || data_get($record ?? null, 'payload.verified_at') || data_get($record ?? null, 'payload.registration_discount'))) @if($recover && $errors->has('amount')) aria-invalid="true" aria-describedby="{{ $prefix }}-amount-error" @endif>
     @if($recover && $errors->has('amount'))<small class="field-error" id="{{ $prefix }}-amount-error">{{ $errors->first('amount') }}</small>@endif
 </div>
 @endif
 @if($contentFields)
-    @include('admin.content-fields')
+    @if($section === 'tournaments')
+        @foreach([
+            'Kegiatan dan lokasi'=>['event_status','organizer','address','maps_url','contact'],
+            'Pendaftaran tim'=>['opens_on','closes_on','categories','entry_fee','rules'],
+            'Informasi di website'=>['summary'],
+        ] as $groupTitle=>$keys)
+            @include('admin.content-fields', ['fieldGroup'=>$groupTitle, 'contentFields'=>array_replace(array_fill_keys($keys, null), array_intersect_key($contentFields,array_flip($keys)))])
+        @endforeach
+    @else
+        @include('admin.content-fields')
+    @endif
 @endif
 @if($covers)
 <div class="field wide">
@@ -147,9 +158,8 @@
 @endif
 @unless($section === 'coaches')
 <div class="field wide">
-    <label for="{{ $prefix }}-notes">{{ match ($section) { 'registrations', 'students' => 'Catatan khusus', 'achievements', 'tournaments' => 'Deskripsi', default => 'Catatan' } }} @if($section === 'schedules')<span>(opsional)</span>@endif</label>
-    @if($studentIntake)<small>Jika tidak ada catatan, tulis Tidak ada.</small>@endif
-    <textarea id="{{ $prefix }}-notes" name="notes" rows="3" maxlength="{{ $studentIntake ? 1000 : 3000 }}" @required($studentIntake) @if($recover && $errors->has('notes')) aria-invalid="true" aria-describedby="{{ $prefix }}-notes-error" @endif>{{ $value('notes', $section === 'achievements' ? $record?->achievementDescription() : data_get($record ?? null, 'payload.notes')) }}</textarea>
+    <label for="{{ $prefix }}-notes">{{ match ($section) { 'registrations', 'students' => 'Catatan khusus', 'achievements', 'tournaments' => 'Deskripsi', default => 'Catatan' } }} @if($studentIntake || in_array($section, ['registrations', 'schedules'], true))<span>(opsional)</span>@endif</label>
+    <textarea id="{{ $prefix }}-notes" name="notes" rows="3" maxlength="{{ $studentIntake ? 1000 : 3000 }}" @if($recover && $errors->has('notes')) aria-invalid="true" aria-describedby="{{ $prefix }}-notes-error" @endif>{{ $value('notes', $section === 'achievements' ? $record?->achievementDescription() : data_get($record ?? null, 'payload.notes')) }}</textarea>
     @if($recover && $errors->has('notes'))<small class="field-error" id="{{ $prefix }}-notes-error">{{ $errors->first('notes') }}</small>@endif
 </div>
 @endunless

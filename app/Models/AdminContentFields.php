@@ -35,7 +35,7 @@ class AdminContentFields
                 ...$event,
                 'opens_on' => ['Pendaftaran tim dibuka', 'date'],
                 'closes_on' => ['Pendaftaran tim ditutup', 'date'],
-                'categories' => ['Kategori tim', 'text', 160, 'Pisahkan dengan koma. Contoh: U-10, U-12, U-14.'],
+                'categories' => ['Kategori tim', 'classes', null, 'Pilih satu atau lebih kategori usia.'],
                 'entry_fee' => ['Biaya pendaftaran per tim (Rp)', 'money'],
                 'contact' => ['Kontak resmi panitia', 'text', 80],
                 'rules' => ['Ketentuan pendaftaran tim', 'textarea', 2000],

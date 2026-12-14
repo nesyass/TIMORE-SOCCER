@@ -52,6 +52,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
 
             StudentClassHistory::sync($student);
             StudentDuesBilling::syncPublishedCurrentMonth($student->id);
+            StudentDuesBilling::syncFamilyHistory($student);
 
             return [...AdminStudentAccount::issueFor($student), 'whatsapp' => RegistrationPaymentSetting::recipientNumber($student)];
         }, 3));

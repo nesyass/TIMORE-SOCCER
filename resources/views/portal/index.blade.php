@@ -4,7 +4,6 @@
     $initials = collect(preg_split('/\s+/u', trim($student->title)) ?: ['TS'])->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
     $birthDateValue = data_get($student->payload, 'birth_date');
     $birthDateLabel = $birthDateValue ? \Illuminate\Support\Carbon::parse($birthDateValue)->locale('id')->translatedFormat('d F Y') : null;
-    $addressValue = data_get($student->payload, 'address');
     $attendanceRate = $attendanceSummary['total'] > 0
         ? (int) round(($attendanceSummary['present'] / $attendanceSummary['total']) * 100)
         : null;
@@ -64,6 +63,7 @@
                     @php $isCurrent = $activeTab === $tabItem['id']; @endphp
                     <a
                         href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
+                        data-live="portal-link-{{ $tabItem['id'] }}"
                         data-tab-link="{{ $tabItem['id'] }}"
                         data-tab-title="{{ $tabItem['label'] }}"
                         aria-label="{{ $tabItem['label'].(!empty($tabItem['badge']) ? ', '.$tabItem['badge'].' tagihan' : '') }}"
@@ -254,6 +254,9 @@
                                         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span>{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</span>
                                     </p>
+                                    @if($schedule->scheduleCoach?->status === 'active')
+                                        <p class="text-xs text-gray-400 mt-1">Pelatih {{ $schedule->scheduleCoach->title }}</p>
+                                    @endif
                                 </div>
                             </div>
                         @empty
@@ -287,7 +290,7 @@
                                     <p class="text-xs font-semibold text-white">
                                         {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? $due->date?->locale('id')->translatedFormat('F Y') ?? 'Periode Iuran' }}
                                     </p>
-                                    <p class="text-[11px] text-gray-400 mt-0.5">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</p>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount)) }}</p>
                                 </div>
                                 @if ($due->status === 'paid')
                                     <span class="portal-payment-status text-emerald-400"><x-admin.icon name="check" /> Lunas</span>
@@ -356,7 +359,7 @@
         <!-- =========================================================
              TAB 2: PROFIL SISWA
         ========================================================== -->
-        <div data-tab-panel="profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div data-tab-panel="profil" data-live="portal-profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 xl:grid-cols-12 gap-5">
             <section class="xl:col-span-5 portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-5">
                 <div class="flex items-center gap-4">
                     <button type="button" data-profile-photo-open aria-label="Unggah atau ubah foto profil" class="site-photo-action relative block shrink-0 cursor-pointer group">
@@ -533,6 +536,9 @@
                             <h3 class="font-display font-extrabold text-xl text-white uppercase">{{ $schedule->title }}</h3>
                             @php $slot = $schedule->scheduleSlot(); @endphp
                             <p class="text-xs text-gold font-medium">{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</p>
+                            @if($schedule->scheduleCoach?->status === 'active')
+                                <p class="text-xs text-gray-300">Pelatih {{ $schedule->scheduleCoach->title }}</p>
+                            @endif
                             @if (data_get($schedule->payload, 'notes'))
                                 <p class="text-xs text-gray-400">{{ data_get($schedule->payload, 'notes') }}</p>
                             @endif
@@ -630,9 +636,6 @@
                                 @if ($until = data_get($due->payload, 'period_end'))
                                     <p class="text-xs text-gray-400">Periode {{ $due->billing_month?->locale('id')->translatedFormat('F Y') }} sampai {{ \Illuminate\Support\Carbon::parse($until)->locale('id')->translatedFormat('F Y') }}</p>
                                 @endif
-                                @if ($deadline = data_get($due->payload, 'due_on'))
-                                    <p class="text-xs text-gray-400">Jatuh tempo {{ \Illuminate\Support\Carbon::parse($deadline)->locale('id')->translatedFormat('d M Y') }}</p>
-                                @endif
                                 @if ((float) data_get($due->payload, 'discount_amount') > 0)
                                     <p class="text-xs text-gray-400">Potongan {{ $rupiah($due->payload['discount_amount']) }} · {{ $due->payload['discount_reason'] }}</p>
                                 @endif
@@ -721,7 +724,7 @@
                                         <p class="text-xs font-bold text-white">
                                             Iuran &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
                                         </p>
-                                        <p class="text-sm font-bold text-gold mt-0.5">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</p>
+                                        <p class="text-sm font-bold text-gold mt-0.5">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount)) }}</p>
                                     </div>
                                     @if ($due->status === 'paid')
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 shrink-0">Lunas</span>
@@ -805,7 +808,7 @@
                                                 {{ $due->date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
                                             @endif
                                         </td>
-                                        <td class="py-3.5 pr-4 font-semibold text-white">{{ data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount) }}</td>
+                                        <td class="py-3.5 pr-4 font-semibold text-white">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount)) }}</td>
                                         <td class="py-3.5 pr-4">
                                             @if ($due->status === 'paid')
                                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">Lunas</span>
@@ -1000,6 +1003,6 @@
             feedback.textContent = message;
         });
     </script>
-    @include('partials.live-refresh')
+    @include('partials.live-refresh', ['liveVersionUrl' => route('portal.live-version')])
 </body>
 </html>

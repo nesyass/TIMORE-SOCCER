@@ -80,17 +80,17 @@ class AdminTournamentWorkflowTest extends TestCase
         $this->travelTo(Carbon::parse('2015-10-01 10:00:00', 'Asia/Jayapura'));
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $data = ['title' => 'Piala Oktober QA', 'date' => '2015-10-31', 'status' => 'published',
-            'content' => ['opens_on' => '2015-10-01', 'closes_on' => '2015-10-31', 'categories' => 'U-10', 'entry_fee' => 50000, 'event_status' => 'ongoing']];
+            'content' => ['opens_on' => '2015-10-01', 'closes_on' => '2015-10-31', 'categories' => ['U-10', 'U-12'], 'entry_fee' => 50000, 'event_status' => 'ongoing']];
         $this->post('/admin/tournaments', ['content' => ['categories' => 'Bebas'] + $data['content']] + $data)->assertSessionHasErrors('content.categories');
-        $this->post('/admin/tournaments', ['content' => ['categories' => 'U33, U-33, u-10'] + $data['content']] + $data)->assertSessionHasNoErrors();
+        $this->post('/admin/tournaments', $data)->assertSessionHasNoErrors();
         $tournament = AdminRecord::where('section', 'tournaments')->sole();
-        $this->assertSame(['U-33', 'U-10'], $tournament->tournamentCategories());
+        $this->assertSame(['U-10', 'U-12'], $tournament->tournamentCategories());
         $url = route('public.tournaments.show', $tournament);
-        $this->get($url)->assertOk()->assertSee('value="U-33"', false)->assertDontSee('name="category" type="text"', false);
+        $this->get($url)->assertOk()->assertSee('value="U-10"', false)->assertDontSee('name="category" type="text"', false);
         $team = ['club' => 'Klub QA', 'team' => 'Tim QA', 'contact_name' => 'PIC QA', 'whatsapp' => '081234567890'];
-        $this->post($url.'/daftar', $team + ['category' => 'U-12'])->assertSessionHasErrors('category');
-        $this->post(route('admin.tournaments.teams.store', $tournament), $team + ['category' => 'U-12'])->assertSessionHasErrors('category');
-        $this->post($url.'/daftar', $team + ['category' => 'U-33'])->assertSessionHasNoErrors();
+        $this->post($url.'/daftar', $team + ['category' => 'U-99'])->assertSessionHasErrors('category');
+        $this->post(route('admin.tournaments.teams.store', $tournament), $team + ['category' => 'U-99'])->assertSessionHasErrors('category');
+        $this->post($url.'/daftar', $team + ['category' => 'U-10'])->assertSessionHasNoErrors();
         $this->assertSame('open', $tournament->teamRegistrationState());
         $this->put('/admin/tournaments/'.$tournament->id, ['content' => ['closes_on' => '2016-01-01']] + $data)
             ->assertSessionHasErrors('content.closes_on');

@@ -10,6 +10,35 @@ class AdminDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_student_directory_uses_the_private_profile_photo(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('local');
+        $path = \Illuminate\Http\UploadedFile::fake()->image('profile.jpg')->store('student-photos', 'local');
+        $student = AdminRecord::create(['section' => 'students', 'title' => 'Dian Putri', 'status' => 'active',
+            'payload' => ['group' => 'U-10', 'photo' => $path]]);
+        $url = route('admin.students.photo', $student);
+        $this->getJson($url)->assertUnauthorized();
+        $this->actingAs(User::factory()->create(['is_admin' => false]))->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->get('/admin/students')->assertOk()->assertSee($url);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $disk->delete($path);
+        $this->get($url)->assertNotFound();
+    }
+
+
+    public function test_students_and_coaches_are_alphabetical_within_each_group(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        foreach (['students', 'coaches'] as $section) {
+            foreach (['Zidan', 'Alya', 'Maya'] as $title) {
+                AdminRecord::create(['section' => $section, 'title' => $title, 'status' => 'active', 'payload' => ['group' => 'U-10']]);
+            }
+            $this->get('/admin/'.$section)->assertOk()
+                ->assertViewHas('records', fn ($items) => $items->pluck('title')->all() === ['Alya', 'Maya', 'Zidan']);
+        }
+    }
+
+
     public function test_opening_a_dues_notice_remembers_it_for_that_administrator(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
@@ -26,22 +55,18 @@ class AdminDashboardTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]))->get('/admin')->assertSee('Tagihan baru untuk Desember.');
     }
 
-    public function test_action_list_shows_newest_registrations_first_with_total(): void
+    public function test_action_list_shows_oldest_registrations_first_with_total(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
         foreach (range(1, 7) as $day) {
-            $registration = AdminRecord::create(['section' => 'registrations', 'title' => "Pendaftar Hari $day", 'status' => 'new']);
+            $registration = AdminRecord::create(['section' => 'registrations', 'title' => "Pendaftar ".(8 - $day), 'status' => 'new']);
             $registration->forceFill(['created_at' => now()->subHours(10 - $day)])->saveQuietly();
         }
         AdminRecord::create(['section' => 'registrations', 'title' => 'Pendaftar Selesai', 'status' => 'active']);
 
-        $html = $this->actingAs($admin)->get('/admin')->assertOk()->getContent();
-        $panel = \Illuminate\Support\Str::betweenFirst($html, 'id="actions-title"', '</section>');
-        $this->assertStringContainsString('(7)', $panel);
-        $this->assertStringContainsString('Masuk 3 jam yang lalu', $panel);
-        preg_match_all('/Pendaftar Hari (\d)/', $panel, $shown);
-        $this->assertSame(['7', '6', '5', '4', '3'], $shown[1]);
-        $this->assertStringNotContainsString('Pendaftar Selesai', $panel);
+        $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('7 pendaftaran dalam proses');
+        $this->get('/admin/registrations?status=attention')->assertOk()
+            ->assertViewHas('records', fn ($items) => $items->pluck('title')->all() === array_map(fn ($i) => "Pendaftar $i", range(7,1)));
     }
 
     public function test_search_treats_like_wildcards_and_quotes_as_literal_characters(): void
@@ -62,7 +87,7 @@ class AdminDashboardTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee(route('admin.login'))
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
-        $this->get('/admin/login')->assertOk();
+        $this->get('/admin/login')->assertRedirect('/login');
         $this->get('/admin')->assertForbidden();
         $this->getJson('/admin')->assertUnauthorized();
     }
@@ -73,13 +98,13 @@ class AdminDashboardTest extends TestCase
             ->get('/admin/registrations?status=pending')
             ->assertForbidden();
 
-        $this->post(route('admin.login.submit'), [
-            'email' => $admin->email,
+        $this->post(route('login.submit'), [
+            'login' => $admin->email,
             'password' => 'password',
         ])->assertRedirect(route('admin.dashboard'))
             ->assertSessionHas('url.intended', url('/portal'));
 
-        $this->post(route('admin.logout'))->assertRedirect(route('admin.login'));
+        $this->post(route('admin.logout'))->assertRedirect(route('login'));
         $this->assertGuest('web');
     }
 
@@ -94,12 +119,12 @@ class AdminDashboardTest extends TestCase
     {
         for ($attempt = 1; $attempt <= 20; $attempt++) {
             $this->withServerVariables(['REMOTE_ADDR' => "192.0.2.$attempt"])
-                ->post('/admin/login', ['email' => 'qa@example.test', 'password' => 'Invalid-Password'])
-                ->assertSessionHasErrors('email');
+                ->post('/login', ['login' => 'qa@example.test', 'password' => 'Invalid-Password'])
+                ->assertSessionHasErrors('login');
         }
 
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.21'])
-            ->post('/admin/login', ['email' => 'QA@example.test', 'password' => 'Invalid-Password'])
+            ->post('/login', ['login' => 'QA@example.test', 'password' => 'Invalid-Password'])
             ->assertTooManyRequests();
     }
 
@@ -107,14 +132,14 @@ class AdminDashboardTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $this->post('/admin/login', ['email' => $admin->email, 'password' => 'password'])
+        $this->post('/login', ['login' => $admin->email, 'password' => 'password'])
             ->assertRedirect('/admin');
         $this->get('/admin')->assertOk();
 
         $admin->update(['password' => 'New-Admin-Password']);
         $this->app['auth']->forgetGuards();
 
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/admin')->assertRedirect('/login');
         $this->assertGuest('web');
     }
 
@@ -152,13 +177,10 @@ class AdminDashboardTest extends TestCase
         $this->assertDatabaseHas('records', ['title' => 'Pendaftar kedua', 'status' => 'new']);
         AdminRecord::create(['section' => 'registrations', 'title' => 'Sudah aktif', 'status' => 'active']);
 
-        $this->actingAs($admin)->get('/admin?months=6')
-            ->assertOk()
-            ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 2 && $counts['expired'] === 0)
-            ->assertViewHas('trend', fn ($points) => $points->count() === 6 && $points->sum('total') === 3);
+        $this->actingAs($admin)->get('/admin')->assertOk()->assertViewHas('pending', 2);
         $this->get('/admin/registrations?status=attention&period=current')
             ->assertViewHas('records', fn ($records) => $records->total() === 2);
-        $this->get('/admin?period=previous')
-            ->assertViewHas('counts', fn ($counts) => $counts['registrations'] === 0);
+        $this->get('/admin/registrations?status=attention&period=previous')
+            ->assertViewHas('records', fn ($records) => $records->total() === 0);
     }
 }

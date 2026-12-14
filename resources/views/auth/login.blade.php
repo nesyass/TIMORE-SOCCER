@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Masuk Portal Siswa - Timore Soccer School</title>
+    <title>Masuk - Timore Soccer School</title>
 
     <!-- Google Fonts: Barlow Condensed (Judul) & Inter (Body/Form) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,7 +72,7 @@
 
                 <div>
                     <label for="login" class="block text-[11px] font-semibold tracking-wider text-gray-300 uppercase mb-2">
-                        USERNAME SISWA
+                        USERNAME
                     </label>
                     <div class="relative flex items-center">
                         <span class="absolute left-3.5 text-gray-400 pointer-events-none">

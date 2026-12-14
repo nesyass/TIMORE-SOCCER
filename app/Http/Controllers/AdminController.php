@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminRecord;
+use App\Services\StudentEnrollment;
 use App\Models\AdminScheduleHoliday;
 use App\Models\AdminContentFields;
 use App\Models\AdminStudentAccount;
@@ -50,76 +51,123 @@ class AdminController extends \App\Http\Controllers\Controller
     public function dashboard(Request $request)
     {
         AdminRecord::expireRegistrations();
-        $now = Carbon::now('Asia/Jayapura');
-        $period = $request->query('period') === 'previous' ? 'previous' : 'current';
-        $months = in_array($request->query('months'), ['3', '6', '12'], true) ? (int) $request->query('months') : 3;
-        $month = $now->copy()->startOfMonth()->subMonths($period === 'previous' ? 1 : 0);
-        $registrations = AdminRecord::where('section', 'registrations');
-        $periodRegistrations = (clone $registrations)->whereBetween('created_at', [
-            $month->copy()->utc(), $month->copy()->endOfMonth()->utc(),
-        ]);
-        $monthCounts = $periodRegistrations
+        $day = $this->deviceDay($request);
+        $students = AdminRecord::where('section','students')->where('status','active')->count();
+        $pending = AdminRecord::where('section','registrations')->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES)->count();
+        $reviews = StudentDuesBilling::bills()->where('status','unpaid')->whereRaw(StudentDuesBilling::pendingReceiptSql('records'))
+            ->selectRaw('billing_month, count(*) as total')->groupBy('billing_month')->orderBy('billing_month')->get();
+        $schoolToday = today('Asia/Jayapura');
+        $income = StudentDuesBilling::income($schoolToday)->sum('amount');
+        $attendance = AdminRecord::where('section', 'attendances')
+            ->whereBetween('date', [$schoolToday->copy()->subDays(29)->toDateString(), $schoolToday->toDateString()])
             ->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
-        $counts = [
-            'students' => AdminRecord::where('section', 'students')->where('status', 'active')->count(),
-            'registrations' => (int) $monthCounts->only(AdminRecord::OPEN_REGISTRATION_STATUSES)->sum(),
-            'expired' => (int) $monthCounts->get('expired', 0),
-            'tournaments' => AdminRecord::where('section', 'tournaments')->upcomingEvents($now->toDateString())->count(),
-        ];
-        // Pendaftaran terbaru di atas, supaya yang baru masuk langsung terlihat; total ditampilkan di judul panel.
-        $openRegistrations = (clone $registrations)->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES);
-        $pendingTotal = (clone $openRegistrations)->count();
-        $pending = $openRegistrations->latest()->orderByDesc('id')->limit(5)->get();
-        $scheduleDate = $now->toDateString();
-        $holidays = AdminScheduleHoliday::where('session_date', '>=', $scheduleDate)
-            ->whereHas('schedule', fn ($schedule) => $schedule->where('status', 'active'))
-            ->with('schedule')->orderBy('session_date')->orderBy('id')->limit(3)->get();
-        $routine = AdminRecord::where('section', 'schedules')->where('status', 'active')
-            ->whereDoesntHave('scheduleHolidays', fn ($holiday) => $holiday->where('session_date', $scheduleDate))
-            ->orderBy('id')->limit(2)->get();
-        $sectionLabels = array_map(fn ($meta) => $meta[0], self::SECTIONS) + ['attendances' => 'Presensi Latihan'];
-        $recent = AdminRecord::whereIn('section', array_keys($sectionLabels))->orderByDesc('updated_at')->orderByDesc('id')->limit(5)->get();
-        $trendStart = $now->copy()->startOfMonth()->subMonths($months - 1);
-        $trendCounts = (clone $registrations)->where('created_at', '>=', $trendStart->copy()->utc())
-            ->get(['created_at'])->countBy(fn ($record) => $record->created_at->copy()->timezone('Asia/Jayapura')->format('Y-m'));
-        $trend = collect(range(0, $months - 1))->map(function ($offset) use ($trendStart, $trendCounts) {
-            $date = $trendStart->copy()->addMonths($offset);
-            return ['label' => $date->locale('id')->translatedFormat('M y'), 'total' => $trendCounts->get($date->format('Y-m'), 0)];
-        });
-
-        $spotlights = collect([
-            AdminRecord::where('section', 'tournaments')->upcomingEvents($now->toDateString())->orderBy('date')->first(),
-            AdminRecord::where('section', 'coaches')->where('status', 'active')->where('payload->content->visibility', 'published')
-                ->orderByDesc('updated_at')->orderByDesc('id')->first(),
-            AdminRecord::where('section', 'achievements')->where('status', 'published')->orderByDesc('date')->orderByDesc('id')->first(),
-        ])->filter();
-
+        $nextTournament = AdminRecord::where('section', 'tournaments')
+            ->upcomingEvents($schoolToday->toDateString())->orderBy('date')->orderBy('id')->first();
+        $sessions = $this->sessions($day);
         $duesNotice = DB::table('dues_notices')->orderByDesc('published_at')->orderByDesc('billing_month')->first();
         if ($duesNotice && DB::table('dues_notice_reads')
             ->where('user_id', $request->user('web')->id)->where('billing_month', $duesNotice->billing_month)->exists()) {
             $duesNotice = null;
         }
 
-        return view('admin.dashboard', compact('duesNotice', 'counts', 'pending', 'pendingTotal', 'holidays', 'routine', 'recent', 'sectionLabels', 'period', 'months', 'trend', 'spotlights'));
+        return view('admin.dashboard', compact('attendance','nextTournament','duesNotice','day','students','pending','reviews','income','sessions'));
+    }
+
+    private function deviceDay(Request $request): Carbon
+    {
+        $zone = $request->cookie('admin_timezone');
+        return today(is_string($zone) && in_array($zone, \DateTimeZone::listIdentifiers(), true)
+            ? $zone : 'Asia/Jayapura');
+    }
+
+    private function sessions(Carbon $day)
+    {
+        // A local calendar day may span two school dates. Attendance keys stay in WIT.
+        $first = $day->copy()->startOfDay()->setTimezone('Asia/Jayapura')->startOfDay();
+        $last = $day->copy()->endOfDay()->setTimezone('Asia/Jayapura')->startOfDay();
+        $range = [$first->toDateString(), $last->toDateString()];
+        $marked = AdminRecord::where('section','attendances')->whereBetween('date', $range)
+            ->where(fn ($q) => $q->whereNull('payload->history_only')->orWhere('payload->history_only', false))
+            ->whereNotNull('attendance_class_age')->selectRaw('date, attendance_class_age, count(distinct student_id) as total')
+            ->groupBy('date','attendance_class_age')->get()->keyBy(fn ($row) => $row->date->toDateString().':'.$row->attendance_class_age);
+        $classes = AdminStudentClass::activeOptions();
+        $schedules = AdminRecord::where('section','schedules')->where('status','active')
+            ->with(['scheduleCoach:id,title','scheduleHolidays' => fn ($q) => $q->whereBetween('session_date',$range)])
+            ->get();
+        $rows = collect();
+        for ($school = $first->copy(); $school->lte($last); $school->addDay()) {
+            foreach ($schedules as $item) {
+                if (!$item->runsOn($school)) continue;
+                $slot = $item->scheduleFormValues();
+                $start = $school->copy()->setTimeFromTimeString($slot['start_time'] ?: '12:00')->setTimezone($day->timezone);
+                if ($start->toDateString() !== $day->toDateString()) continue;
+                $end = $slot['end_time'] ? $school->copy()->setTimeFromTimeString($slot['end_time'])->setTimezone($day->timezone) : null;
+                $time = $slot['start_time'] ? $start->format('H:i').($end ? ' - '.$end->format('H:i') : '') : '';
+                $code = AdminStudentClass::activeCode($item->scheduleGroup(), $classes);
+                $date = $school->toDateString();
+                $count = $marked->get($date.':'.(int) substr((string) $code, 2))?->total ?? 0;
+                $holiday = $item->scheduleHolidays->first(fn ($h) => $h->session_date->toDateString() === $date);
+                $rows->push([$item, $code, $count, $date, $time, $holiday]);
+            }
+        }
+        return $rows->sortBy(4)->values();
+    }
+
+    public function studentPhoto(int $id)
+    {
+        $student = AdminRecord::where('section', 'students')->findOrFail($id);
+        $path = data_get($student->payload, 'photo');
+        abort_unless(is_string($path) && preg_match('~^student-photos/[a-zA-Z0-9_-]+[.](jpe?g|png|webp)$~iD', $path), 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, headers: [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function attendanceHistory(int $id)
+    {
+        $student = AdminRecord::where('section','students')->findOrFail($id);
+        $history = AdminRecord::where('section','attendances')->where('student_id',$id)->latest('date')->paginate(30);
+        return view('admin.attendance-history',compact('student','history'));
     }
     public function index(Request $request,string $section)
     {
+        if ($section === 'cashbook') return redirect()->route('admin.dues', $request->only('month'));
         $meta=$this->section($section);
         $query=AdminRecord::where('section',$section);
         $scheduleDate = $section === 'schedules' ? today('Asia/Jayapura')->toDateString() : null;
+        $day = $this->deviceDay($request);
+        $sessions = collect();
+        $newCount = 0;
+        if (in_array($section, ['students','registrations'])) {
+            AdminRecord::expireRegistrations();
+            $newCount = AdminRecord::where('section','registrations')->where('status','new')->count();
+        }
+        if ($section === 'tournaments') AdminRecord::expireTeamRegistrations();
+        if ($section === 'tournaments') $query->withCount(['teamEntries','teamEntries as waiting_teams' => fn ($q) => $q->whereIn('status',['new','waiting_payment'])]);
         $scheduleCoaches = collect();
         if ($scheduleDate) {
+            $selected = $request->query('date');
+            if (is_string($selected) && preg_match('/^([1-9][0-9]{3})-([0-9]{2})-([0-9]{2})$/D', $selected, $parts)
+                && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+                $day = Carbon::parse($selected, $day->timezone);
+            }
+            $scheduleDate = $day->toDateString();
+            $sessions = $this->sessions($day);
             $scheduleCoaches = AdminRecord::where('section', 'coaches')->where('status', 'active')
                 ->orderBy('title')->orderBy('id')->get(['id', 'title', 'subtitle']);
             $query->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $scheduleDate)->orderBy('session_date')]);
         }
-        if ($section === 'registrations') AdminRecord::expireRegistrations();
+
         if ($section === 'team-registrations') {
             AdminRecord::expireTeamRegistrations();
             $query->with('tournament');
         }
         $studentClass = null;
-        $studentClasses = in_array($section, ['students', 'registrations', 'schedules', 'achievements'], true) ? AdminStudentClass::activeOptions() : [];
+        $studentClasses = in_array($section, ['students', 'registrations', 'schedules', 'achievements', 'tournaments'], true) ? AdminStudentClass::activeOptions() : [];
         if ($section === 'students') {
             $query->with('account');
             $class = $request->query('class');
@@ -147,13 +195,15 @@ class AdminController extends \App\Http\Controllers\Controller
             $query->whereBetween('created_at', [$month->copy()->utc(), $month->copy()->endOfMonth()->utc()]);
         }
         $tabStatuses = match ($section) {
-            'registrations' => AdminRecord::REGISTRATION_STATUSES,
+            'registrations' => ['new', 'waiting_payment', 'active', 'expired'],
             default => [],
         };
         $statusTabs = [];
         if ($tabStatuses) {
             $counts = (clone $query)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
-            $statusTabs[''] = $counts->sum();
+            if (!in_array($request->query('status'), [...$tabStatuses, 'attention'], true)) {
+                $request->query->set('status', 'new');
+            }
             foreach ($tabStatuses as $tabStatus) {
                 $statusTabs[$tabStatus] = $counts->get($tabStatus, 0);
             }
@@ -169,8 +219,6 @@ class AdminController extends \App\Http\Controllers\Controller
         }
         if ($section === 'registrations' && $status === 'attention') {
             $query->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES);
-        } elseif ($section === 'cashbook' && $status === 'posted') {
-            $query->whereIn('status', ['income', 'expense']);
         } elseif ($scheduleDate && in_array($status, ['regular', 'holiday'], true)) {
             $query->where('status', 'active');
             $onDate = fn ($holiday) => $holiday->where('session_date', $scheduleDate);
@@ -191,29 +239,34 @@ class AdminController extends \App\Http\Controllers\Controller
             }
             $query->orderByRaw("CASE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.group')) ".implode(' ', $order).' ELSE '.(count($order) + 1).' END', $bindings);
         }
-        $records=$query->latest()->orderByDesc('id')->paginate(12)->withQueryString();
-        $finance = [];
-        if ($section === 'cashbook') {
-            $ledger = AdminRecord::where('section', 'cashbook');
-            $now = Carbon::now('Asia/Jayapura');
-            $month = $request->query('month');
-            $selected = is_string($month) && preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/D', $month)
-                ? Carbon::createFromFormat('!Y-m', $month, 'Asia/Jayapura')
-                : $now->copy()->startOfMonth();
-            $monthStart = $selected->toDateString();
-            $monthEnd = $selected->copy()->endOfMonth()->toDateString();
-            $finance = [
-                'month' => $selected->format('Y-m'),
-                'balance' => (clone $ledger)->where('status', 'income')->sum('amount')
-                    - (clone $ledger)->where('status', 'expense')->sum('amount'),
-                'income' => (clone $ledger)->where('status', 'income')->whereBetween('date', [$monthStart, $monthEnd])->sum('amount'),
-                'unpaid' => AdminRecord::where('section', 'dues')->where('status', 'unpaid')->where('billing_month', $monthStart)->count(),
-            ];
+        if ($section === 'registrations') {
+            $query->oldest('created_at')->orderBy('id');
+        } elseif (in_array($section, ['students', 'coaches', 'team-registrations'], true)) {
+            $query->orderBy('title')->orderBy('id');
+        } else {
+            $query->latest()->orderByDesc('id');
+        }
+        $records = $query->paginate(12)->withQueryString();
+        if ($section === 'registrations') {
+            $open = $records->getCollection()->filter(
+                fn ($registration) => in_array($registration->status, AdminRecord::OPEN_REGISTRATION_STATUSES, true)
+                    && !data_get($registration->payload, 'verified_at')
+            );
+            if ($open->isNotEmpty()) {
+                // Satu kueri untuk seluruh pendaftar, bukan satu kueri per baris (menghindari N+1).
+                $keyed = $open->mapWithKeys(fn ($registration) => [$registration->id => StudentFamily::fromRegistration(data_get($registration->payload, 'identity_details'))]);
+                $activeKeys = AdminRecord::where('section', 'students')->where('status', 'active')
+                    ->whereIn('kk_key', $keyed->filter()->unique()->values()->all())
+                    ->pluck('kk_key')->flip();
+                foreach ($open as $registration) {
+                    StudentFamily::applyRegistrationFee($registration, $activeKeys->has($keyed[$registration->id]));
+                }
+            }
         }
         $allowedStatuses = self::SECTION_STATUSES[$section] ?? [];
         $covers = in_array($section, AdminRecord::COVER_SECTIONS, true);
         $contentFields = AdminContentFields::for($section);
-        return view('admin.index',compact('section','meta','records','finance','statusTabs','allowedStatuses','covers','studentClass','studentClasses','contentFields','scheduleDate','scheduleCoaches'));
+        return view('admin.index',compact('day','sessions','newCount','section','meta','records','statusTabs','allowedStatuses','covers','studentClass','studentClasses','contentFields','scheduleDate','scheduleCoaches'));
     }
     public function store(Request $request, string $section)
     {
@@ -231,6 +284,7 @@ class AdminController extends \App\Http\Controllers\Controller
 
     private function saveRecord(Request $request, string $section, ?int $id = null): void
     {
+        abort_if($section === 'cashbook', 403);
         $this->section($section);
         abort_if($section === 'dues', 405);
         $supportsCover = in_array($section, AdminRecord::COVER_SECTIONS, true);
@@ -239,11 +293,11 @@ class AdminController extends \App\Http\Controllers\Controller
         try {
             DB::transaction(function () use ($request, $section, $id, $supportsCover, &$newCover, &$oldCover): void {
                 $hasStudentDetails = in_array($section, ['registrations', 'students'], true);
-                $studentClasses = $hasStudentDetails || in_array($section, ['schedules', 'achievements'], true)
+                $studentClasses = $hasStudentDetails || in_array($section, ['schedules', 'achievements', 'tournaments'], true)
                     ? AdminStudentClass::activeOptions(lock: true) : [];
                 $record = $id === null ? new AdminRecord(['section' => $section])
                     : AdminRecord::where('section', $section)->lockForUpdate()->findOrFail($id);
-                abort_if(($section === 'cashbook' && $record->isLinkedPayment()) || $section === 'team-registrations', 403);
+                abort_if($section === 'team-registrations', 403);
                 $statuses = self::SECTION_STATUSES[$section];
                 if ($record->exists) $statuses[] = $record->status;
                 if ($section === 'students' && $record->status !== 'active' && !$record->account()->exists()) {
@@ -280,8 +334,8 @@ class AdminController extends \App\Http\Controllers\Controller
                         ? ($record->exists ? ['sometimes', 'required'] : ['required'])
                         : ['nullable'];
                     if ($section === 'tournaments' && $key === 'categories') {
-                        $contentRules['content.categories'] = [...$presence, 'string', 'max:160',
-                            'regex:/^U-?[1-9][0-9]{0,4}(?:\s*,\s*U-?[1-9][0-9]{0,4})*$/iD'];
+                        $contentRules['content.categories'] = [...$presence, 'array', 'min:1', 'max:20'];
+                        $contentRules['content.categories.*'] = ['string', Rule::in($studentGroups)];
                         continue;
                     }
                     $contentRules['content.'.$key] = [...$presence, ...match ($type) {
@@ -296,18 +350,14 @@ class AdminController extends \App\Http\Controllers\Controller
                     'title' => ['required', 'string', 'max:255'],
                     'subtitle' => in_array($section, ['students', 'schedules'], true) ? ['exclude'] : ['nullable', 'string', 'max:255'],
                     'status' => in_array($section, ['registrations', 'schedules', 'achievements'], true) ? ['exclude'] : ['required', Rule::in($statuses)],
-                    'date' => [in_array($section, ['cashbook', 'schedules'], true) ? 'required' : 'nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:9999-12-31',
-                        ...match ($section) {
-                            'cashbook' => ['before_or_equal:'.Carbon::today('Asia/Jayapura')->toDateString()],
-                            default => [],
-                        }],
+                    'date' => [$section === 'schedules' ? 'required' : 'nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:9999-12-31'],
                     'coach_id' => $section === 'schedules'
                         ? ['required', 'integer', Rule::exists('records', 'id')->where('section', 'coaches')->where('status', 'active')]
                         : ['prohibited'],
                     'start_time' => $section === 'schedules' ? ['required', 'date_format:H:i'] : ['prohibited'],
                     'end_time' => $section === 'schedules' ? ['required', 'date_format:H:i', 'after:start_time'] : ['prohibited'],
                     'location' => $section === 'schedules' ? ['required', 'string', 'max:180'] : ['prohibited'],
-                    'amount' => [$section === 'cashbook' ? 'required' : 'nullable', 'numeric', 'decimal:0,2', $section === 'cashbook' ? 'min:1' : 'min:0', 'max:999999999999.99'],
+                    'amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999999999.99'],
                     'notes' => ['nullable', 'string', 'max:3000'],
                     'birth_date' => $hasStudentDetails ? ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.today('Asia/Jayapura')->toDateString()] : ['prohibited'],
                     'guardian_name' => $hasStudentDetails ? ['nullable', 'string', 'max:255'] : ['prohibited'],
@@ -332,8 +382,9 @@ class AdminController extends \App\Http\Controllers\Controller
                     ...$contentRules,
                 ], [
                     'group.required' => 'Pilih kelas usia.', 'group.in' => 'Pilih kelas yang masih aktif.',
-                    'content.categories.required' => 'Kategori tim wajib diisi. Contoh: U-10, U-12.',
-                    'content.categories.regex' => 'Isi kategori usia yang dipisahkan koma. Contoh: U-8, U-12, U-17.',
+                    'content.categories.required' => 'Pilih minimal satu kategori usia.',
+                    'content.categories.min' => 'Pilih minimal satu kategori usia.',
+                    'content.categories.*.in' => 'Pilih kategori usia yang tersedia.',
                     'content.entry_fee.required' => 'Biaya pendaftaran per tim wajib diisi.',
                     ...($section === 'schedules' ? [
                         'title.required' => 'Isi judul latihan.',
@@ -355,6 +406,9 @@ class AdminController extends \App\Http\Controllers\Controller
                 if ($section === 'achievements' && array_key_exists('notes', $data)) unset($payload['content']['summary']);
                 $payload = [...$payload, ...Arr::only($data, ['birth_date', 'guardian_name', 'whatsapp', 'group'])];
                 if (isset($data['content'])) {
+                    if (isset($data['content']['categories']) && is_array($data['content']['categories'])) {
+                        $data['content']['categories'] = implode(', ', $data['content']['categories']);
+                    }
                     foreach (['career', 'playing_experience', 'teaching_experience', 'social_links'] as $key) {
                         if (array_key_exists($key, $data['content'])) {
                             $data['content'][$key] = array_values($data['content'][$key] ?? []);
@@ -380,6 +434,9 @@ class AdminController extends \App\Http\Controllers\Controller
                 }
                 if (array_key_exists('amount', $data) && ($section !== 'registrations' || ($record->status !== 'active' && !data_get($record->payload, 'verified_at') && !data_get($record->payload, 'registration_discount')))) {
                     $record->amount = $data['amount'];
+                }
+                if ($section === 'registrations' && !$record->exists) {
+                    $record->amount ??= 100000;
                 }
                 $subtitle = array_key_exists('subtitle', $data) ? $data['subtitle'] : $record->subtitle;
                 if ($section === 'schedules') {
@@ -420,8 +477,8 @@ class AdminController extends \App\Http\Controllers\Controller
                         StudentDuesBilling::syncPublishedCurrentMonth($record->id);
                     }
                 }
-                if ($record->kk_key && $record->kk_key !== $familyKey) {
-                    StudentDuesBilling::reconcileFamily($record->kk_key);
+                if ($section === 'students' && $record->kk_key !== $familyKey) {
+                    StudentDuesBilling::changeFamily($record, $familyKey);
                 }
             });
         } catch (\Throwable $error) {
@@ -465,6 +522,7 @@ class AdminController extends \App\Http\Controllers\Controller
 
     public function destroy(string $section, int $id)
     {
+        abort_if($section === 'cashbook', 403);
         $this->section($section);
         abort_if(in_array($section, ['cashbook', 'registrations', 'dues', 'team-registrations'], true), 403);
         $cover = DB::transaction(function () use ($section, $id) {
@@ -519,11 +577,7 @@ class AdminController extends \App\Http\Controllers\Controller
 
     private function enrollmentDetails(AdminRecord $registration, AdminRecord $source)
     {
-        $encrypted = data_get($source->payload, 'identity_details');
-        $identity = $encrypted ? Crypt::decrypt($encrypted) : [];
-        if (!$source->is($registration) && ($studentIdentity = data_get($registration->payload, 'identity_details'))) {
-            $identity = array_replace($identity, Crypt::decrypt($studentIdentity));
-        }
+        $identity = StudentEnrollment::identityFor($registration, $source->is($registration) ? null : $source);
         $documents = data_get($source->payload, 'registration_documents', []);
         return response()->view('admin.registration-details', compact('registration', 'identity', 'documents'), 200, ['Cache-Control' => 'private, no-store']);
     }
@@ -565,7 +619,8 @@ class AdminController extends \App\Http\Controllers\Controller
                     $record->update(['status' => 'expired']);
                     return 'expired';
                 }
-                if ($record->status === 'new') {
+                $familyRegistration = StudentFamily::applyRegistrationFee($record);
+                if ($record->status === 'new' && !$familyRegistration) {
                     throw ValidationException::withMessages(['status' => 'Tandai instruksi pembayaran sudah dikirim sebelum konfirmasi pembayaran.']);
                 }
 
@@ -574,7 +629,13 @@ class AdminController extends \App\Http\Controllers\Controller
                     throw ValidationException::withMessages(['group' => 'Pilih kelas usia lewat Edit sebelum mengonfirmasi pembayaran.']);
                 }
 
+                if ($familyRegistration) {
+                    $request->merge(['paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => $request->input('amount', 0)]);
+                }
                 $payment = AdminManualPayment::confirm($request, $record, $receiptPath);
+                if ($familyRegistration && (float) $payment['amount'] !== 0.0) {
+                    throw ValidationException::withMessages(['amount' => 'Biaya pendaftaran keluarga ini dibebaskan. Nominal harus Rp0.']);
+                }
                 $student = AdminRecord::where('student_registration_source', (string) $record->id)->first()
                     ?? AdminRecord::create([
                         'section' => 'students', 'subtitle' => 'REG-'.$record->id, 'title' => $record->title, 'status' => 'active',
@@ -588,13 +649,15 @@ class AdminController extends \App\Http\Controllers\Controller
                     ]);
                 if ($student->wasRecentlyCreated) {
                     StudentClassHistory::sync($student);
-                    StudentDuesBilling::syncPublishedCurrentMonth($student->id);
                 }
+                if ($familyRegistration) StudentDuesBilling::syncFamilyHistory($student);
+                else StudentDuesBilling::coverEnrollmentMonth($student, $record, $payment);
+                StudentDuesBilling::syncPublishedCurrentMonth($student->id);
                 $payload = $payment['payload'];
                 if (!$student->account()->exists()) {
                     $payload = [...$payload, ...AdminStudentAccount::issuePendingAccess($student)];
                 }
-                $record->update(['amount' => $payment['amount'], 'payload' => $payload]);
+                $record->update(['status' => 'waiting_payment', 'amount' => $payment['amount'], 'payload' => $payload]);
                 AdminManualPayment::postIncome($record, $payment);
 
                 return 'paid';
@@ -605,7 +668,7 @@ class AdminController extends \App\Http\Controllers\Controller
         }
 
         if ($status === 'paid') {
-            return redirect()->route('admin.registrations.access', $id)->with('success', 'Pembayaran sudah dikonfirmasi. Langkah berikutnya, kirim akses portal ke siswa atau wali.');
+            return redirect()->route('admin.registrations.access', $id)->with('success', 'Pendaftaran terverifikasi. Kirim akses portal ke siswa atau wali.');
         }
         abort_unless($status === 'active', 409, 'Batas '.AdminRecord::STUDENT_REGISTRATION_DAYS.' hari untuk konfirmasi pendaftaran sudah habis.');
 

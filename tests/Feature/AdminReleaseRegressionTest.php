@@ -34,8 +34,8 @@ class AdminReleaseRegressionTest extends TestCase
     public function test_admin_login_rejects_non_admins_and_non_string_passwords(): void
     {
         $other = User::factory()->create(['is_admin' => false]);
-        $this->post('/admin/login', ['email' => $other->email, 'password' => ['password']])->assertSessionHasErrors('password');
-        $this->post('/admin/login', ['email' => $other->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->post('/login', ['login' => $other->email, 'password' => ['password']])->assertSessionHasErrors('password');
+        $this->post('/login', ['login' => $other->email, 'password' => 'password'])->assertSessionHasErrors('login');
         $this->assertGuest();
     }
 
@@ -55,13 +55,13 @@ class AdminReleaseRegressionTest extends TestCase
         $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
     }
 
-    public function test_cashbook_rejects_future_dates_and_date_outside_mysql_range(): void
+    public function test_cashbook_rejects_all_manual_transactions(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $entry = ['title' => 'Transaksi QA', 'status' => 'income', 'amount' => '100000'];
         $tomorrow = now('Asia/Jayapura')->addDay()->toDateString();
-        $this->post('/admin/cashbook', $entry + ['date' => $tomorrow])->assertSessionHasErrors('date');
-        $this->post('/admin/cashbook', $entry + ['date' => '0001-01-01'])->assertSessionHasErrors('date');
+        $this->post('/admin/cashbook', $entry + ['date' => $tomorrow])->assertForbidden();
+        $this->post('/admin/cashbook', $entry + ['date' => today()->toDateString()])->assertForbidden();
         $this->assertDatabaseMissing('records', ['section' => 'cashbook']);
     }
 
@@ -118,7 +118,7 @@ class AdminReleaseRegressionTest extends TestCase
             AdminRecord::create($record + ['title' => 'Turnamen '.$status, 'payload' => ['content' => ['event_status' => $status]]]);
         }
 
-        $this->get('/admin')->assertOk()->assertViewHas('counts', fn ($counts) => $counts['tournaments'] === 1);
+        $this->get('/admin')->assertOk()->assertSee(route('admin.index','tournaments'));
         $this->get('/admin/tournaments?status=upcoming')->assertOk()
             ->assertSee('Turnamen Berikutnya')->assertDontSee('Turnamen cancelled')->assertDontSee('Turnamen finished');
     }

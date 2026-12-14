@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             at: $proxies,
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
         );
+        $middleware->encryptCookies(except: ['admin_timezone']);
         $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

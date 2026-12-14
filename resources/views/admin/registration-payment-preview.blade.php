@@ -2,6 +2,7 @@
 @section('title', 'Instruksi Pembayaran')
 @php
     $isTeam = isset($tournament);
+    $familyWaiver = !$isTeam && data_get($registration->payload, 'family_registration_waiver');
     $returnTo = $isTeam ? route('admin.tournaments.show', $tournament) : route('admin.index', ['section' => 'registrations', 'status' => 'new']);
     $settingsUrl = route('admin.registrations.payment-settings', [$isTeam ? 'team' : 'registration' => $registration->id]);
     $markSentUrl = $isTeam
@@ -34,7 +35,7 @@
                 <div class="registration-payment-actions">
                     <a class="btn" href="{{ 'https://wa.me/'.$number.'?text='.rawurlencode($message) }}" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a>
                     <form method="POST" action="{{ $markSentUrl }}"
-                        data-confirm-title="Instruksi sudah dikirim?" data-confirm-text="Status pendaftar akan berubah menjadi Menunggu pembayaran." data-confirm-action="Sudah dikirim">
+                        data-confirm-title="Pesan sudah dikirim?" data-confirm-text="{{ $familyWaiver ? 'Lanjutkan ke konfirmasi pendaftaran dan pembuatan akun.' : 'Status pendaftar akan berubah menjadi Menunggu pembayaran.' }}" data-confirm-action="Sudah dikirim">
                         @csrf <button type="submit" class="btn">Tandai sudah dikirim</button>
                     </form>
                 </div>
