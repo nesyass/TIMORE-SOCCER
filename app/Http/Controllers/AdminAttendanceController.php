@@ -28,16 +28,18 @@ class AdminAttendanceController extends Controller
         $date = $filter->validated()['date'] ?? today('Asia/Jayapura')->toDateString();
         $day = Carbon::parse($date, 'Asia/Jayapura')->locale('id')->translatedFormat('l, d F Y');
         $statuses = self::STATUSES;
+        $hasTraining = $selected && $this->hasTraining($selected, $date);
         $students = $selected ? $this->roster($selected, $date)->orderBy('title')->orderBy('id')->get() : collect();
-        $saved = $selected ? $this->marks($date, $students->modelKeys())->get()->unique('student_id')->keyBy('student_id') : collect();
-        $legacy = $selected ? AdminRecord::where('section', 'attendances')->whereNull('daily_attendance_student_id')
-            ->where('date', $date)->whereNotIn('id', $saved->modelKeys())->where(function ($query) use ($selected, $students) {
+        $saved = $hasTraining ? $this->marks($date, $students->modelKeys())->get()->unique('student_id')->keyBy('student_id') : collect();
+        $legacy = $selected ? AdminRecord::where('section', 'attendances')
+            ->when($hasTraining, fn ($query) => $query->whereNull('daily_attendance_student_id'))
+            ->where('date', $date)->whereNotIn('id', $saved->pluck('id')->all())->where(function ($query) use ($selected, $students) {
                 $query->where('attendance_class_age', $selected->age)
                     ->orWhere(fn ($unclassified) => $unclassified->whereNull('attendance_class_age')->whereIn('student_id', $students->modelKeys()));
             })
             ->with('student')->orderBy('id')->get() : collect();
 
-        return view('admin.attendances', compact('classes', 'selected', 'date', 'day', 'statuses', 'students', 'saved', 'legacy'));
+        return view('admin.attendances', compact('classes', 'selected', 'date', 'day', 'statuses', 'students', 'saved', 'legacy', 'hasTraining'));
     }
 
     public function store(Request $request)
@@ -59,6 +61,9 @@ class AdminAttendanceController extends Controller
         DB::transaction(function () use ($data, $marks, $request): void {
             $class = AdminStudentClass::lockForUpdate()->find((int) substr($data['class'], 2));
             if (!$class) throw ValidationException::withMessages(['class' => 'Kelas tidak tersedia.']);
+            if (!$this->hasTraining($class, $data['date'], lock: true)) {
+                throw ValidationException::withMessages(['date' => 'Tidak ada sesi latihan aktif untuk kelas ini pada tanggal yang dipilih.']);
+            }
             $students = $this->roster($class, $data['date'])->whereKey(array_keys($marks))->orderBy('id')->lockForUpdate()->get();
             if ($students->count() !== count($marks)) {
                 throw ValidationException::withMessages(['statuses' => 'Daftar siswa berubah. Muat ulang kelas sebelum menyimpan.']);
@@ -89,6 +94,28 @@ class AdminAttendanceController extends Controller
     {
         return [$required ? 'required' : 'nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01',
             'before_or_equal:'.today('Asia/Jayapura')->toDateString()];
+    }
+
+    private function hasTraining(AdminStudentClass $class, string $date, bool $lock = false): bool
+    {
+        $session = Carbon::parse($date, 'Asia/Jayapura');
+        $schedules = AdminRecord::where('section', 'schedules')->where('status', 'active')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get();
+
+        foreach ($schedules as $schedule) {
+            if (!in_array($schedule->scheduleGroup(), [$class->code(), $class->label()], true)
+                || $schedule->scheduleSlot()['weekday'] !== $session->dayOfWeekIso
+                || ($schedule->date && $schedule->date->toDateString() > $date)) {
+                continue;
+            }
+
+            $holiday = $schedule->scheduleHolidays()->where('session_date', $date)
+                ->when($lock, fn ($query) => $query->lockForUpdate())->first(['id']);
+            if (!$holiday) return true;
+        }
+
+        return false;
     }
 
     private function marks(string $date, array $students): Builder

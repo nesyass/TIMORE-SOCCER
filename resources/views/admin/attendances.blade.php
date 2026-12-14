@@ -19,7 +19,13 @@
             <noscript><button class="btn" type="submit">Lihat siswa</button></noscript>
         </form>
 
-        @if($students->isNotEmpty())
+        @if($selected && !$hasTraining)
+            <div class="empty compact">
+                <h2>Tidak ada sesi latihan aktif</h2>
+                <p>{{ $selected->label() }} tidak punya sesi latihan aktif pada {{ $day }}. Pilih tanggal latihan lain atau cek jadwal kelas.</p>
+                <a class="btn" href="{{ route('admin.index', 'schedules') }}">Lihat Jadwal Rutin</a>
+            </div>
+        @elseif($students->isNotEmpty())
             <div data-attendance-search>
                 <div class="panel-head">
                     <h2 id="attendance-roster">{{ $selected->label() }} · {{ $day }}</h2>

@@ -115,7 +115,9 @@
                 <x-admin.icon name="file" class="empty-icon" />
                 <h3>{{ $filtering ? 'Tidak ada hasil' : $emptyTitle }}</h3>
                 <p>{{ $filtering ? 'Coba kata kunci atau status lain.' : $emptyDescription }}</p>
-                @if (!$filtering && $section === 'students')
+                @if ($isStudents && $studentClass && filled(request('q')) && is_string(request('q')))
+                    <a class="btn" href="{{ route('admin.index', ['section' => 'students', 'q' => request('q')]) }}">Cari di semua kelas</a>
+                @elseif (!$filtering && $isStudents)
                     <a class="btn" href="{{ route('admin.index', 'registrations') }}">Lihat Pendaftaran</a>
                 @endif
             </div>

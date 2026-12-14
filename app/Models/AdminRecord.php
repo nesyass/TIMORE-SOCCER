@@ -60,7 +60,7 @@ class AdminRecord extends Model
 
         // Older schedules kept the weekly slot in one text field.
         $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-        if (!preg_match('/^(\pL+)\s+([0-2]\d[.:][0-5]\d)\s*[-–—]\s*([0-2]\d[.:][0-5]\d)(?:\s+WIT)?(?:\s*·\s*(.+))?$/u', trim($this->subtitle ?? ''), $matches)) {
+        if (!preg_match('/^(\pL+)\s+([0-2]\d[.:][0-5]\d)(?:\s*[\x{2013}\x{2014}-]\s*([0-2]\d[.:][0-5]\d))?(?:\s+WIT)?(?:\s*[\x{00B7}\x{2022}]\s*(.+))?$/u', trim($this->subtitle ?? ''), $matches)) {
             return $values;
         }
 
@@ -75,7 +75,7 @@ class AdminRecord extends Model
         return [
             'date' => $firstSession->toDateString(),
             'start_time' => str_replace('.', ':', $matches[2]),
-            'end_time' => str_replace('.', ':', $matches[3]),
+            'end_time' => !empty($matches[3]) ? str_replace('.', ':', $matches[3]) : null,
             'location' => $matches[4] ?? null,
         ];
     }

@@ -19,6 +19,7 @@ class AdminAttendanceTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-12-07 12:00:00', 'UTC'));
         $date = '2026-12-07';
+        $this->schedule('U-10', $date);
         $first = $this->student('Siswa Satu', 'U-10');
         $second = $this->student('Siswa Dua', 'U10');
         $other = $this->student('Siswa Kelas Lain', 'U-12');
@@ -60,6 +61,11 @@ class AdminAttendanceTest extends TestCase
         $url = '/admin/attendances';
         $today = '2026-12-12';
         $yesterday = '2026-12-11';
+        $this->schedule('U-10', $today);
+        $this->schedule('U-10', $yesterday);
+        $this->schedule('U-12', $today);
+        $this->schedule('U-15', $today);
+
         $this->post($url, ['class' => 'U-10', 'date' => $today, 'statuses' => [$student->id => 'present']])
             ->assertSessionHasNoErrors();
         $this->post(route('admin.students.class.move', $student), ['age' => 12, 'from_group' => 'U-10'])
@@ -117,6 +123,7 @@ class AdminAttendanceTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-11 12:00:00', 'Asia/Jayapura'));
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $student = $this->student('Siswa dari catatan lama', 'U-10');
+        $this->schedule('U-10', '2026-12-11');
         $legacy = AdminRecord::create([
             'section' => 'attendances', 'title' => 'Catatan latihan', 'student_id' => $student->id, 'date' => '2026-12-11', 'status' => 'excused',
         ]);
@@ -134,6 +141,31 @@ class AdminAttendanceTest extends TestCase
         AdminStudentAccount::issueFor($student);
         $this->actingAs($student->account()->sole(), 'student')->get('/portal?tab=absensi')->assertOk()
             ->assertViewHas('attendanceSummary', fn ($summary) => $summary['total'] === 1 && $summary['present'] === 1);
+    }
+
+    public function test_attendance_requires_an_active_class_session_on_that_date(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-18 12:00:00', 'Asia/Jayapura'));
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $student = $this->student('Kala Audit', 'U-10');
+        $schedule = $this->schedule('U-10', '2026-12-10');
+        $this->schedule('U-12', '2026-12-09');
+        $schedule->scheduleHolidays()->create(['session_date' => '2026-12-17', 'reason' => 'Libur']);
+        $fields = ['class' => 'U-10', 'statuses' => [$student->id => 'present']];
+
+        foreach (['2026-12-03', '2026-12-09', '2026-12-17'] as $date) {
+            $this->get('/admin/attendances?class=U-10&date='.$date)->assertOk()
+                ->assertSee('Tidak ada sesi latihan aktif')->assertDontSee('Simpan presensi');
+            $this->post('/admin/attendances', ['date' => $date] + $fields)->assertSessionHasErrors('date');
+        }
+        $this->assertDatabaseMissing('records', ['section' => 'attendances']);
+        $this->post('/admin/attendances', ['date' => '2026-12-10'] + $fields)->assertSessionHasNoErrors();
+    }
+
+    private function schedule(string $group, string $date): AdminRecord
+    {
+        return AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan '.$group, 'status' => 'active',
+            'date' => $date, 'payload' => ['group' => $group, 'start_time' => '15:00', 'end_time' => '16:00']]);
     }
 
     private function student(string $name, string $class): AdminRecord
