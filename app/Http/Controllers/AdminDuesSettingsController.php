@@ -43,7 +43,7 @@ class AdminDuesSettingsController extends Controller
         ];
         DuesSetting::upsert([['id' => 1, ...$settings]], ['id'], array_keys($settings));
 
-        return redirect()->route('admin.dues')->with('success', 'Pengaturan iuran disimpan.');
+        return redirect()->route('admin.dues')->with('success', 'Pengaturan SPP disimpan.');
     }
 
     public function publish(Request $request)
@@ -113,7 +113,7 @@ class AdminDuesSettingsController extends Controller
         $data['automatic'] = $request->boolean('automatic');
         DuesSetting::upsert([['id' => 1, ...$data]], ['id'], array_keys($data));
 
-        return back()->with('success', 'Jadwal dan tarif iuran disimpan.');
+        return back()->with('success', 'Jadwal dan tarif SPP disimpan.');
     }
 
     public function family(Request $request)

@@ -10,6 +10,19 @@ class AdminDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_live_filters_return_only_the_same_admin_content(): void
+    {
+        $this->freezeTime();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        foreach (['students', 'registrations', 'schedules', 'tournaments', 'dues'] as $section) {
+            $url = '/admin/'.$section;
+            $full = $this->get($url)->assertOk()->assertSee('class="sidebar"', false);
+            $fragment = $this->get($url, ['X-Admin-Filter' => '1'])->assertOk()
+                ->assertSee('data-admin-content')->assertDontSee('class="sidebar"', false);
+            $this->assertStringContainsString(trim($fragment->getContent()), $full->getContent());
+        }
+    }
+
     public function test_student_directory_uses_the_private_profile_photo(): void
     {
         $disk = \Illuminate\Support\Facades\Storage::fake('local');

@@ -2,24 +2,12 @@
 @section('title', 'Profil Pelatih - Timore Soccer School')
 
 @section('content')
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-gray-400">
-            <a href="{{ route('home') }}" class="hover:text-white transition">BERANDA</a>
-            <span>&rsaquo;</span>
-            <span class="text-gold">PROFIL PELATIH</span>
-        </nav>
-        <a href="{{ route('home') }}#profil-pelatih" class="site-button"><span>&larr;</span><span>KEMBALI KE BERANDA</span></a>
+    <div class="match-heading">
+        <h1>Tim pelatih</h1>
+        <a href="{{ route('home') }}#profil-pelatih" class="site-button">Beranda</a>
     </div>
-
-    <div class="pb-6 border-b border-dark-border mb-8">
-        <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">PROFIL COACH / PELATIH</h1>
-        <p class="text-xs sm:text-sm text-gray-400 mt-2 max-w-2xl leading-relaxed">
-            Dipandu langsung oleh jajaran pelatih berlisensi resmi federasi (AFC &amp; PSSI) dengan rekam jejak profesional dalam membentuk disiplin, karakter, dan teknik dasar calon atlet sepak bola masa depan.
-        </p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        @forelse ($coaches as $cIdx => $coach)
+    <div class="collection coaches-grid">
+                @forelse ($coaches as $cIdx => $coach)
             @php
                 $cInfo = data_get($coach->payload, 'content', []);
                 $cCover = data_get($coach->payload, 'cover');
@@ -34,8 +22,8 @@
                 $cCareers = array_filter(\App\Models\AdminContentFields::coachExperienceGroups($cInfo));
                 $coachFields = \App\Models\AdminContentFields::for('coaches');
             @endphp
-            <div class="bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl p-4 sm:p-5 flex gap-4 sm:gap-5 items-start transition">
-                <img
+            <div class="coach-profile bg-dark-card border border-dark-border hover:border-gold/40 rounded-xl p-4 sm:p-5 flex gap-4 sm:gap-5 items-start transition">
+                <img loading="lazy"
                     src="{{ $cCover ? $coach->publicCoverUrl() : $coachFallbacks[$cIdx % count($coachFallbacks)] }}"
                     alt="{{ $cInfo['image_alt'] ?? $coach->title }}"
                     class="w-24 h-36 sm:w-32 sm:h-44 rounded-xl object-cover object-top shrink-0 bg-dark-input border border-dark-border"
@@ -65,7 +53,7 @@
                             <ul class="space-y-1 text-xs text-gray-300">
                                 @foreach ($cCareer as $exp)
                                     <li class="flex items-start gap-2">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-gold/80 shrink-0 mt-1.5"></span>
+                                        <span class="career-mark" aria-hidden="true"></span>
                                         <span>
                                             {{ $exp['role'] ?? '' }}
                                             @if (!empty($exp['organization']))
@@ -94,4 +82,5 @@
             </div>
         @endforelse
     </div>
+    @include('partials.collection-pages', ['items' => $coaches])
 @endsection

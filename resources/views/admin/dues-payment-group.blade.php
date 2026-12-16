@@ -1,7 +1,7 @@
 @extends('admin.layouts.admin')
 @section('title', 'Bayar Beberapa Tagihan')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.dues', ['month' => $anchor->billing_month->format('Y-m')]) }}" aria-label="Kembali ke Iuran Siswa"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.dues', ['month' => $anchor->billing_month->format('Y-m')]) }}" aria-label="Kembali ke SPP siswa"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <section class="panel registration-payment-editor">

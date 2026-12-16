@@ -20,6 +20,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('/login', fn () => redirect()->route('login'))->name('login.submit');
 
     Route::middleware(EnsureAdmin::class)->group(function () {
+        Route::view('/profile', 'admin.profile')->name('profile.edit');
+        Route::put('/profile', [AdminAuthController::class, 'updateProfile'])->middleware('throttle:6,1')->name('profile.update');
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::view('/settings', 'admin.settings')->name('settings');
@@ -58,7 +60,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/students/{id}/documents/{document}', [AdminController::class, 'studentDocument'])
             ->whereNumber('id')->whereIn('document', ['dokumen_kk', 'dokumen_akta', 'dokumen_ijazah'])->name('students.documents');
         Route::post('/students/direct', [AdminStudentAccountController::class, 'storeStudent'])->name('students.direct.store');
-        Route::post('/students/{id}/account/reset', [AdminStudentAccountController::class, 'reset'])->whereNumber('id')->name('students.account.reset');
+        Route::post('/students/{id}/account/reset', [AdminStudentAccountController::class, 'reset'])->whereNumber('id')->middleware('throttle:6,1')->name('students.account.reset');
         Route::put('/students/{id}/account/username', [AdminStudentAccountController::class, 'rename'])->whereNumber('id')->name('students.account.username');
         Route::get('/students/classes', [AdminStudentClassController::class, 'index'])->name('students.classes');
         Route::post('/students/classes', [AdminStudentClassController::class, 'store'])->name('students.classes.store');

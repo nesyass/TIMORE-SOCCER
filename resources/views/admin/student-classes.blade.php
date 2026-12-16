@@ -1,7 +1,7 @@
 @extends('admin.layouts.admin')
 @section('title', 'Kelola kelas')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.index', 'students') }}" aria-label="Kembali ke Daftar Siswa" title="Kembali ke Daftar Siswa"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.index', 'students') }}" aria-label="Kembali ke Daftar Siswa" title="Kembali ke Daftar Siswa"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <section class="panel" aria-labelledby="page-title">

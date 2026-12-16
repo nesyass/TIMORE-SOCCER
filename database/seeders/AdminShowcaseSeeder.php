@@ -130,7 +130,7 @@ class AdminShowcaseSeeder extends Seeder
 
         if ($due->status === 'paid') {
             AdminRecord::firstOrCreate(['section' => 'cashbook', 'subtitle' => 'IURAN-'.$due->id], [
-                'title' => 'Iuran '.$student->title, 'status' => 'income', 'amount' => $due->amount,
+                'title' => 'SPP '.$student->title, 'status' => 'income', 'amount' => $due->amount,
                 'date' => $due->payload['paid_on'], 'payload' => ['dues_id' => $due->id, 'notes' => self::NOTE],
             ]);
         }
@@ -145,7 +145,7 @@ class AdminShowcaseSeeder extends Seeder
             'reason' => 'Lapangan A sedang dirawat. Latihan kembali mengikuti jadwal rutin pekan depan.',
         ]);
 
-        $this->saveFixture('tournaments', 'Timore Festival Bola U-10', 'Lapangan B', 'draft',
+        $this->saveFixture('tournaments', 'Timore Festival Bola U-10', 'Lapangan B', 'archived',
             $now->copy()->addDays(45)->toDateString(), [
                 'event_status' => 'upcoming', 'categories' => 'U-10', 'entry_fee' => 250000, 'organizer' => 'Timore Soccer School',
             ]);

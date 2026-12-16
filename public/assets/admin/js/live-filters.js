@@ -1,7 +1,8 @@
 (() => {
     const root = document.querySelector('[data-admin-content]');
     const filterSelector = 'form[data-auto-filter]';
-    if (!root?.querySelector(filterSelector)) return;
+    if (!root?.querySelector(filterSelector + ', .pagination[data-live-filter-links]')) return;
+    const resultsSelector = root.querySelector(filterSelector) ? filterSelector : '.pagination[data-live-filter-links]';
 
     const status = document.createElement('div');
     status.className = 'sr-only';
@@ -47,7 +48,7 @@
     }
 
     function restoreFocus(active) {
-        if (!active.id) return;
+        if (!active?.id) return;
         const next = document.getElementById(active.id);
         if (!next) return;
 
@@ -58,16 +59,25 @@
         next.focus({ preventScroll: true });
     }
 
-    async function update(url, fromHistory = false) {
+    async function update(url, fromHistory = false, sourceLink = null) {
+        if (!fromHistory && pending?.url === url.href) return;
         cancelPending();
+        if (!fromHistory && url.href === displayedUrl.href) {
+            if (sourceLink) restoreFilters();
+            status.textContent = '';
+            return;
+        }
         const controller = new AbortController();
+        controller.url = url.href;
         pending = controller;
         root.setAttribute('aria-busy', 'true');
         status.className = 'sr-only';
         status.textContent = 'Memuat hasil filter.';
 
         try {
-            const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+            const response = await fetch(url, {
+                signal: controller.signal, cache: 'no-store', headers: { 'X-Admin-Filter': '1' }
+            });
             if (!response.ok) throw new Error('Filter request failed');
             const html = new DOMParser().parseFromString(await response.text(), 'text/html');
             const fresh = html.querySelector('[data-admin-content]');
@@ -83,12 +93,15 @@
                 return;
             }
 
-            if (response.redirected || !fresh?.querySelector(filterSelector)) {
+            if (response.redirected || !fresh?.querySelector(resultsSelector)) {
                 location.assign(response.url || url);
                 return;
             }
             const active = document.activeElement;
-            const filterLink = active.closest('[data-live-filter-links] a');
+            const filterLink = sourceLink ?? active?.closest('[data-live-filter-links] a');
+            const pagination = filterLink?.closest('.pagination');
+            const tabs = filterLink?.closest('[data-live-filter-links]');
+            const scrollLeft = tabs?.scrollLeft;
             root.replaceChildren(...fresh.childNodes);
             if (!fromHistory && url.href !== displayedUrl.href) history.pushState(null, '', url);
             displayedUrl = url;
@@ -96,11 +109,15 @@
 
             if (filterLink) {
                 const link = Array.from(root.querySelectorAll('[data-live-filter-links] a')).find((item) => item.href === filterLink.href);
-                if (link) link.focus({ preventScroll: true });
+                if (link) {
+                    link.focus({ preventScroll: true });
+                    if (scrollLeft) link.closest('[data-live-filter-links]').scrollLeft = scrollLeft;
+                }
                 else root.closest('main').focus({ preventScroll: true });
             } else {
                 restoreFocus(active);
             }
+            if (pagination) root.scrollIntoView({ block: 'start', behavior: 'instant' });
             status.textContent = 'Hasil filter diperbarui.';
         } catch {
             if (!controller.signal.aborted) {
@@ -132,7 +149,7 @@
         const form = field.closest(filterSelector);
         if (field.type !== 'search' || !form || event.isComposing) return;
         cancelPending();
-        if (field.value.trim()) timer = setTimeout(() => apply(form), 300);
+        if (field.value.trim()) timer = setTimeout(() => apply(form), 200);
         else apply(form);
     }
 
@@ -165,7 +182,7 @@
             else url.searchParams.delete('q');
         }
         event.preventDefault();
-        update(url);
+        update(url, false, link);
     });
     window.addEventListener('popstate', () => {
         const url = new URL(location.href);

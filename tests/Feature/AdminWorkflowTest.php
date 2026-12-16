@@ -13,6 +13,37 @@ class AdminWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_shared_cover_survives_replacement_and_deletion_until_last_reference(): void
+    {
+        Storage::fake('local');
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $shared = UploadedFile::fake()->image('shared.jpg')->store('record-covers', 'local');
+        $original = Storage::disk('local')->checksum($shared);
+        $records = [];
+        foreach (['achievements', 'achievements', 'schedules'] as $section) {
+            $records[] = AdminRecord::create([
+                'section' => $section, 'title' => 'Foto bersama', 'payload' => ['cover' => $shared],
+                'status' => $section === 'schedules' ? 'active' : 'published',
+            ]);
+        }
+        [$first, $second, $schedule] = $records;
+        $this->put("/admin/achievements/{$first->id}", [
+            'title' => 'Foto baru', 'cover' => UploadedFile::fake()->image('shared.jpg', 200, 150),
+        ])->assertSessionHasNoErrors();
+        $this->assertNotSame($shared, $first->refresh()->payload['cover']);
+        $this->assertNotSame($original, Storage::disk('local')->checksum($first->payload['cover']));
+        foreach ([$second, $schedule] as $unchanged) {
+            $this->assertSame($shared, $unchanged->refresh()->payload['cover']);
+            $this->assertSame($original, Storage::disk('local')->checksum($unchanged->payload['cover']));
+        }
+        Storage::disk('local')->assertExists($shared);
+        $this->delete("/admin/achievements/{$second->id}")->assertSessionHasNoErrors();
+        $this->assertSame($original, Storage::disk('local')->checksum($schedule->refresh()->payload['cover']));
+        Storage::disk('local')->assertExists($shared);
+        $this->delete("/admin/schedules/{$schedule->id}")->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($shared)->assertExists($first->payload['cover']);
+    }
+
     public function test_admin_can_prepare_and_preview_structured_content(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
@@ -34,7 +65,7 @@ class AdminWorkflowTest extends TestCase
         $this->get('/admin/achievements?view=table')->assertOk()->assertSee('records-table')->assertDontSee('content-card-achievements')
             ->assertSee('Kompetisi QA')->assertSee('Penghargaan sportivitas.')->assertSee('U12')
             ->assertDontSee('Daftar Prestasi')->assertDontSee('Tampilan daftar')->assertDontSee('Peringkat atau penghargaan');
-        $this->post('/admin/tournaments', ['title' => 'Turnamen QA', 'status' => 'draft', 'date' => $date,
+        $this->post('/admin/tournaments', ['title' => 'Turnamen QA', 'status' => 'archived', 'date' => $date,
             'content' => ['opens_on' => $date, 'closes_on' => '2000-01-01', 'categories' => ['U-10'], 'entry_fee' => '250000']])->assertSessionHasErrors('content.closes_on');
         $this->get('/admin/tournaments')->assertOk()->assertSee('records-table')->assertDontSee('content-card-grid')
             ->assertSee('name="content[categories][]"', false)->assertSee('value="U-10"', false)
@@ -166,6 +197,12 @@ class AdminWorkflowTest extends TestCase
         $this->put("/admin/cashbook/{$ledger->id}", ['status' => 'expense'])->assertForbidden();
         $this->delete("/admin/students/{$active->id}")->assertSessionHasErrors('student');
         $this->assertModelExists($active);
+        \App\Models\AdminStudentAccount::issueFor($active);
+        $account = $active->account()->sole();
+        $account->update(['must_change_password' => false]);
+        $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')->assertOk()
+            ->assertSee(route('portal.dues.receipt.show', $due));
+        $this->get(route('portal.dues.receipt.show', $due))->assertOk()->assertHeader('Content-Type', 'image/png');
     }
 
     public function test_dues_generation_handles_more_than_one_batch_without_rewriting_existing_bills(): void

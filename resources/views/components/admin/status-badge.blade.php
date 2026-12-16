@@ -8,12 +8,12 @@
         default => 'neutral',
     };
     $label = match ($status) {
-        'active' => 'Aktif', 'inactive' => 'Nonaktif', 'published' => 'Terbit', 'draft' => 'Draf',
+        'active' => 'Aktif', 'inactive' => 'Nonaktif', 'published' => 'Terbit',
         'regular' => 'Sesuai jadwal', 'holiday' => 'Libur',
         'paid' => 'Lunas', 'unpaid' => 'Belum lunas', 'waived' => 'Dibebaskan', 'completed' => 'Selesai',
         'present' => 'Hadir', 'excused' => 'Izin', 'absent' => 'Alpa', 'sick' => 'Sakit',
         'income' => 'Pemasukan', 'expense' => 'Pengeluaran', 'pending' => 'Menunggu',
-        'new' => 'Pendaftaran baru', 'waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu verifikasi',
+        'new' => 'Pendaftaran baru', 'waiting_payment' => 'Menunggu pembayaran', 'payment_review' => 'Perlu validasi',
         'postponed' => 'Ditunda', 'cancelled' => 'Dibatalkan', 'expired' => 'Kedaluwarsa',
         'rejected' => 'Ditolak', 'scheduled' => 'Terjadwal', 'posted' => 'Tercatat', 'archived' => 'Arsip',
         default => ucfirst(str_replace('_', ' ', $status)),

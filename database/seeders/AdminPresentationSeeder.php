@@ -72,7 +72,7 @@ class AdminPresentationSeeder extends Seeder
                     ]);
                     if ($due->wasRecentlyCreated && $paid) {
                         AdminRecord::firstOrCreate(['section' => 'cashbook', 'subtitle' => 'IURAN-'.$due->id], [
-                            'title' => 'Iuran '.$name, 'status' => 'income', 'amount' => $due->amount, 'date' => $paidOn->toDateString(),
+                            'title' => 'SPP '.$name, 'status' => 'income', 'amount' => $due->amount, 'date' => $paidOn->toDateString(),
                             'payload' => ['dues_id' => $due->id, 'notes' => 'Data fiktif untuk presentasi.'],
                         ]);
                     }
@@ -91,7 +91,7 @@ class AdminPresentationSeeder extends Seeder
                     $status = match ($section) {
                         'coaches', 'schedules' => 'active',
                         'team-registrations' => $index % 2 === 0 ? 'waiting_payment' : 'active',
-                        default => $index % 3 === 2 ? 'draft' : 'published',
+                        default => $index % 3 === 2 ? 'archived' : 'published',
                     };
                     $subtitle = $section === 'schedules'
                         ? ['Jumat 15.00–16.00 · Lapangan A', 'Sabtu 09.00–10.00 · Lapangan B', 'Minggu 10.00–11.30 · Lapangan A', 'Minggu 16.00–17.30 · Lapangan B'][$index]

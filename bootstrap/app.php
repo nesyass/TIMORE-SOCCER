@@ -22,6 +22,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $exception, Request $request) {
+            if ($exception->getStatusCode() === 419 && $request->routeIs('login.submit') && !$request->expectsJson()) {
+                return redirect()->route('login')->withErrors([
+                    'login' => 'Sesi masuk sudah berubah. Silakan masukkan kembali kata sandi.',
+                ])->onlyInput('login');
+            }
+        });
         $exceptions->dontFlash(['nik', 'nomor_kk']);
     })
     ->create();

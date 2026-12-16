@@ -2,26 +2,12 @@
 @section('title', 'Prestasi SSB - Timore Soccer School')
 
 @section('content')
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-gray-400">
-            <a href="{{ route('home') }}" class="hover:text-white transition">BERANDA</a>
-            <span>&rsaquo;</span>
-            <span class="text-gold">PRESTASI SSB</span>
-        </nav>
-        <a href="{{ route('home') }}#prestasi-ssb" class="site-button"><span>&larr;</span><span>KEMBALI KE BERANDA</span></a>
+    <div class="match-heading">
+        <h1>Prestasi sekolah</h1>
+        <a href="{{ route('home') }}#prestasi-ssb" class="site-button">Beranda</a>
     </div>
-
-    <div class="mb-8">
-        <div class="inline-flex items-center gap-1.5 text-gold text-[11px] font-bold tracking-wider uppercase mb-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-            <span>PENCAPAIAN &amp; KEBANGGAAN</span>
-        </div>
-        <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-wide text-white uppercase">PRESTASI SSB</h1>
-        <p class="text-xs sm:text-sm text-gray-400 mt-1">Perjalanan, perjuangan, dan pencapaian Timore Soccer School dalam membina pemain muda.</p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        @forelse ($achievements as $aIdx => $achievement)
+    <div class="collection achievements-grid">
+                @forelse ($achievements as $aIdx => $achievement)
             @php
                 $aGroup = $achievement->achievementGroup();
                 $aSummary = $achievement->achievementDescription();
@@ -32,14 +18,14 @@
                     'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=700&q=80',
                 ];
             @endphp
-            <article class="bg-dark-card border border-dark-border rounded-xl overflow-hidden flex flex-col">
+            <article class="award-story bg-dark-card border border-dark-border rounded-xl overflow-hidden flex flex-col">
                 <div class="relative h-48 overflow-hidden">
-                    <img
+                    <img loading="lazy"
                         src="{{ $aCover ? $achievement->publicCoverUrl() : $achFallbacks[$aIdx % count($achFallbacks)] }}"
                         alt="{{ $achievement->title }}"
                         class="w-full h-full object-cover"
                     >
-                    <span class="absolute top-3 left-3 bg-gold text-black text-[10px] font-extrabold uppercase px-2.5 py-1 rounded">
+                    <span class="award-label absolute top-3 left-3 bg-gold text-black text-[10px] font-extrabold uppercase px-2.5 py-1 rounded">
                         PRESTASI
                     </span>
                 </div>
@@ -70,4 +56,5 @@
             </div>
         @endforelse
     </div>
+    @include('partials.collection-pages', ['items' => $achievements])
 @endsection

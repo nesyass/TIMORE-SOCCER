@@ -87,7 +87,7 @@ class AdminCoachDataSeeder extends Seeder
                 'title' => 'A. Hamid Abd. Kader',
                 'subtitle' => 'Pelatih Teknik',
                 'cover' => null,
-                'visibility' => 'draft',
+                'visibility' => 'archived',
                 'birth_place' => 'Tidore',
                 'birth_date' => '1990-12-22',
                 'summary' => 'Pelatih Teknik Timore Soccer School dengan pengalaman bermain di Persikota Tidore dan Persiter Junior.',

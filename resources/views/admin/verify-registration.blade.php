@@ -3,6 +3,7 @@
     $retry = $errors->any() && old('_form') === $formId;
     $deadline = $record->registrationDeadline()->timezone('Asia/Jayapura');
     $isTeam = isset($tournament);
+    $familyWaiver = !$isTeam && data_get($record->payload, 'family_registration_waiver');
     $waived = !$isTeam && $record->amount === '0.00' && data_get($record->payload, 'registration_discount');
     $verifyUrl = $isTeam
         ? route('admin.tournaments.teams.verify', [$tournament, $record])
@@ -11,12 +12,25 @@
 <dialog class="modal" id="{{ $formId }}" aria-labelledby="{{ $formId }}-heading" @if($retry) data-restore-form @endif>
     <div class="modal-content">
         <h2 id="{{ $formId }}-heading">{{ $waived ? 'Konfirmasi pendaftaran' : 'Verifikasi pembayaran' }}</h2>
-        @if(data_get($record->payload, 'family_registration_waiver'))<p>Biaya pendaftaran dibebaskan karena keluarga sudah memiliki siswa aktif. SPP mengikuti tagihan keluarga.</p>@endif
+        @if($familyWaiver)
+            <section class="family-match">
+                <h3>Siswa aktif dengan nomor KK yang sama</h3>
+                <ul>
+                    @foreach($record->activeFamilyStudents as $member)
+                        <li>
+                            <strong>{{ $member->title }}</strong>
+                            <span>{{ $studentClasses[$member->class_code] ?? ($member->class_code ? preg_replace('/^U-(\d+)$/', 'U$1', $member->class_code) : 'Kelas belum tercatat') }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+                <p>Biaya pendaftaran {{ $record->title }} dibebaskan. SPP mengikuti tagihan keluarga.</p>
+            </section>
+        @endif
         <p><strong>{{ $record->title }}</strong> · Batas konfirmasi admin {{ $deadline->locale('id')->translatedFormat('d M Y, H.i') }} WIT.</p>
         <form method="POST" action="{{ $verifyUrl }}" enctype="multipart/form-data" class="data-form" aria-labelledby="{{ $formId }}-heading">
             @csrf
             <input type="hidden" name="_form" value="{{ $formId }}">
-            @unless(data_get($record->payload, "family_registration_waiver"))
+            @unless($familyWaiver)
             <div class="field">
                 <label for="{{ $formId }}-paid">{{ $waived ? 'Waktu konfirmasi (WIT)' : 'Waktu dana diterima (WIT)' }}</label>
                 <input id="{{ $formId }}-paid" type="datetime-local" name="paid_at" required
@@ -43,7 +57,10 @@
                 </div>
             @endunless
             <div class="field wide">
-                <label for="{{ $formId }}-receipt">Bukti bayar <span>(opsional)</span></label>
+                @if(!$isTeam && data_get($record->payload, 'payment_receipt'))
+                    <a href="{{ route('admin.registrations.receipt', $record) }}" class="btn mini">Unduh bukti bayar</a>
+                @endif
+                <label for="{{ $formId }}-receipt">{{ data_get($record->payload, 'payment_receipt') ? 'Ganti bukti' : 'Bukti bayar' }} <span>(opsional)</span></label>
                 <div class="upload-area" data-upload>
                     <img class="upload-preview" alt="Pratinjau bukti bayar" hidden>
                     <div class="field">
@@ -60,7 +77,7 @@
             </div>
             @endunless
             <div class="field wide">
-                <label class="check-field"> <input type="checkbox" name="confirmed" value="1" required @checked($retry && old('confirmed'))> {{ $waived ? 'Saya sudah memastikan biaya pendaftaran dibebaskan.' : 'Saya sudah memastikan dana diterima.' }}</label>
+                <label class="check-field"> <input type="checkbox" name="confirmed" value="1" required @checked(!$familyWaiver && $retry && old('confirmed'))> {{ $familyWaiver ? 'Saya sudah memeriksa kecocokan data keluarga.' : ($waived ? 'Saya sudah memastikan biaya pendaftaran dibebaskan.' : 'Saya sudah memastikan dana diterima.') }}</label>
                 @if($retry) @error('confirmed')<small class="field-error">{{ $message }}</small>@enderror @endif
             </div>
             <div class="wide form-actions">

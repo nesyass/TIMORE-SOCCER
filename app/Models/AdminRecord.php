@@ -17,8 +17,28 @@ class AdminRecord extends Model
     public const REGISTRATION_STATUSES = ['new', ...self::TEAM_REGISTRATION_STATUSES];
 
     protected $fillable=['section','title','subtitle','status','amount','date','payload','student_id','billing_month','tournament_id','team_entry_key','kk_key','attendance_class_age','coach_id'];
-    protected $hidden = ['kk_key', 'student_id_section', 'tournament_id_section', 'coach_id_section'];
+    protected $hidden = ['nik_key', 'kk_key', 'student_id_section', 'tournament_id_section', 'coach_id_section'];
     protected $casts=['payload'=>'array','date'=>'date','amount'=>'decimal:2','billing_month'=>'date'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $record) {
+            // A student created from a registration shares the original identity.
+            if ($record->section !== 'registrations' && ($record->section !== 'students' || data_get($record->payload, 'registration_id'))) return;
+            if (!data_get($record->payload, 'identity_details')) return;
+            $nik = \App\Services\StudentEnrollment::identityFor($record, null)['nik'] ?? null;
+            if ($nik) $record->nik_key = \App\Services\StudentEnrollment::nikKey($nik);
+        });
+    }
+
+    /** Sort U-8 and U8 numerically, keeping unassigned students last. */
+    public function scopeByClassAndName(Builder $query): Builder
+    {
+        $group = "UPPER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(records.payload, '$.group'))))";
+        return $query->orderByRaw("CASE WHEN $group REGEXP '^U-?[1-9][0-9]{0,4}$'
+                THEN CAST(REPLACE(SUBSTRING($group, 2), '-', '') AS UNSIGNED) ELSE 100000 END")
+            ->orderByRaw('LOWER(TRIM(records.title))')->orderBy('records.id');
+    }
 
     public function scheduleCoach(): BelongsTo
     {

@@ -77,7 +77,7 @@ class PublicAndPortalTest extends TestCase
         AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Rutin U-12', 'subtitle' => 'Sabtu 08.00', 'status' => 'active']);
         AdminRecord::create(['section' => 'events', 'title' => 'Event Tersembunyi', 'status' => 'published', 'date' => '2027-01-09']);
         AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Terbit', 'status' => 'published', 'date' => '2027-01-10']);
-        AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Draf Rahasia', 'status' => 'draft', 'date' => '2027-01-11']);
+        AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Draf Rahasia', 'status' => 'archived', 'date' => '2027-01-11']);
         AdminRecord::create([
             'section' => 'coaches',
             'title' => 'Coach Terbit',
@@ -92,7 +92,7 @@ class PublicAndPortalTest extends TestCase
                 ],
             ],
         ]);
-        AdminRecord::create(['section' => 'coaches', 'title' => 'Coach Draf', 'status' => 'active', 'payload' => ['content' => ['visibility' => 'draft']]]);
+        AdminRecord::create(['section' => 'coaches', 'title' => 'Coach Draf', 'status' => 'active', 'payload' => ['content' => ['visibility' => 'archived']]]);
         AdminRecord::create(['section' => 'achievements', 'title' => 'Juara 1 Nasional', 'status' => 'published']);
 
         $this->get('/')
@@ -161,6 +161,31 @@ class PublicAndPortalTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]), 'web')
             ->get(route('admin.students.details', $student))->assertOk()->assertSee('Domisili baru QA');
         $this->assertSame($identity, $registration->fresh()->payload['identity_details']);
+    }
+
+    public function test_public_collections_limit_previews_and_keep_order_across_pages(): void
+    {
+        $awards = collect(range(1, 10))->map(fn ($n) => AdminRecord::create([
+            'section' => 'achievements', 'status' => 'published', 'title' => 'Piala '.$n,
+            'date' => '2026-01-'.sprintf('%02d', $n),
+        ]));
+        $awards->first()->forceFill(['updated_at' => now()->addMinute()])->save();
+        foreach (['cancelled', 'finished', 'upcoming', 'ongoing'] as $status) {
+            AdminRecord::create(['section' => 'tournaments', 'title' => $status, 'status' => 'published',
+                'payload' => ['content' => ['event_status' => $status]]]);
+        }
+        $this->get('/')->assertOk()
+            ->assertViewHas('achievements', fn ($items) => $items->count() === 3 && $items->first()->is($awards->first()))
+            ->assertViewHas('stats', fn ($stats) => $stats['achievements'] === 10)
+            ->assertViewHas('tournaments', fn ($items) => $items->pluck('title')->all() === ['ongoing', 'upcoming', 'finished']);
+        $this->get('/prestasi')->assertOk()->assertSee('Berikutnya')
+            ->assertViewHas('achievements', fn ($items) => $items->count() === 9 && $items->first()->is($awards->first()));
+        $this->get('/prestasi?page=2')->assertOk()->assertSee('Sebelumnya')
+            ->assertViewHas('achievements', fn ($items) => $items->count() === 1 && $items->first()->is($awards[1]));
+        $this->get('/turnamen')->assertOk()->assertViewHas('tournaments',
+            fn ($items) => $items->pluck('title')->all() === ['ongoing', 'upcoming', 'finished', 'cancelled']);
+        $this->get('/jadwal')->assertOk();
+        $this->get('/pelatih')->assertOk();
     }
 
     public function test_public_training_days_cover_sessions_beyond_the_six_home_cards(): void
@@ -366,7 +391,7 @@ class PublicAndPortalTest extends TestCase
 
         $this->actingAs($admin)->post('/admin/tournaments', [
             'title' => 'Turnamen Draf',
-            'status' => 'draft',
+            'status' => 'archived',
             'content' => ['categories' => ['U-10'], 'entry_fee' => '250000'],
             'cover' => UploadedFile::fake()->image('draft.jpg'),
         ])->assertSessionHasNoErrors();
@@ -376,14 +401,22 @@ class PublicAndPortalTest extends TestCase
         $published = AdminRecord::where('title', 'Turnamen Terbit')->sole();
         $draft = AdminRecord::where('title', 'Turnamen Draf')->sole();
 
-        $this->get("/media/tournaments/{$published->id}")->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $url = "/media/tournaments/{$published->id}";
+        $image = $this->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('ETag')->assertHeaderMissing('Set-Cookie');
+        $headers = ['If-None-Match' => $image->headers->get('ETag')];
+        $this->get($url, $headers)->assertStatus(304);
+        $published->update(['payload' => [...$published->payload, 'cover' => $draft->payload['cover']]]);
+        $this->get($url, $headers)->assertOk();
+        $published->update(['status' => 'archived']);
+        $this->get($url, $headers)->assertNotFound();
         $this->get("/media/tournaments/{$draft->id}")->assertNotFound();
     }
 
     public function test_student_portal_login_isolation_and_password_update(): void
     {
         $this->get('/portal')->assertRedirect('/login');
-        $this->get('/login')->assertOk()->assertSee('placeholder="Masukkan username"', false)
+        $this->get('/login')->assertOk()->assertSee('placeholder="Username atau email"', false)
             ->assertDontSee('Masuk sebagai Administrator')->assertDontSee('Kembali ke');
 
         $student = AdminRecord::create([
@@ -466,7 +499,7 @@ class PublicAndPortalTest extends TestCase
 
     public function test_public_tournament_detail_and_team_registration(): void
     {
-        $draft = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Draf', 'status' => 'draft']);
+        $draft = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen Draf', 'status' => 'archived']);
         $this->get("/turnamen/{$draft->id}")->assertNotFound();
 
         $tournament = AdminRecord::create([
@@ -517,10 +550,10 @@ class PublicAndPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Timore Youth')
             ->assertSee('Championship 2026')
-            ->assertSee('TENTANG TURNAMEN')
-            ->assertSee('IKUTI TURNAMEN BERSAMA TIMORE')
+            ->assertSee('Tentang turnamen')
+            ->assertDontSee('IKUTI TURNAMEN BERSAMA TIMORE')->assertDontSee('Lihat poster')
             ->assertSee('BERLANGSUNG')
-            ->assertSee('DAFTAR TURNAMEN')
+            ->assertDontSee('DAFTAR TURNAMEN')->assertSee('id="daftar-tim"', false)
             ->assertSee('KANAL RESMI')
             ->assertDontSee('JADWAL & AGENDA TURNAMEN')
             ->assertDontSee('Rahasia PIC')
@@ -557,21 +590,21 @@ class PublicAndPortalTest extends TestCase
         $student = AdminRecord::create([
             'section' => 'students',
             'title' => 'Arka Portal Uji',
-            'subtitle' => 'U-10 · Penyerang',
+            'subtitle' => 'U-10 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Penyerang',
             'status' => 'active',
             'payload' => ['whatsapp' => '+628123456789'],
         ]);
         $otherStudent = AdminRecord::create([
             'section' => 'students',
             'title' => 'Siswa Lain',
-            'subtitle' => 'U-14 · Gelandang',
+            'subtitle' => 'U-14 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Gelandang',
             'status' => 'active',
         ]);
 
         $coach = AdminRecord::create(['section' => 'coaches', 'status' => 'active', 'title' => 'Pelatih Portal QA']);
-        AdminRecord::create(['section' => 'schedules', 'coach_id' => $coach->id, 'title' => 'Latihan Dasar U-10', 'subtitle' => 'Sabtu 08.00 · Lapangan A', 'status' => 'active'])
+        AdminRecord::create(['section' => 'schedules', 'coach_id' => $coach->id, 'title' => 'Latihan Dasar U-10', 'subtitle' => 'Sabtu 08.00 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Lapangan A', 'status' => 'active'])
             ->scheduleHolidays()->create(['session_date' => now('Asia/Jayapura')->addDays(3)->toDateString(), 'reason' => 'Lapangan basah setelah hujan']);
-        AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Taktik U-14', 'subtitle' => 'Minggu 10.00 · Lapangan B', 'status' => 'active']);
+        AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan Taktik U-14', 'subtitle' => 'Minggu 10.00 ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Lapangan B', 'status' => 'active']);
 
         $myDue = AdminRecord::create([
             'section' => 'dues',
@@ -620,11 +653,11 @@ class PublicAndPortalTest extends TestCase
 
         $this->get('/portal')
             ->assertOk()
-            ->assertSee('Dashboard')
+            ->assertSee('Beranda')
             ->assertSee('Profil Siswa')
             ->assertSee('Jadwal Latihan')
-            ->assertSee('Pembayaran Bulanan')
-            ->assertSee('Absensi Latihan')
+            ->assertSee('Pembayaran SPP')
+            ->assertSee('Presensi latihan')
             ->assertDontSee('data-tab-panel="sertifikat"', false)
             ->assertDontSee('data-tab-link="turnamen"', false)
             ->assertDontSee('data-tab-panel="turnamen"', false)

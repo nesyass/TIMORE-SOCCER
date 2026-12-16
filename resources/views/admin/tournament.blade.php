@@ -10,7 +10,7 @@
 @endphp
 @section('title', $tournament->title)
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.index', 'tournaments') }}" aria-label="Kembali ke Turnamen TSS" title="Kembali ke Turnamen TSS"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.index', 'tournaments') }}" aria-label="Kembali ke Turnamen TSS" title="Kembali ke Turnamen TSS"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <div class="cup-overview">
@@ -30,7 +30,7 @@
                 <button class="btn" type="button" data-open-dialog="spotlight-{{ $tournament->id }}">Pratinjau poster</button>
                 @php
                     [$action, $label, $confirm] = $tournament->status === 'published'
-                        ? ['draft', 'Jadikan draf', 'Publikasi dan pendaftaran tim baru akan ditutup. Data tim tetap tersimpan.']
+                        ? ['archive', 'Arsipkan', 'Publikasi dan pendaftaran tim baru akan ditutup. Data tim tetap tersimpan.']
                         : ['publish', 'Terbitkan', null];
                 @endphp
                 <form method="POST" class="data-form" action="{{ route('admin.tournaments.state', $tournament) }}"
@@ -138,8 +138,8 @@
             <h2 id="edit-tournament-heading">Edit detail turnamen</h2>
             <form method="POST" action="{{ route('admin.update', ['tournaments', $tournament]) }}" enctype="multipart/form-data" class="data-form" aria-labelledby="edit-tournament-heading">
                 @csrf @method('PUT')
-                @include('admin.record-fields', ['record' => $tournament, 'section' => 'tournaments', 'meta' => ['Turnamen TSS', 'trophy', 'Nama turnamen', 'draft'], 'covers' => true,
-                    'allowedStatuses' => ['draft', 'published', 'archived'], 'statuses' => ['draft' => 'Draf', 'published' => 'Terbit', 'archived' => 'Arsip']])
+                @include('admin.record-fields', ['record' => $tournament, 'section' => 'tournaments', 'meta' => ['Turnamen TSS', 'trophy', 'Nama turnamen', 'archived'], 'covers' => true,
+                    'allowedStatuses' => ['published', 'archived'], 'statuses' => ['published' => 'Terbit', 'archived' => 'Arsip']])
                 <div class="wide form-actions"><button type="button" class="btn" data-close-dialog>Batal</button><button type="submit" class="btn primary">Simpan detail</button></div>
             </form>
         </div>

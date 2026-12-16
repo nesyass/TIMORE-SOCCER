@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">
+  <defs>
+    <radialGradient id="leather" cx=".32" cy=".24" r=".78">
+      <stop stop-color="#fff"/><stop offset=".64" stop-color="#fff7de"/>
+      <stop offset=".89" stop-color="#c7c0a9"/><stop offset="1" stop-color="#8e99a2"/>
+    </radialGradient>
+    <radialGradient id="ink" cx=".25" cy=".18" r=".8">
+      <stop stop-color="#385575"/><stop offset=".5" stop-color="#112c46"/><stop offset="1" stop-color="#041326"/>
+    </radialGradient>
+    <clipPath id="sphere"><circle r="98"/></clipPath>
+    <radialGradient id="shine" cx=".35" cy=".24" r=".5">
+      <stop stop-color="white" stop-opacity=".23"/><stop offset=".7" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle r="98" fill="url(#leather)" stroke="#f8ebcf" stroke-width="2"/>
+  <g clip-path="url(#sphere)" stroke-linejoin="round" transform="rotate(-16)">
+    <path d="M0-35V-70M34-10 67-22M21 30 41 57M-21 30-41 57M-34-10-67-22M29-81 66-54M-29-81-66-54M88 0 71 49M-88 0-71 49M24 85H-24" stroke="#546074" stroke-width="2.3"/>
+    <path d="M0-35 34-10 21 30H-21L-34-10ZM0-70-29-81-17-101H17L29-81ZM67-22 66-54 94-54 105-22 88 0ZM41 57 71 49 80 77 49 100 24 85ZM-41 57-71 49-80 77-49 100-24 85ZM-67-22-66-54-94-54-105-22-88 0Z" fill="url(#ink)" stroke="#0b2036" stroke-width="2"/>
+    <path d="M0-30 29-9 18 26H-18L-29-9Z" fill="none" stroke="#e4ba5e" stroke-dasharray="2.6 2.8" stroke-width="1.5"/>
+    <path d="M-59-12-51 23-69 40M-54-16-46 24-60 37M37 37 56 25 63-9M44 39 61 28 68-4" fill="none" stroke="#efb135" stroke-width="3"/>
+  </g>
+  <circle r="98" fill="url(#shine)"/>
+</svg>

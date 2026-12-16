@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AdminStudentClass;
 use App\Models\HomeHero;
+use App\Services\PublicImage;
 use Illuminate\Http\Request;
 use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +14,7 @@ class HomeHeroController extends Controller
 {
     public function edit()
     {
-        $hero = HomeHero::findOrFail(HomeHero::ID)->content(AdminStudentClass::activeOptions());
+        $hero = HomeHero::findOrFail(HomeHero::ID)->content();
 
         return view('admin.home-hero', compact('hero'));
     }
@@ -56,13 +56,9 @@ class HomeHeroController extends Controller
 
     public function photo()
     {
-        $photo = HomeHero::findOrFail(HomeHero::ID)->photo;
-        $disk = Storage::disk('local');
-        abort_unless(is_string($photo) && str_starts_with($photo, 'home-hero/') && $disk->exists($photo), 404);
+        $photo = HomeHero::findOrFail(HomeHero::ID, ['photo'])->photo;
+        abort_unless(is_string($photo) && str_starts_with($photo, 'home-hero/'), 404);
 
-        return $disk->response($photo, headers: [
-            'Cache-Control' => 'public, no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return PublicImage::serve($photo);
     }
 }

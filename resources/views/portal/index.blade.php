@@ -9,11 +9,11 @@
         : null;
     $unpaidActionCount = $unpaidDues->count();
     $portalTabs = [
-        ['id' => 'dashboard', 'label' => 'Dashboard', 'compact' => 'Beranda'],
-        ['id' => 'profil', 'label' => 'Profil Siswa', 'compact' => 'Profil'],
-        ['id' => 'jadwal', 'label' => 'Jadwal Latihan', 'compact' => 'Jadwal'],
-        ['id' => 'pembayaran', 'label' => 'Pembayaran Bulanan', 'compact' => 'Iuran', 'badge' => $unpaidActionCount > 0 ? $unpaidActionCount : null],
-        ['id' => 'absensi', 'label' => 'Absensi Latihan', 'compact' => 'Absensi'],
+        ['id' => 'dashboard', 'icon' => 'dashboard', 'label' => 'Beranda', 'compact' => 'Beranda'],
+        ['id' => 'profil', 'icon' => 'student-card', 'label' => 'Profil Siswa', 'compact' => 'Profil'],
+        ['id' => 'jadwal', 'icon' => 'calendar', 'label' => 'Jadwal Latihan', 'compact' => 'Jadwal'],
+        ['id' => 'pembayaran', 'icon' => 'wallet', 'label' => 'Pembayaran SPP', 'compact' => 'SPP', 'badge' => $unpaidActionCount > 0 ? $unpaidActionCount : null],
+        ['id' => 'absensi', 'icon' => 'clipboard-check', 'label' => 'Presensi Latihan', 'compact' => 'Presensi'],
     ];
     $pageTitle = collect($portalTabs)->firstWhere('id', $activeTab)['label'];
 @endphp
@@ -25,18 +25,21 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Portal Siswa - Timore Soccer School</title>
 
-    @include('partials.timore-fonts')
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     @include('partials.site-theme')
     <script src="{{ asset('assets/site/js/profile-photo.js') }}" defer></script>
-    <link rel="stylesheet" href="{{ asset('assets/site/css/portal.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/site/css/portal.css').'?v='.filemtime(public_path('assets/site/css/portal.css')) }}">
+    <link rel="stylesheet" href="{{ asset('assets/site/css/feedback.css').'?v='.filemtime(public_path('assets/site/css/feedback.css')) }}">
 </head>
 <body class="portal-shell bg-dark-bg text-white font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-gold selection:text-black">
 
     <a class="portal-skip" href="#portal-content">Lewati ke konten</a>
 
     <header class="portal-header sticky top-0 z-40">
-        <a href="{{ route('home') }}" class="portal-brand" aria-label="Timore Soccer School, halaman utama">
+        <a href="{{ route('portal.index') }}" data-switch-tab="dashboard" class="portal-brand" aria-label="Beranda siswa Timore Soccer School">
             <img src="{{ asset('assets/admin/images/timore-crest.png') }}" alt="" width="40" height="40">
             <span class="portal-brand-label">
                 <strong>Timore Soccer School</strong>
@@ -44,7 +47,10 @@
             </span>
         </a>
         <div class="portal-header-inner">
-            <h1 id="portal-page-title" class="portal-page-title" tabindex="-1">{{ $pageTitle }}</h1>
+            <h1 id="portal-page-title" aria-live="polite" class="sr-only">{{ $pageTitle }}</h1>
+            <button type="button" id="portal-return" hidden aria-label="Kembali">
+                <x-admin.icon name="chevron"/><span></span>
+            </button>
             <div class="portal-header-actions">
                 @include('partials.site-theme-toggle')
                 <form method="POST" action="{{ route('logout') }}" class="lg:hidden">
@@ -60,7 +66,8 @@
         <aside aria-label="Menu Portal Siswa" class="portal-sidebar">
             <nav class="portal-nav" aria-label="Navigasi utama">
                 @foreach ($portalTabs as $tabItem)
-                    @php $isCurrent = $activeTab === $tabItem['id']; @endphp
+                    @continue($tabItem['id'] === 'absensi')
+                    @php $isCurrent = ($activeTab === 'absensi' ? 'jadwal' : $activeTab) === $tabItem['id']; @endphp
                     <a
                         href="{{ route('portal.index', ['tab' => $tabItem['id']]) }}"
                         data-live="portal-link-{{ $tabItem['id'] }}"
@@ -70,23 +77,7 @@
                         class="portal-nav-link" @if($isCurrent) aria-current="page" @endif
                     >
                         <span class="portal-nav-item">
-                            @switch($tabItem['id'])
-                                @case('dashboard')
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-                                    @break
-                                @case('profil')
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                    @break
-                                @case('jadwal')
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                    @break
-                                @case('pembayaran')
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                                    @break
-                                @case('absensi')
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                                    @break
-                            @endswitch
+                            <x-admin.icon :name="$tabItem['icon']" />
                             <span class="portal-nav-label">{{ $tabItem['label'] }}</span>
                             <span class="portal-nav-label-mobile" aria-hidden="true">{{ $tabItem['compact'] }}</span>
                         </span>
@@ -99,10 +90,14 @@
                 @endforeach
             </nav>
 
+            @include('partials.field-mark')
             <div class="portal-sidebar-footer">
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="site-button w-full">
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                            <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
+                        </svg>
                         Keluar
                     </button>
                 </form>
@@ -113,13 +108,13 @@
     <main id="portal-content" class="portal-main w-full flex-1 min-w-0" tabindex="-1">
 
         @if (session('success'))
-            <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs sm:text-sm text-emerald-400">
+            <div class="notice notice-success rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs sm:text-sm text-emerald-400" role="status">
                 {{ session('success') }}
             </div>
         @endif
 
         @if ($errors->any())
-            <div class="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs sm:text-sm text-red-400">
+            <div class="notice notice-error rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs sm:text-sm text-red-400" role="alert">
                 <ul class="list-disc pl-4 space-y-1">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -144,7 +139,7 @@
         @endphp
         <div data-tab-panel="dashboard" data-live="portal-dashboard" class="{{ $activeTab === 'dashboard' ? '' : 'hidden' }} space-y-6">
             @if($notice = $duesNotices->first())
-                <section class="bg-dark-surface border border-gold/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <section class="dues-notification bg-dark-surface border border-gold/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="font-semibold text-white">Pemberitahuan SPP {{ \Illuminate\Support\Carbon::parse($notice->billing_month)->locale('id')->translatedFormat('F Y') }}</h2>
                         <p class="mt-1 whitespace-pre-line text-sm text-gray-300">{{ $notice->message }}</p>
@@ -153,7 +148,7 @@
                 </section>
             @endif
             <section class="portal-overview" aria-labelledby="portal-student-name">
-                <div class="portal-overview-pitch" aria-hidden="true"><span></span></div>
+                <img class="portal-overview-pitch" src="{{ asset('assets/site/pitch.svg') }}" alt="" width="480" height="320">
                 <div class="portal-overview-inner">
                     <div class="portal-overview-identity">
                         <button type="button" data-profile-photo-open title="Unggah atau ubah foto profil" aria-label="Unggah atau ubah foto profil" class="site-photo-action relative group shrink-0 cursor-pointer">
@@ -170,6 +165,7 @@
                         </button>
 
                         <div class="min-w-0">
+                            <p class="portal-kicker">Profil pemain</p>
                             <h2 id="portal-student-name" class="portal-student-name">
                                 {{ $student->title }}
                             </h2>
@@ -190,7 +186,7 @@
                             <dd>{{ $ageGroup ?: ($student->subtitle ?: 'Umum') }}</dd>
                         </div>
                         <div>
-                            <dt>Tagihan aktif</dt>
+                            <dt>Tagihan SPP</dt>
                             <dd>{{ $unpaidActionCount }}</dd>
                         </div>
                         <div>
@@ -201,34 +197,12 @@
                 </div>
             </section>
 
-            <div class="portal-dashboard-grid">
+            <div @class(['portal-dashboard-grid', 'is-stacked' => $matchingSchedules->count() >= 2 && $dues->count() <= 2])>
                 <section class="portal-panel portal-dashboard-section">
-                    <div class="flex flex-wrap items-start sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-dark-border/70">
-                        <div class="flex items-start gap-3">
-                            <span class="w-10 h-10 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0 mt-0.5">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                            </span>
-                            <div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
-                                        Jadwal latihan
-                                    </h2>
-                                    @if ($ageGroup)
-                                        <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded">
-                                            {{ $ageGroup }}
-                                        </span>
-                                    @endif
-                                </div>
-                                <p class="text-xs text-gray-400 mt-1.5">
-                                    Waktu latihan ditampilkan dalam WIT.
-                                </p>
-                            </div>
-                        </div>
-                        <button type="button" data-switch-tab="jadwal" class="site-button shrink-0">
-                            Lihat jadwal
-                        </button>
-                    </div>
-
+                <div class="portal-section-head">
+                    <h2><x-admin.icon name="calendar" />Jadwal latihan</h2>
+                    <button type="button" data-switch-tab="jadwal" class="site-button">Lihat jadwal</button>
+                </div>
                     @if ($matchingScheduleChanges->isNotEmpty())
                         <div class="mb-4 rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-2">
                             <p class="text-[11px] font-bold tracking-wider text-gold uppercase">Penyesuaian Jadwal Kelompok {{ $ageGroup ?? 'Anda' }}</p>
@@ -241,56 +215,22 @@
                         </div>
                     @endif
 
-                    <div class="space-y-3">
-                        @forelse ($matchingSchedules as $schedule)
-                            @php $slot = $schedule->scheduleSlot(); @endphp
-                            <div class="portal-activity-row portal-schedule-row">
-                                @if ($cover = $schedule->publicCoverUrl())
-                                    <img class="portal-schedule-photo" src="{{ $cover }}" alt="" width="64" height="52" loading="lazy" decoding="async">
-                                @endif
-                                <div class="min-w-0">
-                                    <h3 class="font-semibold text-sm text-white break-words">{{ $schedule->title }}</h3>
-                                    <p class="text-xs text-gold mt-1 flex items-center gap-1.5">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                        <span>{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</span>
-                                    </p>
-                                    @if($schedule->scheduleCoach?->status === 'active')
-                                        <p class="text-xs text-gray-400 mt-1">Pelatih {{ $schedule->scheduleCoach->title }}</p>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <div class="portal-empty">
-                                <x-admin.icon name="calendar" />
-                                <p>{{ $ageGroup ? "Belum ada jadwal latihan untuk {$ageGroup}." : 'Belum ada jadwal latihan.' }}</p>
-                            </div>
-                        @endforelse
-                    </div>
+                    @include('portal.training', ['compact' => true])
                 </section>
 
                 <section class="portal-panel portal-dashboard-section">
-                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-dark-border/70">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-9 h-9 rounded-xl bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                            </span>
-                            <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
-                                Status pembayaran
-                            </h2>
-                        </div>
-                        <button type="button" data-switch-tab="pembayaran" class="site-button shrink-0">
-                            Lihat iuran
-                        </button>
-                    </div>
-
-                    <div class="space-y-2.5">
+                <div class="portal-section-head">
+                    <h2><x-admin.icon name="wallet" />Status pembayaran</h2>
+                    <button type="button" data-switch-tab="pembayaran" class="site-button">Lihat SPP</button>
+                </div>
+                    <div class="payment-preview">
                         @forelse ($dues->take(5) as $due)
                             <div class="portal-activity-row flex flex-wrap items-center justify-between gap-3">
                                 <div>
-                                    <p class="text-xs font-semibold text-white">
-                                        {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? $due->date?->locale('id')->translatedFormat('F Y') ?? 'Periode Iuran' }}
+                                    <p class="payment-period">
+                                        {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? $due->date?->locale('id')->translatedFormat('F Y') ?? 'Periode SPP' }}
                                     </p>
-                                    <p class="text-[11px] text-gray-400 mt-0.5">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount)) }}</p>
+                                    <p class="portal-row-meta">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount)) }}</p>
                                 </div>
                                 @if ($due->status === 'paid')
                                     <span class="portal-payment-status text-emerald-400"><x-admin.icon name="check" /> Lunas</span>
@@ -299,59 +239,28 @@
                                 @elseif ($reviewStatus($due) === 'rejected')
                                     <button type="button" data-switch-tab="pembayaran" class="site-button site-button--issue">Pembayaran gagal</button>
                                 @elseif ($reviewStatus($due) === 'pending')
-                                    <span class="portal-payment-status text-sky-300"><x-admin.icon name="clock" /> Menunggu verifikasi</span>
+                                    <span class="portal-payment-status text-sky-300"><x-admin.icon name="clock" /> Menunggu validasi</span>
                                 @else
                                     <button type="button" data-switch-tab="pembayaran" class="site-button">
-                                        Unggah Bukti &rarr;
+                                        Unggah Bukti
                                     </button>
                                 @endif
                             </div>
                         @empty
                             <div class="portal-empty">
                                 <x-admin.icon name="wallet" />
-                                <p>Belum ada tagihan iuran tercatat.</p>
+                                <p>Belum ada tagihan SPP tercatat.</p>
                             </div>
                         @endforelse
                     </div>
                 </section>
 
                 <section class="portal-panel portal-dashboard-section portal-attendance-band">
-                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-dark-border/70">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                            </span>
-                            <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase leading-none">
-                                Kehadiran latihan
-                            </h2>
-                        </div>
-                        <button type="button" data-switch-tab="absensi" class="site-button shrink-0">
-                            Lihat absensi
-                        </button>
-                    </div>
-
-                    <div class="portal-attendance-content">
-                        <div class="portal-attendance-rate">
-                            @if ($attendanceRate !== null)
-                                <div class="portal-attendance-caption">
-                                    <span>{{ $attendanceSummary['present'] }} dari {{ $attendanceSummary['total'] }} sesi dihadiri</span>
-                                    <strong>{{ $attendanceRate }}%</strong>
-                                </div>
-                                <div class="portal-attendance-track" role="progressbar" aria-label="Tingkat kehadiran"
-                                    aria-valuenow="{{ $attendanceRate }}" aria-valuemin="0" aria-valuemax="100">
-                                    <span style="width: {{ $attendanceRate }}%"></span>
-                                </div>
-                            @else
-                                <p class="portal-row-meta">Belum ada sesi latihan yang dicatat.</p>
-                            @endif
-                        </div>
-                        <dl class="portal-attendance-counts">
-                            <div><dt>Hadir</dt><dd>{{ $attendanceSummary['present'] }}</dd></div>
-                            <div><dt>Izin</dt><dd>{{ $attendanceSummary['excused'] }}</dd></div>
-                            <div><dt>Sakit</dt><dd>{{ $attendanceSummary['sick'] }}</dd></div>
-                            <div><dt>Alpa</dt><dd>{{ $attendanceSummary['absent'] }}</dd></div>
-                        </dl>
-                    </div>
+                <div class="portal-section-head">
+                    <h2><x-admin.icon name="clipboard-check" />Presensi latihan</h2>
+                    <button type="button" data-switch-tab="absensi" class="site-button">Lihat presensi</button>
+                </div>
+                @include('portal.attendance-summary')
                 </section>
             </div>
         </div>
@@ -359,9 +268,9 @@
         <!-- =========================================================
              TAB 2: PROFIL SISWA
         ========================================================== -->
-        <div data-tab-panel="profil" data-live="portal-profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div data-tab-panel="profil" data-live="portal-profil" class="{{ $activeTab === 'profil' ? '' : 'hidden' }} grid items-start grid-cols-1 xl:grid-cols-12 gap-5">
             <section class="xl:col-span-5 portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-5">
-                <div class="flex items-center gap-4">
+                <div class="profile-identity">
                     <button type="button" data-profile-photo-open aria-label="Unggah atau ubah foto profil" class="site-photo-action relative block shrink-0 cursor-pointer group">
                             @if ($hasPhoto)
                                 <img src="{{ route('portal.photo') }}" alt="{{ $student->title }}" class="w-20 h-20 rounded-2xl object-cover object-top border border-gold/40 bg-dark-card">
@@ -375,26 +284,15 @@
                             </span>
                     </button>
                     <div class="min-w-0">
-                        <span class="inline-block bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold uppercase px-2.5 py-0.5 rounded">{{ $ageGroup ?? 'Siswa Aktif' }}</span>
-                        <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mt-1 truncate">{{ $student->title }}</h2>
-                        <div class="flex flex-wrap items-center gap-2 mt-0.5">
-                            <p class="text-xs text-gray-400 font-mono">{{ $account->username }}</p>
-                            <button type="button" data-profile-photo-open class="site-button site-button--quiet">
-                                {{ $hasPhoto ? 'Ganti Foto' : 'Unggah Foto' }}
-                            </button>
-                        </div>
+                        <h2>{{ $student->title }}</h2>
+                        <p class="portal-row-meta">{{ $account->username }}</p>
+                        @if ($ageGroup ?: $student->subtitle)
+                            <span class="player-class">Kelas {{ $ageGroup ?: $student->subtitle }}</span>
+                        @endif
                     </div>
                 </div>
 
-                <dl class="space-y-3 text-xs pt-2 border-t border-dark-border/70">
-                    <div class="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4 border-b border-dark-border/60 pb-2.5">
-                        <dt class="text-gray-400">Nama Lengkap</dt>
-                        <dd class="text-white font-semibold sm:text-right">{{ $student->title }}</dd>
-                    </div>
-                    <div class="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4 border-b border-dark-border/60 pb-2.5">
-                        <dt class="text-gray-400">Kelompok Usia</dt>
-                        <dd class="text-gold font-semibold sm:text-right">{{ $ageGroup ?: ($student->subtitle ?: '—') }}</dd>
-                    </div>
+                <dl class="profile-fields">
                     <div class="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4 border-b border-dark-border/60 pb-2.5">
                         <dt class="text-gray-400">Tanggal Lahir</dt>
                         <dd class="text-white sm:text-right">{{ $birthDateLabel ?: 'Belum dilengkapi' }}</dd>
@@ -414,14 +312,14 @@
                 </dl>
             </section>
 
-            <div class="min-w-0 xl:col-span-7 space-y-5">
+            <div class="min-w-0 xl:col-span-7 space-y-3">
                 <!-- Update Profil & Foto -->
-                <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl">
-                    <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mb-1">
-                        PERBARUI DATA &amp; FOTO SISWA
-                    </h2>
-                    <p class="text-xs text-gray-400 mb-5">Lengkapi foto profil, tanggal lahir, alamat rumah, dan nomor WhatsApp aktif.</p>
-
+                <details class="portal-panel profile-option" name="profile-settings" @if($errors->hasAny(['birth_date','address','whatsapp','photo','remove_photo'])) open @endif>
+                    <summary>
+                        <span class="profile-return"><x-admin.icon name="chevron"/><span class="sr-only">Kembali ke profil</span></span>
+                        <x-admin.icon name="student-card" />
+                        <span>Perbarui data<small>Data pribadi, kontak, dan foto</small></span>
+                    </summary>
                     <form method="POST" action="{{ route('portal.profile.update') }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         @csrf
                         <div>
@@ -447,19 +345,20 @@
                         </div>
                         <div class="sm:col-span-2 flex justify-end">
                             <button type="submit" class="site-button site-button--primary w-full sm:w-auto">
-                                SIMPAN PROFIL SISWA
+                                Simpan perubahan
                             </button>
                         </div>
                     </form>
-                </section>
+                </details>
 
                 <!-- Ganti Kata Sandi -->
-                <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl">
-                    <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase mb-1">
-                        KEAMANAN KATA SANDI
-                    </h2>
-                    <p class="text-xs text-gray-400 mb-4">Ganti kata sandi login Portal Siswa secara berkala.</p>
-                    <form method="POST" action="{{ route('portal.password') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <details class="portal-panel profile-option" name="profile-settings" @if($errors->hasAny(['current_password','password','password_confirmation'])) open @endif>
+                    <summary>
+                        <span class="profile-return"><x-admin.icon name="chevron"/><span class="sr-only">Kembali ke profil</span></span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>
+                        <span>Ubah kata sandi<small>Atur kata sandi untuk masuk ke akun</small></span>
+                    </summary>
+                    <form method="POST" action="{{ route('portal.password') }}" class="password-change grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                         @csrf
                         <div>
                             <label for="current_password" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Sandi Saat Ini</label>
@@ -475,11 +374,11 @@
                         </div>
                         <div class="sm:col-span-3 flex justify-end">
                             <button type="submit" class="site-button w-full sm:w-auto">
-                                Perbarui Kata Sandi
+                                Simpan kata sandi
                             </button>
                         </div>
                     </form>
-                </section>
+                </details>
             </div>
         </div>
 
@@ -488,27 +387,10 @@
         ========================================================== -->
         <div data-tab-panel="jadwal" data-live="portal-jadwal" class="{{ $activeTab === 'jadwal' ? '' : 'hidden' }} space-y-6">
             <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <div class="flex items-center gap-2.5">
-                            <h2 class="font-display font-extrabold text-2xl sm:text-3xl tracking-wide text-white uppercase">
-                                JADWAL LATIHAN {{ $ageGroup ? 'KELOMPOK '.$ageGroup : 'TIMORE' }} (WIT)
-                            </h2>
-                            @if ($ageGroup)
-                                <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded">
-                                    Sesuai Kelompok Usia Anda
-                                </span>
-                            @endif
-                        </div>
-                        <p class="text-xs sm:text-sm text-gray-400 mt-1">
-                            Jadwal latihan rutin mingguan dan penyesuaian sesi lapangan untuk kelompok usia {{ $ageGroup ?? 'Anda' }}.
-                        </p>
-                    </div>
-                    <button type="button" data-switch-tab="absensi" class="site-button">
-                        Absensi Latihan &rarr;
-                    </button>
+                <div class="portal-section-head">
+                    <h2><x-admin.icon name="calendar" />Latihan{{ $ageGroup ? ' '.$ageGroup : ' rutin' }}</h2>
+                    <button type="button" data-switch-tab="absensi" class="site-button">Lihat presensi</button>
                 </div>
-
                 @if ($matchingScheduleChanges->isNotEmpty())
                     <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 space-y-2.5">
                         <p class="text-[11px] font-bold tracking-wider text-gold uppercase">Penyesuaian Jadwal Mendatang</p>
@@ -524,36 +406,12 @@
                     </div>
                 @endif
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    @forelse ($matchingSchedules as $schedule)
-                        <div class="bg-dark-card border border-gold/35 rounded-xl p-5 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="bg-gold/15 border border-gold/40 text-gold text-[10px] font-bold uppercase px-2.5 py-0.5 rounded">
-                                    {{ $ageGroup ?: 'Rutin TSS' }}
-                                </span>
-                                <span class="text-[11px] text-gray-400">Waktu Indonesia Timur (WIT)</span>
-                            </div>
-                            <h3 class="font-display font-extrabold text-xl text-white uppercase">{{ $schedule->title }}</h3>
-                            @php $slot = $schedule->scheduleSlot(); @endphp
-                            <p class="text-xs text-gold font-medium">{{ collect([$slot['day'] ? ucfirst($slot['day']) : null, $slot['time'], $slot['location']])->filter()->join(' • ') ?: $schedule->subtitle }}</p>
-                            @if($schedule->scheduleCoach?->status === 'active')
-                                <p class="text-xs text-gray-300">Pelatih {{ $schedule->scheduleCoach->title }}</p>
-                            @endif
-                            @if (data_get($schedule->payload, 'notes'))
-                                <p class="text-xs text-gray-400">{{ data_get($schedule->payload, 'notes') }}</p>
-                            @endif
-                        </div>
-                    @empty
-                        <div class="md:col-span-2 bg-dark-card border border-dark-border rounded-xl p-6 text-center text-xs text-gray-400">
-                            Belum ada jadwal latihan rutin khusus kelompok {{ $ageGroup }} yang tercatat.
-                        </div>
-                    @endforelse
-                </div>
+                @include('portal.training', ['compact' => false])
             </section>
         </div>
 
         <!-- =========================================================
-             TAB 4: PEMBAYARAN BULANAN & RIWAYAT PEMBAYARAN
+             TAB 4: PEMBAYARAN SPP & RIWAYAT PEMBAYARAN
         ========================================================== -->
         <div data-tab-panel="pembayaran" data-live="portal-pembayaran" class="{{ $activeTab === 'pembayaran' ? '' : 'hidden' }} space-y-6">
             @foreach ($duesNotices as $notice)
@@ -565,10 +423,10 @@
             <!-- Metode Pembayaran -->
             <section class="bg-dark-surface border border-gold/25 rounded-2xl p-6">
                 <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                    METODE PEMBAYARAN IURAN
+                    METODE PEMBAYARAN SPP
                 </h2>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1 mb-5">
-                    Lakukan pembayaran iuran melalui metode yang ditampilkan di bawah, lalu unggah bukti transfer pada tagihan terkait untuk verifikasi admin.
+                    Pilih metode pembayaran SPP. Jika membayar lewat transfer, unggah bukti pada tagihan agar admin bisa memvalidasinya.
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -578,7 +436,7 @@
                             <p class="text-sm text-white mt-1 whitespace-pre-line">{{ $instruction }}</p>
                         </div>
                     @empty
-                        <p class="text-sm text-gray-300">Hubungi admin untuk instruksi pembayaran iuran.</p>
+                        <p class="text-sm text-gray-300">Hubungi admin untuk instruksi pembayaran SPP.</p>
                     @endforelse
                 </div>
             </section>
@@ -588,9 +446,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                            TAGIHAN IURAN AKTIF
+                            TAGIHAN SPP AKTIF
                         </h2>
-                        <p class="text-xs text-gray-400 mt-0.5">Unggah bukti transfer untuk mempercepat verifikasi pembayaran Anda.</p>
+                        <p class="text-xs text-gray-400 mt-0.5">Unggah bukti transfer untuk mempercepat validasi pembayaran Anda.</p>
                     </div>
                     <a href="#riwayat-pembayaran" class="text-xs font-semibold text-gold hover:text-gold-hover transition">
                         Lihat Riwayat di Bawah &darr;
@@ -615,11 +473,11 @@
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h3 class="font-display font-extrabold text-xl text-white uppercase">
-                                        Iuran {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Bulanan' }}
+                                        SPP {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Bulanan' }}
                                     </h3>
                                     @if ($review === 'pending' || $pendingInFamily)
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                                            Bukti Diunggah &bull; Menunggu Verifikasi Admin
+                                            Bukti diunggah &bull; Menunggu validasi admin
                                         </span>
                                     @elseif ($reviewStatus($due) === 'rejected')
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-300">Pembayaran gagal</span>
@@ -692,19 +550,19 @@
                     </div>
                 @empty
                     <div class="bg-dark-card border border-emerald-500/30 rounded-xl p-6 text-center">
-                        <p class="text-sm font-semibold text-emerald-400">{{ $paidDues->isEmpty() ? 'Belum ada tagihan yang perlu dibayar.' : 'Semua tagihan iuran bulanan Anda saat ini sudah lunas.' }}</p>
+                        <p class="text-sm font-semibold text-emerald-400">{{ $paidDues->isEmpty() ? 'Belum ada tagihan yang perlu dibayar.' : 'Semua tagihan SPP sudah lunas.' }}</p>
                         <p class="text-xs text-gray-400 mt-1">Riwayat pembayaran lengkap dapat dilihat di bawah.</p>
                     </div>
                 @endforelse
             </section>
 
-            <!-- Riwayat Pembayaran (dalam Tab Pembayaran Bulanan) -->
+            <!-- Riwayat Pembayaran (dalam Tab Pembayaran SPP) -->
             <section id="riwayat-pembayaran" class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-4">
                 <div>
                     <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
                         RIWAYAT PEMBAYARAN
                     </h2>
-                    <p class="text-xs text-gray-400 mt-0.5">Daftar seluruh pembayaran iuran bulanan dan pendaftaran yang tercatat untuk {{ $student->title }}.</p>
+                    <p class="text-xs text-gray-400 mt-0.5">Daftar seluruh pembayaran SPP dan pendaftaran yang tercatat untuk {{ $student->title }}.</p>
                 </div>
 
                 @if ($dues->isEmpty() && !$registrationRecord)
@@ -716,13 +574,13 @@
                             @php
                                 $paidOn = data_get($due->payload, 'paid_on');
                                 $uploadedAt = data_get($due->payload, 'receipt_uploaded_at');
-                                $hasProof = (bool) data_get($due->payload, 'payment_receipt');
+                                $hasProof = $receiptIds->has($due->id);
                             @endphp
                             <div class="bg-dark-card border border-dark-border rounded-xl p-4 space-y-2.5">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
                                         <p class="text-xs font-bold text-white">
-                                            Iuran &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
+                                            SPP &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
                                         </p>
                                         <p class="text-sm font-bold text-gold mt-0.5">{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk biaya pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : $rupiah($dueFamily($due)->amount ?? $due->amount)) }}</p>
                                     </div>
@@ -734,7 +592,7 @@
                                     @elseif ($reviewStatus($due) === 'rejected')
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-300">Pembayaran gagal</span>
                                     @elseif ($reviewStatus($due) === 'pending')
-                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 shrink-0">Menunggu Verifikasi</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 shrink-0">Menunggu validasi</span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-gold shrink-0">Belum Lunas</span>
                                     @endif
@@ -751,7 +609,7 @@
                                         @endif
                                     </span>
                                     @if ($hasProof)
-                                        <a href="{{ route('portal.dues.receipt.show', $due) }}" target="_blank" rel="noopener noreferrer" class="text-gold hover:underline font-semibold">Lihat Bukti &rarr;</a>
+                                        <a href="{{ route('portal.dues.receipt.show', $due) }}" target="_blank" rel="noopener noreferrer" class="portal-proof-link"><x-admin.icon name="receipt"/>Lihat bukti</a>
                                     @endif
                                 </div>
                             </div>
@@ -766,7 +624,7 @@
                                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 shrink-0">Lunas</span>
                                 </div>
                                 <p class="text-[11px] text-gray-400 pt-2 border-t border-dark-border/60">
-                                    Verifikasi Admin &bull; {{ $registrationRecord->date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
+                                    Validasi admin &bull; {{ $registrationRecord->date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
                                 </p>
                             </div>
                         @endif
@@ -790,11 +648,11 @@
                                     @php
                                         $paidOn = data_get($due->payload, 'paid_on');
                                         $uploadedAt = data_get($due->payload, 'receipt_uploaded_at');
-                                        $hasProof = (bool) data_get($due->payload, 'payment_receipt');
+                                        $hasProof = $receiptIds->has($due->id);
                                     @endphp
                                     <tr>
                                         <td class="py-3.5 pr-4 font-semibold text-white">
-                                            Iuran &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
+                                            SPP &bull; {{ $due->billing_month?->locale('id')->translatedFormat('F Y') ?? 'Periode' }}
                                         </td>
                                         <td class="py-3.5 pr-4 text-gray-300">
                                             {{ data_get($due->payload, 'payment_method') ?: 'Administrasi Timore' }}
@@ -818,14 +676,14 @@
                                             @elseif ($reviewStatus($due) === 'rejected')
                                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-300">Pembayaran gagal</span>
                                             @elseif ($reviewStatus($due) === 'pending')
-                                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Menunggu Verifikasi</span>
+                                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300">Menunggu validasi</span>
                                             @else
                                                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-gold">Belum Lunas</span>
                                             @endif
                                         </td>
                                         <td class="py-3.5 text-right">
                                             @if ($hasProof)
-                                                <a href="{{ route('portal.dues.receipt.show', $due) }}" target="_blank" rel="noopener noreferrer" class="text-gold hover:underline font-semibold">Lihat</a>
+                                                <a href="{{ route('portal.dues.receipt.show', $due) }}" target="_blank" rel="noopener noreferrer" class="portal-proof-link"><x-admin.icon name="receipt"/>Lihat bukti</a>
                                             @else
                                                 <span class="text-gray-500">—</span>
                                             @endif
@@ -835,7 +693,7 @@
                                 @if ($registrationRecord && (float) $registrationRecord->amount > 0)
                                     <tr>
                                         <td class="py-3.5 pr-4 font-semibold text-white">Pendaftaran Awal Siswa</td>
-                                        <td class="py-3.5 pr-4 text-gray-300">Verifikasi Admin</td>
+                                        <td class="py-3.5 pr-4 text-gray-300">Validasi admin</td>
                                         <td class="py-3.5 pr-4 text-gray-300">{{ $registrationRecord->date?->locale('id')->translatedFormat('d M Y') ?? '—' }}</td>
                                         <td class="py-3.5 pr-4 font-semibold text-white">{{ $rupiah($registrationRecord->amount) }}</td>
                                         <td class="py-3.5 pr-4">
@@ -852,45 +710,17 @@
         </div>
 
         <!-- =========================================================
-             TAB 5: Kehadiran latihan
+             TAB 5: Presensi latihan
         ========================================================== -->
         <div data-tab-panel="absensi" data-live="portal-absensi" class="{{ $activeTab === 'absensi' ? '' : 'hidden' }} space-y-6">
-            <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
-                    <span class="text-[11px] font-bold uppercase text-gray-400">Total Sesi Tercatat</span>
-                    <strong class="block font-display text-3xl text-white mt-1">{{ $attendanceSummary['total'] }}</strong>
-                </div>
-                <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
-                    <span class="text-[11px] font-bold uppercase text-emerald-400">Hadir</span>
-                    <strong class="block font-display text-3xl text-emerald-400 mt-1">{{ $attendanceSummary['present'] }}</strong>
-                    @if ($attendanceRate !== null)
-                        <span class="text-[11px] text-gray-400">{{ $attendanceRate }}% kehadiran</span>
-                    @endif
-                </div>
-                <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
-                    <span class="text-[11px] font-bold uppercase text-gold">Izin</span>
-                    <strong class="block font-display text-3xl text-gold mt-1">{{ $attendanceSummary['excused'] }}</strong>
-                </div>
-                <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
-                    <span class="text-[11px] font-bold uppercase text-sky-300">Sakit</span>
-                    <strong class="block font-display text-3xl text-sky-300 mt-1">{{ $attendanceSummary['sick'] }}</strong>
-                </div>
-                <div class="bg-dark-surface border border-dark-border rounded-2xl p-5">
-                    <span class="text-[11px] font-bold uppercase text-red-400">Alpa</span>
-                    <strong class="block font-display text-3xl text-red-400 mt-1">{{ $attendanceSummary['absent'] }}</strong>
-                </div>
+            <section class="portal-panel">
+                @include('portal.attendance-summary')
             </section>
+            <section class="portal-panel">
+                <div class="portal-section-head">
+                    <h2><x-admin.icon name="clipboard-check" />Riwayat presensi</h2>
 
-            <section class="portal-panel bg-dark-surface border border-dark-border rounded-2xl space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="font-display font-extrabold text-2xl tracking-wide text-white uppercase">
-                            REKAP Kehadiran latihan
-                        </h2>
-                        <p class="text-xs text-gray-400 mt-0.5">Catatan kehadiran sesi latihan oleh pelatih &amp; admin Timore Soccer School.</p>
-                    </div>
                 </div>
-
                 @forelse ($attendances as $attendance)
                     @php
                         $attStatusMap = [
@@ -901,26 +731,22 @@
                         ];
                         [$attLabel, $attClass] = $attStatusMap[$attendance->status] ?? [ucfirst($attendance->status), 'bg-dark-input text-gray-300 border-dark-border'];
                     @endphp
-                    <div class="bg-dark-card border border-dark-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <article class="attendance-entry">
+                        <div class="session-date" aria-hidden="true">
+                            <strong>{{ $attendance->date?->format('d') }}</strong>
+                            {{ $attendance->date?->locale('id')->translatedFormat('M') }}
+                        </div>
                         <div>
-                            <p class="text-xs font-semibold text-gold">
-                                {{ $attendance->date?->locale('id')->translatedFormat('l, d M Y') ?? 'Tanggal Sesi' }}
-                            </p>
-                            <h3 class="font-bold text-sm text-white mt-0.5">{{ $attendance->title }}</h3>
+                            <p class="portal-row-meta">{{ $attendance->date?->locale('id')->translatedFormat('l, d M Y') ?? 'Tanggal sesi' }}</p>
+                            <h3>{{ $attendance->title }}</h3>
                             @if ($attendance->subtitle || data_get($attendance->payload, 'notes'))
-                                <p class="text-xs text-gray-400 mt-0.5">
-                                    {{ $attendance->subtitle ?: data_get($attendance->payload, 'notes') }}
-                                </p>
+                                <p class="portal-row-meta">{{ $attendance->subtitle ?: data_get($attendance->payload, 'notes') }}</p>
                             @endif
                         </div>
-                        <span class="px-3 py-1 rounded-full text-[11px] font-bold border self-start sm:self-center {{ $attClass }}">
-                            {{ $attLabel }}
-                        </span>
-                    </div>
+                        <span class="attendance-status {{ $attClass }}">{{ $attLabel }}</span>
+                    </article>
                 @empty
-                    <div class="bg-dark-card border border-dark-border rounded-xl p-6 text-center text-xs text-gray-400">
-                        Belum ada catatan absensi latihan yang dipublikasikan untuk akun Anda.
-                    </div>
+                    <div class="portal-empty"><x-admin.icon name="clipboard-check" />Belum ada presensi latihan yang tercatat.</div>
                 @endforelse
                 @if($attendances->hasPages())
                     <nav aria-label="Halaman riwayat presensi" class="flex gap-4 text-sm font-semibold text-gold">
@@ -945,12 +771,37 @@
             const tabPanels = document.querySelectorAll('[data-tab-panel]');
             const title = document.getElementById('portal-page-title');
             const tabs = new Map(Array.from(tabLinks, link => [link.dataset.tabLink, link]));
+            tabs.set('absensi', tabs.get('jadwal'));
             const currentTab = () => {
                 const tab = new URL(window.location.href).searchParams.get('tab');
                 return tab === 'riwayat' ? 'pembayaran' : tabs.has(tab) ? tab : 'dashboard';
             };
 
-            function activateTab(tabId, updateHistory) {
+            const back = document.getElementById('portal-return');
+            const previous = document.referrer ? new URL(document.referrer) : null;
+            if (currentTab() === 'absensi' && !history.state?.portalFrom &&
+                previous?.origin === location.origin && previous.pathname === location.pathname &&
+                previous.searchParams.get('tab') === 'absensi' && previous.search !== location.search &&
+                (window.navigation?.canGoBack ?? history.length > 1)) {
+                history.replaceState({ ...history.state, portalFrom: 'absensi' }, '');
+            }
+            function syncBack(tabId) {
+                const from = history.state?.portalFrom;
+                back.hidden = !from && tabId !== 'absensi';
+                back.title = from === 'absensi' ? 'Kembali ke halaman presensi sebelumnya'
+                    : 'Kembali ke ' + (tabs.get(from)?.dataset.tabTitle ?? 'Jadwal latihan');
+                back.setAttribute('aria-label', back.title);
+                back.querySelector('span').textContent = from === 'dashboard' ? 'Beranda' : from === 'absensi' ? 'Presensi' : 'Jadwal';
+            }
+            syncBack(currentTab());
+            back.addEventListener('click', () => {
+                if (history.state?.portalFrom) return history.back();
+                history.replaceState({}, '', tabs.get('jadwal').href);
+                activateTab('jadwal', false);
+                window.scrollTo({ top: 0, behavior: 'instant' });
+            });
+
+            function activateTab(tabId, updateHistory, fromDetail = false) {
                 const link = tabs.get(tabId);
                 if (!link) return;
 
@@ -961,12 +812,16 @@
                     if (tabLink === link) tabLink.setAttribute('aria-current', 'page');
                     else tabLink.removeAttribute('aria-current');
                 });
-                title.textContent = link.dataset.tabTitle;
+                title.textContent = tabId === 'absensi' ? 'Presensi Latihan' : link.dataset.tabTitle;
                 if (updateHistory && currentTab() !== tabId) {
-                    window.history.pushState({}, '', link.href);
+                    const destination = new URL(link.href);
+                    destination.searchParams.set('tab', tabId);
+                    const state = fromDetail ? { portalFrom: currentTab() } : {};
+                    window.history.pushState(state, '', destination);
                 }
-                title.focus({ preventScroll: true });
-                window.scrollTo({ top: 0, behavior: 'instant' });
+                syncBack(tabId);
+                document.getElementById("portal-content").focus({ preventScroll: true });
+                if (updateHistory) window.scrollTo({ top: 0, behavior: 'instant' });
             }
 
             document.addEventListener('click', function (event) {
@@ -976,7 +831,7 @@
                 if (!tabs.has(tabId)) return;
 
                 event.preventDefault();
-                activateTab(tabId, true);
+                activateTab(tabId, true, !!control.closest('[data-tab-panel]'));
             });
 
             window.addEventListener('popstate', () => activateTab(currentTab(), false));

@@ -38,7 +38,7 @@ class AdminAttendanceController extends Controller
             $weeklyDates[$candidate->toDateString()] = $candidate->translatedFormat('l, d M Y');
         }
         $hasTraining = $selected && $this->hasTraining($selected, $date);
-        $students = $selected ? $this->roster($selected, $date)->with('account:id,student_id,username')->orderBy('title')->orderBy('id')->get() : collect();
+        $students = $selected ? $this->roster($selected, $date)->with('account:id,student_id,username')->orderByRaw('LOWER(TRIM(records.title))')->orderBy('id')->get() : collect();
         $saved = $hasTraining ? $this->marks($date, $students->modelKeys())->get()->unique('student_id')->keyBy('student_id') : collect();
         $submitted = $saved->contains(fn ($mark) => $mark->daily_attendance_student_id && !data_get($mark->payload, 'history_only'));
         $editing = $submitted && $request->boolean('edit');

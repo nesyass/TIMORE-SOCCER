@@ -36,7 +36,7 @@ class AdminDemoSeeder extends Seeder
             'tournaments' => [
                 // Subtitle turnamen = nama lokasi/lapangan (sesuai form admin); deskripsi ada di $tournamentSummaries.
                 ['Timore Junior Cup U-12', 'Lapangan A', 'published', 28],
-                ['Timore Festival Bola U-10', 'Lapangan B', 'draft', 56],
+                ['Timore Festival Bola U-10', 'Lapangan B', 'archived', 56],
                 ['Timore Friendly Series U-14', 'Lapangan A', 'archived', -21],
             ],
             'team-registrations' => [
@@ -45,15 +45,15 @@ class AdminDemoSeeder extends Seeder
                 ['SSB Bintang Selatan U-12', 'Timore Junior Cup U-12 · tim eksternal', 'active', -5],
             ],
             'cashbook' => [
-                ['Iuran latihan kelompok U-12', 'Penerimaan iuran bulanan', 'income', -10, 750000],
+                ['SPP latihan kelompok U-12', 'Penerimaan SPP', 'income', -10, 750000],
                 ['Kontribusi kegiatan persahabatan', 'Penerimaan kegiatan U-14', 'income', -8, 450000],
                 ['Sewa Lapangan B', 'Latihan akhir pekan', 'expense', -6, 300000],
                 ['Pembelian rompi latihan', '12 rompi untuk kelompok U-10', 'expense', -3, 180000],
             ],
             'dues' => [
-                ['Arka Pradipta · iuran bulan ini', 'U-10 · pembayaran tercatat', 'paid', -8, 150000],
-                ['Nara Maheswari · iuran bulan ini', 'U-12 · menunggu pembayaran', 'unpaid', 5, 150000],
-                ['Bima Adikara · iuran bulan ini', 'U-12 · pembayaran tercatat', 'paid', -4, 150000],
+                ['Arka Pradipta · SPP bulan ini', 'U-10 · pembayaran tercatat', 'paid', -8, 150000],
+                ['Nara Maheswari · SPP bulan ini', 'U-12 · menunggu pembayaran', 'unpaid', 5, 150000],
+                ['Bima Adikara · SPP bulan ini', 'U-12 · pembayaran tercatat', 'paid', -4, 150000],
             ],
             'achievements' => [
                 ['Juara II Festival Sepak Bola Usia Dini', 'Skuad U-12 · Festival Lapangan Merdeka', 'published', -28],

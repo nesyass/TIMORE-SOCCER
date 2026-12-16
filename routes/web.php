@@ -11,7 +11,7 @@ Route::get('/jadwal', [PublicSiteController::class, 'schedules'])->name('public.
 Route::get('/turnamen', [PublicSiteController::class, 'tournaments'])->name('public.tournaments');
 Route::get('/pelatih', [PublicSiteController::class, 'coaches'])->name('public.coaches');
 Route::get('/prestasi', [PublicSiteController::class, 'achievements'])->name('public.achievements');
-Route::get('/media/hero-beranda', [HomeHeroController::class, 'photo'])->name('public.hero.photo');
+Route::get('/media/hero-beranda', [HomeHeroController::class, 'photo'])->withoutMiddleware('web')->name('public.hero.photo');
 Route::get('/turnamen/{id}', [PublicSiteController::class, 'showTournament'])
     ->whereNumber('id')
     ->name('public.tournaments.show');
@@ -28,6 +28,7 @@ Route::get('/live/version', [PublicSiteController::class, 'liveVersion'])
     ->middleware('throttle:120,1')
     ->name('public.live-version');
 Route::get('/media/{section}/{id}', [PublicSiteController::class, 'publicCover'])
+    ->withoutMiddleware('web')
     ->whereNumber('id')
     ->name('public.cover');
 

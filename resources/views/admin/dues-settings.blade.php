@@ -1,5 +1,5 @@
 @extends('admin.layouts.admin')
-@section('title','Pengaturan iuran')
+@section('title','Pengaturan SPP')
 @section('content')
 <form method="post" action="{{ route('admin.dues.monthly') }}" class="panel monthly-form club-editor" data-submit-once>
     @csrf @method('PUT')
@@ -13,6 +13,6 @@
             <input id="{{ $key }}" name="{{ $key }}" maxlength="240" value="{{ old($key,$settings?->{$key}) }}">
         </div>
     @endforeach
-    <div><button class="btn primary">Simpan iuran</button> <a class="btn" data-admin-back href="{{ route('admin.dues') }}">Batal</a></div>
+    <div><button class="btn primary">Simpan SPP</button> <a class="btn" data-admin-back href="{{ route('admin.dues') }}">Batal</a></div>
 </form>
 @endsection

@@ -1,0 +1,29 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" fill="none">
+  <defs>
+    <radialGradient id="leather" cx=".32" cy=".24" r=".8">
+      <stop stop-color="#fffdf2"/><stop offset=".65" stop-color="#f6e6bb"/><stop offset="1" stop-color="#b37721"/>
+    </radialGradient>
+    <pattern id="grass" width="68" height="320" patternUnits="userSpaceOnUse"><path fill="#c4ffea" opacity=".045" d="M0 0h34v320H0z"/></pattern>
+    <clipPath id="ball"><circle r="95"/></clipPath>
+  </defs>
+  <g transform="rotate(-14 240 160)">
+    <path fill="url(#grass)" d="M-70 -80h620v490H-70z"/>
+    <g stroke="#cbfff1" opacity=".45" stroke-width="2">
+      <path d="M20 23h440v274H20zM240 23v274M20 81h75v158H20m0-114h28v70H20m440-114h-75v158h75m0-114h-28v70h28"/>
+      <circle cx="240" cy="160" r="52"/><path d="M95 129q34 31 0 62m290-62q-34 31 0 62"/>
+    </g>
+    <g stroke="#ffce55" stroke-width="3" stroke-linecap="round">
+      <path stroke-dasharray="6 10" d="M70 232Q87 54 205 92M294 236Q380 264 431 107"/>
+      <path d="M189 80l16 12-18 6m231 19 13-10 4 16M124 206l16 16m-16 0 16-16M360 78l16 16m-16 0 16-16"/>
+      <circle cx="70" cy="232" r="8"/><circle cx="350" cy="168" r="8"/>
+    </g>
+  </g>
+  <g transform="translate(240 156) rotate(12)">
+    <circle cy="13" r="97" fill="#011427" opacity=".33"/>
+    <circle r="95" fill="url(#leather)"/>
+    <g clip-path="url(#ball)" stroke="#132638" stroke-linejoin="round" stroke-width="2">
+      <path d="M0-35 34-10 21 30H-21L-34-10ZM0-70-29-81-17-101H17L29-81ZM67-22 66-54 94-54 105-22 88 0ZM41 57 71 49 80 77 49 100 24 85ZM-41 57-71 49-80 77-49 100-24 85ZM-67-22-66-54-94-54-105-22-88 0Z" fill="#132638"/>
+      <path d="M0-35V-70M34-10 67-22M21 30 41 57M-21 30-41 57M-34-10-67-22M29-81 66-54M-29-81-66-54M88 0 71 49M-88 0-71 49M24 85H-24"/>
+    </g>
+  </g>
+</svg>

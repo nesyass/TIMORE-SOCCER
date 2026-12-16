@@ -304,6 +304,40 @@ class StudentDuesBilling
             ->groupBy('students.kk_key', 'records.billing_month')->toBase();
     }
 
+    // Resolve proof in batches, without copying private file paths into sibling records.
+    public static function receiptSources(Collection $bills): Collection
+    {
+        $covered = $bills->pluck('payload.covered_by_due_id')->filter()->unique();
+        $payments = $covered->isEmpty() ? collect() : self::bills()->whereKey($covered->all())
+            ->where('status', 'paid')->with('student')->get()->keyBy('id');
+        $sources = $bills->keyBy('id')->map(function ($bill) use ($payments) {
+            $id = data_get($bill->payload, 'covered_by_due_id');
+            if (!$id) return $bill;
+
+            $source = $payments->get($id);
+            $key = $bill->student?->kk_key;
+            if (!$source || !$key || $bill->status !== 'paid'
+                || $source->student?->kk_key !== $key
+                || data_get($source->payload, 'paid_family_key') !== $key
+                || !$source->billing_month->equalTo($bill->billing_month)) return null;
+
+            return $source;
+        })->filter();
+
+        $ids = $sources->pluck('payload.enrollment_registration_id')->filter()->unique();
+        $registrations = $ids->isEmpty() ? collect() : AdminRecord::where('section', 'registrations')
+            ->whereKey($ids->all())->get()->keyBy('id');
+        return $sources->map(function ($source) use ($registrations) {
+            $id = data_get($source->payload, 'enrollment_registration_id');
+            if ($id) {
+                return $source->status === 'paid' && (int) data_get($source->student?->payload, 'registration_id') === (int) $id
+                    ? $registrations->get($id) : null;
+            }
+            if ($source->status === 'paid' && $source->receiptReviewStatus() === 'rejected') return null;
+            return $source;
+        })->filter(fn ($record) => filled(data_get($record?->payload, 'payment_receipt')));
+    }
+
     public static function familySummary(Collection $bills): Collection
     {
         $keys = $bills->pluck('student.kk_key')->filter()->unique();

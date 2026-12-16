@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ asset('assets/site/css/theme.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/site/css/password-setup.css') }}">
     <script src="{{ asset('assets/site/js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('assets/site/css/feedback.css').'?v='.filemtime(public_path('assets/site/css/feedback.css')) }}">
 </head>
 <body class="password-setup">
     <header class="password-setup-header">

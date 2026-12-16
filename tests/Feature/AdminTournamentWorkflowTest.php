@@ -19,9 +19,9 @@ class AdminTournamentWorkflowTest extends TestCase
         Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
-        $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Piala QA', 'status' => 'draft', 'date' => '2026-12-01',
+        $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Piala QA', 'status' => 'archived', 'date' => '2026-12-01',
             'payload' => ['content' => ['opens_on' => '2026-11-22', 'closes_on' => '2026-11-30', 'categories' => 'U-10, U-12', 'entry_fee' => '250000', 'event_status' => 'ongoing']]]);
-        $other = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen lain', 'status' => 'draft']);
+        $other = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen lain', 'status' => 'archived']);
         $url = "/admin/tournaments/{$tournament->id}";
         $fields = ['club' => 'SSB QA', 'team' => 'Garuda A', 'category' => 'U-12', 'contact_name' => 'PIC QA', 'whatsapp' => '+1 202 555 0100'];
         // Draf = tertutup; terbit + Status kegiatan "Berlangsung" = terbuka.
@@ -69,8 +69,8 @@ class AdminTournamentWorkflowTest extends TestCase
         $download = $url."/teams/{$entry->id}/receipt";
         $this->get($download)->assertDownload("bukti-bayar-TEAM-{$entry->id}.png");
         $this->actingAs(User::factory()->create(['is_admin' => false]))->get($download)->assertForbidden();
-        $this->actingAs($admin)->post($url.'/state', ['action' => 'draft'])->assertSessionHasNoErrors();
-        $this->assertSame('draft', $tournament->refresh()->status);
+        $this->actingAs($admin)->post($url.'/state', ['action' => 'archive'])->assertSessionHasNoErrors();
+        $this->assertSame('archived', $tournament->refresh()->status);
         $this->assertSame('closed', $tournament->teamRegistrationState());
         $this->assertSame(2, $tournament->teamEntries()->count());
     }

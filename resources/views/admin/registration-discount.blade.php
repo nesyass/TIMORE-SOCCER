@@ -1,7 +1,7 @@
 @extends('admin.layouts.admin')
 @section('title', 'Potongan Biaya Pendaftaran')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.index', ['section' => 'registrations']) }}" aria-label="Kembali ke Pendaftaran"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.index', ['section' => 'registrations']) }}" aria-label="Kembali ke Pendaftaran"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     @php

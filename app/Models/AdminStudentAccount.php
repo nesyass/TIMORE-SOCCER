@@ -37,6 +37,11 @@ class AdminStudentAccount extends Authenticatable
             $username = self::suggestedUsername($student);
             for ($attempt = 0; ; $attempt++) {
                 try {
+                    if (User::whereUsername($username)->exists()) {
+                        if ($attempt >= 4) throw new \RuntimeException('Username tidak tersedia.');
+                        $username = substr(self::suggestedUsername($student), 0, 27).'-'.Str::random(4);
+                        continue;
+                    }
                     $account = $student->account()->create(['username' => $username, ...$credentials]);
                     break;
                 } catch (UniqueConstraintViolationException $error) {

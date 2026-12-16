@@ -13,13 +13,11 @@ class HomeHero extends Model
     protected $table = 'home_hero';
     protected $fillable = ['title', 'description', 'photo'];
 
-    public function content(array $studentClasses): array
+    public function content(): array
     {
-        $ageGroups = $studentClasses ? ' ('.implode(', ', $studentClasses).')' : '';
-
         return [
             'title' => $this->title ?? self::DEFAULT_TITLE,
-            'description' => $this->description ?? 'Akademi pembinaan sepak bola usia dini dan remaja'.$ageGroups
+            'description' => $this->description ?? 'Akademi pembinaan sepak bola usia dini dan remaja'
                 .' berstandar federasi dengan kurikulum berjenjang, pelatih berlisensi resmi AFC/PSSI, serta fasilitas lapangan sintetis standar FIFA.',
             'photo_url' => $this->photo ? route('public.hero.photo', ['v' => hash('sha256', $this->photo)]) : self::DEFAULT_PHOTO,
             'has_custom_photo' => $this->photo !== null,

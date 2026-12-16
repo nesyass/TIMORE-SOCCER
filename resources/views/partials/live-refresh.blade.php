@@ -36,6 +36,15 @@
                 const fresh = freshDocument.querySelector('[data-live="' + element.dataset.live + '"]');
                 if (!fresh || fresh.innerHTML === element.innerHTML) return;
                 if (isBusy(element)) { skipped = true; return; }
+                if (element.dataset.live === 'hero-photo' && element.matches('.match-photo')) {
+                    const next = fresh.querySelector('img');
+                    const previous = element.querySelector('img');
+                    if (!next || previous?.src === next.src) return;
+                    element.append(next);
+                    if (matchMedia('(prefers-reduced-motion: reduce)').matches) previous?.remove();
+                    else setTimeout(() => previous?.remove(), 1600);
+                    return;
+                }
                 element.innerHTML = fresh.innerHTML;
                 if (fresh.hasAttribute('aria-label')) element.setAttribute('aria-label', fresh.getAttribute('aria-label'));
             });
@@ -52,6 +61,19 @@
                 // Session ended or account deactivated: let the server decide where to go.
                 window.location.reload();
                 return true;
+            }
+            const current = document.querySelector('.match-photo img');
+            const next = freshDocument.querySelector('.match-photo img');
+            if (current && next && current.src !== next.src) {
+                const preload = new Image();
+                preload.src = next.src;
+                try {
+                    await preload.decode();
+                } catch {
+                    next.src = current.src;
+                    swapSections(freshDocument);
+                    return false;
+                }
             }
             return swapSections(freshDocument);
         }
@@ -82,13 +104,12 @@
 
         function start() {
             clearInterval(timer);
+            if (document.hidden) return;
             check();
             timer = setInterval(check, interval);
         }
 
-        document.addEventListener('visibilitychange', function () {
-            if (!document.hidden) start();
-        });
+        document.addEventListener('visibilitychange', start);
         start();
     })();
 </script>

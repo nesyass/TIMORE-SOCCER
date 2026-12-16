@@ -5,11 +5,10 @@
         : ($registration > 0 ? route('admin.registrations.payment-instructions', $registration) : route('admin.index', 'registrations'));
 @endphp
 @section('header-return')
-    <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="{{ ($team || $registration > 0) ? 'Kembali ke pratinjau WhatsApp' : 'Kembali ke daftar pendaftaran' }}"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="{{ ($team || $registration > 0) ? 'Kembali ke pratinjau WhatsApp' : 'Kembali ke daftar pendaftaran' }}"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <section class="panel club-editor registration-payment-editor" aria-labelledby="page-title">
-        @unless($team)<p>Biaya pendaftaran standar <strong>Rp 100.000</strong> sudah termasuk SPP bulan pertama.</p>@endunless
         <p>Isi minimal satu metode pembayaran.</p>
         <form action="{{ route('admin.registrations.payment-settings.update') }}" method="POST" class="data-form">
             @csrf @method('PUT')

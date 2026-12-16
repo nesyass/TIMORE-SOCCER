@@ -1,7 +1,7 @@
 @extends('admin.layouts.admin')
 @section('title', 'Pembayaran')
 @push('page-styles')
-    <link rel="stylesheet" href="{{ asset('assets/admin/css/billing.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/admin/css/billing.css').'?v='.filemtime(public_path('assets/admin/css/billing.css')) }}">
 @endpush
 @section('content')
     @php
@@ -10,7 +10,7 @@
         $familyFor = fn ($student) => $familySummary->get($student->kk_key.':'.$month.'-01');
     @endphp
     <div class="finance-toolbar">
-        <form method="GET" action="{{ route('admin.dues') }}" class="dues-period-form" aria-label="Pilih periode iuran" data-auto-filter>
+        <form method="GET" action="{{ route('admin.dues') }}" class="dues-period-form" aria-label="Pilih periode SPP" data-auto-filter>
             <label for="dues-month">Bulan tagihan</label>
             <input id="dues-month" type="month" name="month" value="{{ $month }}" required>
             @foreach(request()->only(['q', 'class', 'status']) as $key => $value)
@@ -18,7 +18,7 @@
             @endforeach
             <noscript><button class="btn" type="submit">Lihat bulan</button></noscript>
         </form>
-        <a class="btn dues-settings-link" href="{{ route('admin.dues.settings', ['month' => $month]) }}"><x-admin.icon name="settings"/>Pengaturan iuran</a>
+        <a class="btn dues-settings-link" href="{{ route('admin.dues.settings', ['month' => $month]) }}"><x-admin.icon name="settings"/>Pengaturan SPP</a>
         @if($scheduled)
             <p class="meta-count">Tagihan dijadwalkan terbit {{ \Illuminate\Support\Carbon::parse($scheduled->publish_on)->locale('id')->translatedFormat('d F Y') }}.</p>
         @endif
@@ -28,7 +28,7 @@
         $studentTotal = $stats['paid'] + $stats['unpaid'];
         $paidPercent = $studentTotal ? round(100 * $stats['paid'] / $studentTotal) : 0;
     @endphp
-    <section class="billing-summary" aria-label="Ringkasan iuran {{ $formatMonth }}">
+    <section class="billing-summary" aria-label="Ringkasan SPP {{ $formatMonth }}">
         <div class="billing-progress">
             <h2>SPP {{ $formatMonth }}</h2>
             <div class="billing-percent"><strong>{{ $paidPercent }}%</strong> siswa lunas</div>
@@ -48,8 +48,8 @@
             <div class="simple-row"><span>{{ $label }}</span><strong>{{ $rupiah($income->get($key,0)) }}</strong></div>
         @endforeach
     </details>
-    <section class="panel dues-roster" aria-label="Daftar iuran siswa">
-        <form method="GET" action="{{ route('admin.dues') }}" class="dues-filters" data-auto-filter aria-label="Filter iuran siswa">
+    <section class="panel dues-roster" aria-label="Daftar SPP siswa">
+        <form method="GET" action="{{ route('admin.dues') }}" class="dues-filters" data-auto-filter aria-label="Filter SPP siswa">
             <input type="hidden" name="month" value="{{ $month }}">
             <div class="field"><label for="dues-q" class="sr-only">Cari siswa</label><input id="dues-q" type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="Cari nama siswa"></div>
             <div class="field">

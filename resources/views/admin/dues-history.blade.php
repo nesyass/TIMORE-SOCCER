@@ -1,7 +1,7 @@
 @extends('admin.layouts.admin')
 @section('title', 'Riwayat SPP')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ request('from') === 'students' ? route('admin.index','students') : route('admin.dues', request()->only(['month','q','class','status'])) }}" aria-label="Kembali"><x-admin.icon name="arrow-left"/></a>
+    <a class="btn page-return-button" href="{{ request('from') === 'students' ? route('admin.index','students') : route('admin.dues', request()->only(['month','q','class','status'])) }}" aria-label="Kembali"><x-admin.icon name="chevron"/></a>
 @endsection
 @section('content')
     <div class="dues-history-heading">
@@ -22,7 +22,7 @@
                         <td>{{ data_get($due->payload, 'enrollment_registration_id') ? 'Termasuk pendaftaran' : (data_get($due->payload, 'covered_by_due_id') ? 'Dibayar bersama keluarga' : 'Rp '.\Illuminate\Support\Number::format((float) ($due->status === 'unpaid' ? ($family->amount ?? $due->amount) : $due->amount), maxPrecision: 2, locale: 'id')) }}</td>
                         <td>{{ data_get($due->payload, 'waiver_reason') ?: data_get($due->payload, 'payment_method') ?: '—' }}</td>
                         <td>{{ data_get($due->payload, 'paid_on') ? \Illuminate\Support\Carbon::parse($due->payload['paid_on'])->locale('id')->translatedFormat('d M Y') : '—' }}</td>
-                        <td>@if(data_get($due->payload, 'payment_receipt'))<a class="dues-text-link" href="{{ route('admin.dues.receipt', $due) }}">Unduh bukti</a>@else<span class="meta-count">—</span>@endif</td>
+                        <td>@if($receiptIds->has($due->id))<a class="dues-text-link" href="{{ route('admin.dues.receipt', ['id' => $due->id, 'preview' => 1]) }}" target="_blank" rel="noopener noreferrer">Lihat bukti</a>@else<span class="meta-count">—</span>@endif</td>
                     </tr>
                 @endforeach
                 </tbody>

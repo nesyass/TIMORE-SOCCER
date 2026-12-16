@@ -84,7 +84,7 @@ class AdminReleaseRegressionTest extends TestCase
     public function test_tournament_query_parameters_cannot_trigger_validation_redirects(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen QA', 'status' => 'draft']);
+        $tournament = AdminRecord::create(['section' => 'tournaments', 'title' => 'Turnamen QA', 'status' => 'archived']);
         $this->get("/admin/tournaments/{$tournament->id}?q[]=foo&status[]=bar")->assertOk()->assertSee('Turnamen QA');
     }
     public function test_partial_tournament_edits_validate_effective_dates(): void

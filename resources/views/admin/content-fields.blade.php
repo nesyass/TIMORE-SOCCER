@@ -25,7 +25,7 @@
                 <label for="{{ $id }}">{{ $label }} @if($isRequired)<span class="required-mark" aria-hidden="true">*</span>@endif</label>
                 @if($type === 'select')
                     <select id="{{ $id }}" name="content[{{ $key }}]" @if($invalid) aria-invalid="true" @endif @if($description) aria-describedby="{{ $description }}" @endif>
-                        <option value="">Belum ditentukan</option>
+                        @if($key !== 'visibility')<option value="">Belum ditentukan</option>@endif
                         @foreach($argument as $option => $name)<option value="{{ $option }}" @selected($current === $option)>{{ $name }}</option>@endforeach
                     </select>
                 @elseif($type === 'classes')

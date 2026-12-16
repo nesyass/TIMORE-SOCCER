@@ -33,6 +33,28 @@ class AdminDuesBillingTest extends TestCase
     }
 
 
+    public function test_registration_confirmation_lists_only_active_students_from_the_same_family(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $kk = '1234567890123456';
+        $key = StudentFamily::key($kk);
+        foreach ([
+            ['Kakak Pertama', 'U-12', 'active', $key],
+            ['Kakak Kedua', 'U-8', 'active', $key],
+            ['Sudah Keluar', 'U-10', 'inactive', $key],
+            ['Keluarga Lain', 'U-10', 'active', StudentFamily::key('1234567890123457')],
+        ] as [$title, $group, $status, $family]) {
+            AdminRecord::create(['section' => 'students', 'title' => $title, 'status' => $status,
+                'kk_key' => $family, 'payload' => ['group' => $group]]);
+        }
+        AdminRecord::create(['section' => 'registrations', 'title' => 'Elsa', 'status' => 'new',
+            'date' => today('Asia/Jayapura'), 'amount' => 100000, 'payload' => ['group' => 'U-8',
+                'identity_details' => \Illuminate\Support\Facades\Crypt::encrypt(['nomor_kk' => $kk])]]);
+        $this->get('/admin/registrations')->assertOk()
+            ->assertSeeInOrder(['Siswa aktif dengan nomor KK yang sama', 'Kakak Kedua', 'U8', 'Kakak Pertama', 'U12'])
+            ->assertDontSee('Sudah Keluar')->assertDontSee('Keluarga Lain')->assertDontSee($kk);
+    }
+
     public function test_sibling_registration_is_free_and_inherits_family_bills(): void
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-20 12:00:00', 'Asia/Jayapura'));
@@ -139,6 +161,7 @@ class AdminDuesBillingTest extends TestCase
 
     public function test_registration_covers_entry_month_and_later_arrears_remain_payable(): void
     {
+        Storage::fake('local');
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-25 12:00:00', 'Asia/Jayapura'));
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin);
@@ -148,6 +171,7 @@ class AdminDuesBillingTest extends TestCase
         ]);
         $this->post('/admin/registrations/'.$registration->id.'/verify', [
             'paid_at' => now('Asia/Jayapura')->format('Y-m-d\TH:i'), 'amount' => 100000, 'confirmed' => 1,
+            'receipt' => UploadedFile::fake()->image('pendaftaran.jpg'),
         ])->assertSessionHasNoErrors();
         $student = AdminRecord::where('section', 'students')->sole();
         $december = StudentDuesBilling::bills()->where('student_id', $student->id)->sole();
@@ -167,6 +191,7 @@ class AdminDuesBillingTest extends TestCase
         $this->travelTo(\Illuminate\Support\Carbon::parse('2027-12-02 12:00:00', 'Asia/Jayapura'));
         $this->get('/admin/dues?month=2027-01&status=unpaid')->assertOk()->assertSee('Siswa Baru');
         $this->get('/admin/dues/students/'.$student->id.'/history')->assertOk()->assertSee('Termasuk pendaftaran')->assertSee('Januari 2027');
+        $this->get(route('admin.dues.receipt', $december))->assertOk();
         $this->post('/admin/dues/'.$january->id.'/pay', [
             'paid_on' => '2027-12-02', 'payment_method' => 'Tunai', 'amount_received' => 50000,
         ])->assertSessionHasNoErrors();
@@ -174,7 +199,9 @@ class AdminDuesBillingTest extends TestCase
         $account = $student->account()->sole();
         $account->update(['must_change_password' => false]);
         $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')->assertOk()
-            ->assertSee('Termasuk biaya pendaftaran')->assertSee('Januari 2027')->assertDontSee(route('portal.dues.receipt', $january));
+            ->assertSee('Termasuk biaya pendaftaran')->assertSee('Januari 2027')->assertDontSee(route('portal.dues.receipt', $january))
+            ->assertSee(route('portal.dues.receipt.show', $december));
+        $this->get(route('portal.dues.receipt.show', $december))->assertOk();
     }
 
     public function test_current_publication_covers_late_students_at_the_published_rate(): void
@@ -319,6 +346,9 @@ class AdminDuesBillingTest extends TestCase
         $this->assertSame('50000.00', AdminRecord::where('section', 'cashbook')->sole()->amount);
         $this->assertSame('paid', $firstDue->refresh()->status);
         $this->assertSame($secondDue->id, $firstDue->payload['covered_by_due_id']);
+        $preview = route('admin.dues.receipt', ['id' => $firstDue->id, 'preview' => 1]);
+        $this->get(route('admin.dues.history', $first))->assertOk()->assertSee($preview);
+        $this->get($preview)->assertOk();
         $this->assertSame('unpaid', $bill($other)->status);
         $this->assertSame('unpaid', $bill($first, '2027-01-01')->status);
 
@@ -326,7 +356,10 @@ class AdminDuesBillingTest extends TestCase
         $this->post('/admin/dues/generate', $publish)->assertSessionHasNoErrors();
         $this->assertSame('paid', $bill($later)->status);
         $this->actingAs($firstAccount, 'student')->get('/portal?tab=pembayaran')->assertOk()
-            ->assertSee('Dibayar bersama keluarga');
+            ->assertSee('Dibayar bersama keluarga')->assertSee(route('portal.dues.receipt.show', $firstDue));
+        $this->get(route('portal.dues.receipt.show', $firstDue))->assertOk();
+        $this->get(route('portal.dues.receipt.show', $secondDue))->assertNotFound();
+        $this->get(route('portal.dues.receipt.show', $bill($first, '2027-01-01')))->assertNotFound();
     }
 
     public function test_uploaded_proof_is_rejected_and_replaced_before_being_accepted(): void
@@ -347,7 +380,7 @@ class AdminDuesBillingTest extends TestCase
         $this->get('/admin/dues?status=review')->assertSee('Validasi pembayaran')->assertSee('Buka bukti di tab baru');
         $this->get(route('admin.dues.receipt', ['id' => $bill->id, 'preview' => 1]))
             ->assertOk()->assertHeader('Content-Type', 'image/png')
-            ->assertHeader('Content-Disposition', 'inline; filename=bukti-bayar-IURAN-'.$bill->id.'.png');
+            ->assertHeader('Content-Disposition', 'inline; filename=bukti-bayar-SPP-'.$bill->id.'.png');
         $this->post($url.'/reject', ['receipt_version' => $pre])->assertSessionHasErrors('reason');
         $this->post($url.'/reject', ['receipt_version' => $pre, 'reason' => 'Mutasi belum masuk'])->assertSessionHasNoErrors();
         $this->get('/admin/dues?status=review')->assertViewHas('dues', fn ($dues) => $dues->total() === 0);
@@ -359,6 +392,10 @@ class AdminDuesBillingTest extends TestCase
         $this->post($url.'/pay', $payment + ['receipt_version' => $next])->assertSessionHasNoErrors();
         $this->assertSame('paid', $bill->refresh()->status);
         $this->assertSame('accepted', $bill->receiptReviewStatus());
+        $this->actingAs($account, 'student')->get('/portal?tab=pembayaran')
+            ->assertOk()->assertSee(route('portal.dues.receipt.show', $bill));
+        $this->get($path)->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Content-Disposition', 'inline; filename=bukti-bayar-SPP-'.$bill->id.'.png');
         $this->assertSame('150000.00', AdminRecord::where('section', 'cashbook')->sole()->amount);
     }
 

@@ -447,9 +447,25 @@ tbody tr:hover { background: var(--surface-soft); }
 .dues-table th:last-child, .dues-table td:last-child { padding-inline-start: 22px; }
 .dues-table td.money { font-variant-numeric: tabular-nums; }
 .dues-student-name { display: inline-block; padding: 3px 0; border-radius: 3px; color: var(--text); font: inherit; font-weight: 650; text-decoration: none; text-align: left; cursor: pointer; }
-.dues-student-name:is(:hover, :focus-visible) { text-decoration: none; color: var(--text); }
-.dues-table tbody tr:has(.dues-student-name:is(:hover, :focus-visible)) { background: var(--surface-hover); }
-.dues-student-name:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
+/* The student list and payment table share one interaction. */
+body :is(.squad-player, .dues-table tbody tr) {
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+body .squad-player:is(:hover, :focus-visible),
+body .dues-table tbody tr:has(.dues-student-name:is(:hover, :focus-visible)) {
+    background-color: var(--surface-hover);
+    box-shadow: inset 3px 0 var(--brand);
+}
+body .dues-table .dues-student-name {
+    width: 100%; min-height: 44px; font-size: 15px; line-height: 1.4;
+    text-decoration: none; color: var(--text); overflow-wrap: anywhere;
+}
+body :is(.squad-player, .dues-student-name):focus-visible {
+    outline: 2px solid var(--brand); outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    body :is(.squad-player, .dues-table tbody tr) { transition: none; }
+}
 .dues-history-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
 .dues-history-heading span { color: var(--text-muted); font-size: 13px; }
 .dues-history-heading h2 { margin: 4px 0 0; font-size: 20px; }
@@ -634,16 +650,16 @@ tbody tr:hover { background: var(--surface-soft); }
     @supports (overlay: auto) and (transition-behavior: allow-discrete) {
         :is(.modal, .navigation-drawer) {
             opacity: 0;
-            transition: opacity 145ms ease-out, display 145ms allow-discrete, overlay 145ms allow-discrete;
+            transition: opacity 110ms ease-out;
         }
         :is(.modal, .navigation-drawer)[open] { opacity: 1; }
         :is(.modal, .navigation-drawer)::backdrop {
             background-color: transparent;
-            transition: background-color 145ms ease-out, display 145ms allow-discrete, overlay 145ms allow-discrete;
+            transition: background-color 110ms ease-out;
         }
         :is(.modal, .navigation-drawer)[open]::backdrop { background-color: var(--overlay); }
         @starting-style {
-            :is(.modal, .navigation-drawer)[open] { opacity: 0; }
+            :is(.modal, .navigation-drawer)[open] { opacity: .85; }
             :is(.modal, .navigation-drawer)[open]::backdrop { background-color: transparent; }
         }
     }

@@ -31,7 +31,15 @@
                 if (tabBounds.right > navBounds.right) classNav.scrollLeft += tabBounds.right - navBounds.right;
             }
 
+            initializeUploads(scope);
+            initializeGroupPayment(scope);
+        }
+
+        const readyUploads = new WeakSet();
+        function initializeUploads(scope) {
             scope.querySelectorAll('[data-upload]').forEach((area) => {
+                if (readyUploads.has(area) || area.closest('dialog:not([open]):not([data-restore-form])')) return;
+                readyUploads.add(area);
                 const input = area.querySelector('input[type="file"]');
                 const image = area.querySelector('img');
                 const error = area.querySelector('[data-upload-error]');
@@ -158,6 +166,9 @@
                 });
             });
 
+        }
+
+        function initializeGroupPayment(scope) {
             const groupPayment = scope.querySelector('[data-dues-group]');
             if (groupPayment) {
                 const total = groupPayment.querySelector('[data-dues-total]');
@@ -237,8 +248,16 @@
                 menu.open = false;
                 event.preventDefault();
             });
-            window.addEventListener('resize', positionMenu);
-            document.addEventListener('scroll', positionMenu, { capture: true, passive: true });
+            let frame;
+            function schedulePosition() {
+                if (!openMenu?.open || frame) return;
+                frame = requestAnimationFrame(() => {
+                    frame = null;
+                    positionMenu();
+                });
+            }
+            window.addEventListener('resize', schedulePosition);
+            document.addEventListener('scroll', schedulePosition, { capture: true, passive: true });
         }
 
         let pendingForm = null;
@@ -256,7 +275,13 @@
             }
             if (event.target.closest('[data-close-dialog]')) event.target.closest('dialog')?.close();
             const opener = event.target.closest('[data-open-dialog]');
-            if (opener) document.getElementById(opener.dataset.openDialog)?.showModal();
+            if (opener) {
+                const dialog = document.getElementById(opener.dataset.openDialog);
+                if (dialog) {
+                    dialog.showModal();
+                    initializeUploads(dialog);
+                }
+            }
             const repeatButton = event.target.closest('[data-add-repeat], [data-remove-repeat]');
             if (repeatButton) {
                 const field = repeatButton.closest('[data-repeat]');
@@ -336,9 +361,15 @@
             form.dataset.submitting = '';
             form.setAttribute('aria-busy', 'true');
             const button = event.submitter ?? form.querySelector('button[type="submit"]');
-            if (button && !button.disabled) {
-                button.dataset.submitting = '';
+            if (button && !button.disabled && !button.name) {
+                button.dataset.pendingSubmit = '';
                 button.disabled = true;
+                // Keep the label visible for fast responses.
+                window.setTimeout(() => {
+                    if (button.isConnected && button.disabled && form.hasAttribute('data-submitting')) {
+                        button.dataset.submitting = '';
+                    }
+                }, 220);
             }
             submitStatus.textContent = form.method === 'get' ? 'Memuat hasil…' : 'Memproses…';
         });
@@ -354,24 +385,45 @@
         });
 
         // Toast notifications: auto-dismiss after a few seconds.
-        document.querySelectorAll('[data-toast]').forEach((toast) => {
-            const close = () => {
-                if (toast.classList.contains('is-leaving')) return;
-                toast.classList.add('is-leaving');
-                setTimeout(() => toast.remove(), 300);
-            };
-            toast.querySelector('[data-toast-close]')?.addEventListener('click', close);
-            setTimeout(close, 4500);
+        document.addEventListener('click', event => {
+            const close = event.target.closest('[data-toast-close]');
+            if (!close) return;
+            close.closest('[data-toast]')?.remove();
+            document.getElementById('main-content')?.focus({ preventScroll: true });
         });
     });
 
+    let destination;
+    function clearDestination() {
+        if (destination) destination.removeAttribute('data-navigating');
+        destination = null;
+    }
+    window.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('.admin-nav a, .account-menu a, .settings-groups a, .page-heading a, .tabs a');
+        if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin || link.hash) return;
+        clearDestination();
+        destination = link;
+        link.dataset.navigating = '';
+        window.setTimeout(() => {
+            if (destination === link) clearDestination();
+        }, 8000);
+    });
+    window.addEventListener('pageshow', clearDestination);
     window.addEventListener('pagehide', () => {
+        clearDestination();
         document.querySelector('[data-student-access]')?.remove();
     });
 
     window.addEventListener('pageshow', () => {
         document.querySelectorAll('[data-submitting]').forEach((element) => {
             if (element instanceof HTMLButtonElement) element.disabled = false;
+            if (element instanceof HTMLFormElement) {
+                element.querySelectorAll('[data-pending-submit]').forEach(button => {
+                    button.disabled = false;
+                    delete button.dataset.pendingSubmit;
+                });
+            }
             element.removeAttribute('aria-busy');
             delete element.dataset.submitting;
         });

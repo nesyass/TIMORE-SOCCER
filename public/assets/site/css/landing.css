@@ -1,0 +1,213 @@
+#beranda { background:rgb(var(--site-card)); scroll-margin-top:80px; }
+.match-hero { position:relative; isolation:isolate; overflow:hidden; }
+.match-photo {
+    position:absolute; inset:0 0 0 48%; background:#102738; overflow:hidden;
+    clip-path:polygon(13% 0,100% 0,100% 100%,0 100%);
+}
+.match-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:55% center; }
+.match-photo::before {
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(120deg,#0d2738,#12645a);
+}
+.match-photo::after { z-index:1; }
+.match-photo::after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(105deg,transparent 75%,#06132750),linear-gradient(to top,#05152152,transparent 30%);
+}
+.match-hero::before {
+    content:""; position:absolute; inset:0 0 0 48%; background:#f6b926;
+    clip-path:polygon(10% 0,14% 0,1% 100%,0 100%);
+}
+.match-copy {
+    width:min(49%,640px); margin-left:max(4vw,calc(50vw - 608px)); padding:clamp(52px,6vw,100px) 4vw clamp(52px,6vw,100px) 0;
+    min-height:510px; display:flex; flex-direction:column; justify-content:center;
+}
+.match-kicker,.match-links,.match-stats a,.match-heading,.match-heading a { display:flex; align-items:center; gap:10px; }
+.match-kicker { font-size:12px; text-transform:uppercase; letter-spacing:.14em; font-weight:750; color:var(--site-accent-text); }
+.match-copy h1,.match-heading h2,.match-stats strong {
+    font-family:"Barlow Condensed",Impact,sans-serif; font-weight:800; line-height:1; text-transform:uppercase; color:var(--site-text);
+}
+.match-copy h1 { margin:20px 0; font-size:clamp(40px,4.6vw,72px); text-wrap:balance; overflow-wrap:anywhere; }
+.match-copy p { max-width:54ch; font-size:clamp(15px,1.15vw,17px); line-height:1.7; color:rgb(var(--site-text-secondary)); white-space:pre-line; overflow-wrap:anywhere; }
+.match-links { margin-top:28px; gap:24px; flex-wrap:wrap; }
+.match-links a,.match-heading a { font-size:14px; font-weight:700; min-height:44px; }
+.match-links a:last-child { display:flex; align-items:center; gap:8px; }
+.match-links a:first-child { padding:12px 22px; }
+.match-stats { display:grid; grid-template-columns:repeat(3,1fr); max-width:1280px; margin:auto; padding:24px 0; }
+.match-stats a { justify-content:center; color:rgb(var(--site-muted)); font-size:14px; font-weight:600; }
+.match-stats a+a { border-left:1px solid rgb(var(--site-border)); }
+.match-stats strong { font-size:38px; }
+.match-heading { justify-content:space-between; margin-bottom:24px; }
+.match-heading h2 { display:flex; align-items:center; gap:16px; font-size:clamp(30px,3vw,46px); }
+.match-heading h2::before { content:""; width:7px; height:.8em; transform:skew(-14deg); background:#f6b926; box-shadow:5px 0 #f6b92650; flex:none; }
+.match-heading a { flex:none; color:var(--site-accent-text); }
+.match-heading a span { font-size:20px; }
+#turnamen,#prestasi-ssb { background:rgb(var(--site-surface)); }
+.training-grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); }
+.training-grid > :only-child { grid-column:1/-1; }
+.training-slot { position:relative; overflow:hidden; }
+.training-slot::after { content:""; position:absolute; right:-54px; top:50%; width:100px; height:100px; transform:translateY(-50%); border:2px solid rgb(var(--site-border)/.55); border-radius:50%; pointer-events:none; }
+.training-slot img { aspect-ratio:1; }
+#turnamen .cup-ticket { border-radius:18px; }
+.cup-ticket > div:first-child { border-bottom:4px solid #f6b926; }
+.cup-ticket > div:last-child > a { margin-top:20px; }
+#profil-pelatih .coach-profile { border:0; border-radius:0; background:none; padding:16px 0; border-top:1px solid rgb(var(--site-border)); }
+.coach-profile > img { border-radius:16px 16px 16px 2px; box-shadow:-4px 4px #f6b926; margin-left:4px; }
+#prestasi-ssb .award-story { border-radius:18px; }
+.award-story:only-child { grid-column:1/-1; }
+@media(min-width:768px) {
+    #prestasi-ssb .award-story:only-child { display:grid; grid-template-columns:1fr 1fr; align-items:center; }
+    .award-story:only-child > div:first-child { height:clamp(260px,28vw,380px); }
+    .award-story:only-child > div:last-child { padding:3vw; }
+    .award-story:only-child h3 { font-size:clamp(23px,2.3vw,36px); line-height:1.18; }
+}
+@media(max-width:767px) {
+    .match-hero { display:flex; flex-direction:column; }
+    .match-photo { position:relative; inset:auto; height:clamp(210px,58vw,350px); clip-path:polygon(0 0,100% 0,100% 90%,0 100%); }
+    .match-hero::before { inset:0 0 auto; height:clamp(210px,58vw,350px); clip-path:polygon(0 98%,100% 88%,100% 94%,0 100%); }
+    .match-copy { width:auto; min-height:0; margin:0; padding:22px 20px 32px; }
+    .match-copy h1 { font-size:clamp(34px,9vw,48px); margin:14px 0; }
+    .match-links { gap:14px; margin-top:20px; }
+    .match-links a:first-child { padding-inline:14px; }
+    .match-stats { padding:18px 0; border-top:1px solid rgb(var(--site-border)); }
+    .match-stats a { flex-direction:column; gap:5px; font-size:12px; }
+    .match-stats strong { font-size:28px; }
+    .match-heading a { font-size:12px; gap:4px; }
+    .match-heading h2 { font-size:27px; gap:12px; }
+    .training-slot > div { flex-wrap:wrap; }
+    .training-slot > div > div { flex:1 1 160px; min-width:0; overflow-wrap:anywhere; }
+}
+@media(prefers-reduced-motion:no-preference) {
+    @keyframes match-in {
+        from { opacity: .7; transform: translateY(9px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes photo-in { from { opacity: .8; transform: scale(1.025); } }
+    .match-photo img { animation: photo-in .56s cubic-bezier(.22,.68,.28,1); }
+    .match-copy { animation: match-in .32s ease-out; }
+    .match-enter { animation: match-in .32s cubic-bezier(.2,.7,.24,1); }
+    .match-heading span,.match-kicker svg,.cup-ticket img,.award-story img,.match-stats strong,.match-links span { transition:transform .4s ease; }
+    .match-heading a:hover span,.match-links a:hover span { transform:translateX(4px); }
+    .match-copy:hover .match-kicker svg { transform:rotate(60deg); }
+    .cup-ticket:hover img,.award-story:hover img { transform:scale(1.045); }
+    .match-stats a:hover strong { transform:translateY(-3px); color:var(--site-accent-text); }
+    .training-slot,.cup-ticket,.coach-profile,.award-story { transition:transform .25s ease,box-shadow .25s ease; }
+    @media(hover:hover) {
+        .training-slot:hover,.cup-ticket:hover,.coach-profile:hover,.award-story:hover { transform:translateY(-3px); }
+        .cup-ticket:hover,.award-story:hover { box-shadow:0 14px 30px #08142719; }
+    }
+}
+@media(prefers-reduced-motion:reduce) { html.scroll-smooth { scroll-behavior:auto; } }
+/* Public collections */
+.academy .match-heading { flex-wrap:wrap; gap:12px; }
+.match-heading h1 { font:800 clamp(32px,5vw,60px)/1 var(--display); text-transform:uppercase; }
+.academy .match-heading .site-button,.academy .match-links a:last-child {
+    font:650 14px/1.2 Timore,sans-serif; padding:12px 17px; color:var(--site-text);
+    border:1px solid var(--line); background:var(--paper); border-radius:12px;
+}
+.academy .match-heading .site-button:is(:hover,:focus-visible),
+.academy .match-links a:last-child:is(:hover,:focus-visible) {
+    color:var(--ink); background:var(--gold); border-color:var(--gold);
+}
+.academy .training-grid { gap:18px; }
+.academy .training-grid .training-slot {
+    display:grid; grid-template-columns: minmax(112px,26%) minmax(0,1fr); padding:0; gap:0;
+    border:1px solid var(--line); border-radius:16px; align-items:stretch;
+}
+.academy .training-slot::after { display:none; }
+.session-strip {
+    display:flex; flex-direction:column; justify-content:center; gap:6px; padding:18px;
+    color:white; background:radial-gradient(circle at 100% 50%,transparent 37px,#ffffff20 38px 39px,transparent 40px),
+        linear-gradient(145deg,#104f52,#092039);
+    border-right:3px solid var(--gold); overflow-wrap:anywhere;
+}
+.session-strip strong { font:800 29px/1 var(--display); text-transform:uppercase; color:var(--gold); }
+.session-strip span { font-size:13px; font-weight:650; }
+.session-content { display:grid; grid-template-columns:minmax(0,1fr) 30%; align-items:stretch; gap:0; overflow-wrap:anywhere; }
+.session-content > div { grid-area:1/1; align-self:center; padding:18px 0 18px 18px; }
+.academy .session-content img {
+    grid-area:1/2; width:calc(100% - 24px); height:104px; align-self:center; justify-self:center; object-fit:cover; border-radius:12px;
+    outline:1px solid rgb(var(--site-border)/.55); outline-offset:-1px;
+}
+.session-content p { flex-wrap:wrap; }
+.session-meta { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; color:var(--sub); }
+.session-meta > span { min-width:0; }
+.collection { display:grid; gap:24px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.collection > :only-child { grid-column:1/-1; }
+.collection > * { min-width:0; overflow-wrap:anywhere; }
+.collection .cup-ticket { border-radius:18px; }
+.tournaments-grid .cup-ticket > div:first-child { height:clamp(200px,19vw,300px); }
+.collection .cup-ticket h3 { font:800 clamp(24px,2.2vw,34px)/1.1 var(--display); }
+.collection .cup-ticket p,.collection .award-story p { font-size:14px; line-height:1.6; }
+.collection .cup-ticket > div:last-child > a { min-height:44px; }
+.academy :is(#profil-pelatih,.coaches-grid) .coach-profile {
+    padding:0; gap:0; background:var(--paper); border:1px solid var(--line); border-radius:18px;
+    overflow:hidden; display:grid; grid-template-columns: minmax(125px,36%) minmax(0,1fr); align-items:stretch;
+}
+.academy .coaches-grid .coach-profile > img {
+    margin:0; width:100%; height:100%; min-height:230px; border:none; border-radius:0;
+    clip-path:polygon(0 0,100% 0,100% 88%,75% 100%,0 100%); box-shadow:none;
+}
+.coach-profile > div { padding:22px; }
+.collection .coach-profile h3 { font-size:clamp(24px,2.2vw,32px); line-height:1.05; }
+.collection .coach-profile li { font-size:13px; line-height:1.5; }
+.achievements-grid .award-story {
+    border:0; border-radius:18px; background:linear-gradient(115deg,#091a33,#10504c);
+    --site-text:#fff; --site-muted:213 226 230; --site-text-secondary:235 244 246;
+    --site-input:38 74 87; --site-accent-text:#ffd066;
+}
+.collection .award-story h3 { font:800 clamp(28px,3.2vw,48px)/1.05 var(--display); text-transform:uppercase; }
+.collection .award-story > div:first-child { height:260px; }
+.collection .award-story > div:last-child { padding:26px; }
+@media(min-width:800px) {
+    .collection:not(.coaches-grid) > article:first-child {
+        grid-column:1/-1; display:grid; grid-template-columns:55% minmax(0,1fr); align-items:stretch;
+    }
+    .collection:not(.coaches-grid) > article:first-child > div:first-child {
+        height:auto; min-height:340px; clip-path:polygon(0 0,100% 0,94% 100%,0 100%);
+    }
+    .collection:not(.coaches-grid) > article:first-child > div:first-child img { position:absolute; inset:0; }
+    .collection:not(.coaches-grid) > article:first-child > div:last-child { align-self:center; padding:32px; }
+    .collection:not(.coaches-grid) > article:last-child:nth-child(even) { grid-column:1/-1; display:grid; grid-template-columns:42% minmax(0,1fr); align-items:center; }
+    .collection:not(.coaches-grid) > article:last-child:nth-child(even) > div:first-child { height:100%; min-height:260px; }
+}
+@media(min-width:1050px) {
+    .coaches-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .academy :is(#profil-pelatih,.coaches-grid) .coach-profile { display:flex; flex-direction:column; }
+    .academy .coaches-grid .coach-profile > img { height:clamp(230px,23vw,320px); clip-path:polygon(0 0,100% 0,100% 93%,0 100%); }
+    .coaches-grid > :only-child { grid-column:auto; }
+}
+@media(max-width:799px) {
+    .collection { grid-template-columns:minmax(0,1fr); gap:16px; }
+    .collection > :only-child { grid-column:1/-1; }
+    .academy .match-heading .site-button { padding:10px 12px; font-size:13px; }
+    .coach-profile > div { padding:16px; }
+    .academy #prestasi-ssb .award-story:only-child { display:flex; }
+}
+@media(max-width:550px) {
+    .academy .training-grid .training-slot { grid-template-columns:minmax(0,1fr); }
+    .session-strip { flex-direction:row; align-items:center; justify-content:space-between; padding:12px 16px; border:0; border-left:4px solid var(--gold); }
+    .session-strip strong { font-size:23px; }
+    .session-content { grid-template-columns:minmax(0,1fr) 28%; gap:6px; }
+    .session-content > div { padding:14px 0 14px 14px; }
+
+    .academy :is(#profil-pelatih,.coaches-grid) .coach-profile { grid-template-columns:32% minmax(0,1fr); }
+    .academy .coaches-grid .coach-profile > img { min-height:0; height:180px; }
+    .collection .award-story > div:first-child { height:205px; }
+    .collection .award-story > div:last-child { padding:20px; }
+}
+
+.collection-pages { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px; margin:32px auto 0; font-size:14px; }
+.collection-pages a { min-height:44px; }
+.collection > :only-child { grid-column:1/-1; }
+@media(min-width:800px) {
+    .collection:not(.coaches-grid) > article:last-child:nth-child(even) > div:first-child img { position:absolute; inset:0; }
+}
+
+@media(max-width:550px) {
+    .academy .session-content img { width:calc(100% - 16px); height:auto; aspect-ratio:4/5; }
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) {
+    .session-content img { transition:transform .35s ease; }
+    .training-slot:hover .session-content img { transform:scale(1.035); }
+}

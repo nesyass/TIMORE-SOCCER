@@ -46,15 +46,15 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
     public function updateState(Request $request, int $id)
     {
         // Publikasi, status kegiatan, dan rentang tanggal menentukan akses pendaftaran.
-        $action = $request->validate(['action' => ['required', Rule::in(['publish', 'draft'])]])['action'];
+        $action = $request->validate(['action' => ['required', Rule::in(['publish', 'archive'])]])['action'];
         DB::transaction(function () use ($id, $action) {
             $tournament = AdminRecord::where('section', 'tournaments')->lockForUpdate()->findOrFail($id);
-            $tournament->status = $action === 'publish' ? 'published' : 'draft';
+            $tournament->status = $action === 'publish' ? 'published' : 'archived';
             $tournament->save();
         });
         return back()->with('success', match ($action) {
             'publish' => 'Turnamen diterbitkan.',
-            'draft' => 'Turnamen disimpan sebagai draf dan pendaftaran ditutup.',
+            'archive' => 'Turnamen diarsipkan dan pendaftaran ditutup.',
         });
     }
 

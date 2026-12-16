@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -12,67 +12,38 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     @include('partials.site-theme')
+    <link rel="stylesheet" href="{{ asset('assets/site/css/academy.css').'?v='.filemtime(public_path('assets/site/css/academy.css')) }}">
+    <link rel="stylesheet" href="{{ asset('assets/site/css/feedback.css').'?v='.filemtime(public_path('assets/site/css/feedback.css')) }}">
 </head>
-<body class="bg-dark-bg text-white font-sans antialiased min-h-screen flex flex-col justify-between relative overflow-x-hidden selection:bg-gold selection:text-black">
-
-    <!-- Ambient Background Glow -->
-    <div class="pointer-events-none fixed inset-0 flex items-center justify-center">
-        <div class="w-[600px] h-[600px] bg-slate-800/20 rounded-full blur-[130px]"></div>
-    </div>
+<body class="academy academy-login bg-dark-bg text-white font-sans antialiased min-h-screen flex flex-col justify-between relative overflow-x-hidden selection:bg-gold selection:text-black">
 
     <!-- Header Logo (Top Left) -->
-    <header class="relative z-10 w-full px-4 sm:px-10 pt-5 sm:pt-8 flex items-center justify-between gap-3">
-        <a href="{{ route('home') }}" class="inline-flex items-center gap-3 group min-w-0">
-            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shrink-0 overflow-hidden">
-                <img
-                    src="{{ asset('assets/admin/images/timore-crest.png') }}"
-                    alt="Logo Timore Soccer School"
-                    class="w-full h-full object-contain"
-                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                >
-                <div class="hidden w-full h-full rounded-lg bg-neutral-900 border border-gold items-center justify-center text-gold font-display font-extrabold text-sm tracking-tight">
-                    TSS
-                </div>
-            </div>
-
-            <div class="leading-tight min-w-0">
-                <h1 class="font-display font-extrabold text-lg sm:text-[22px] tracking-wide text-white uppercase truncate">
-                    TIMORE SOCCER SCHOOL
-                </h1>
-                <p class="hidden sm:block text-[10px] sm:text-[11px] font-semibold tracking-[0.12em] text-gold uppercase truncate">
-                    PUSAT PEMBINAAN SEPAKBOLA UNGGUL
-                </p>
-            </div>
-        </a>
-
-        @include('partials.site-theme-toggle')
-    </header>
+    @include('partials.public-navbar')
 
     <!-- Main Login Card -->
     <main class="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
-        <div class="w-full max-w-[440px] bg-dark-card border border-dark-border/80 rounded-2xl px-7 py-9 sm:px-10 sm:py-11 shadow-[0_20px_50px_rgba(0,0,0,0.65)]">
-
-            <div class="text-center mb-8">
-                <h2 class="font-display font-extrabold text-3xl sm:text-[34px] tracking-wide text-white uppercase mb-2">
-                    SELAMAT DATANG!
-                </h2>
-                <p class="text-xs sm:text-[13px] text-gray-400 leading-relaxed max-w-[290px] mx-auto">
-                    Masuk ke Portal Siswa Timore Soccer School untuk mengakses jadwal latihan dan data keanggotaan.
-                </p>
+        <div class="access-sheet">
+            <div class="access-art" aria-hidden="true">
+                <img src="{{ asset('assets/site/pitch.svg') }}" width="480" height="320" alt="">
+                <strong>Timore<br>Soccer School</strong>
             </div>
-
+            <div class="access-panel">
+            <div class="access-title">
+                <h1>Selamat datang</h1>
+                <p>Masuk dengan akun Timore Soccer School.</p>
+            </div>
             @if ($errors->any())
-                <div class="mb-5 rounded-lg bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-400">
+                <div role="alert" class="notice notice-error mb-5 rounded-lg bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-400">
                     {{ $errors->first() }}
                 </div>
             @endif
 
-            <form action="{{ route('login.submit') }}" method="POST" class="space-y-5">
+            <form id="login-form" action="{{ route('login.submit', [], false) }}" method="POST" class="space-y-5">
                 @csrf
 
                 <div>
                     <label for="login" class="block text-[11px] font-semibold tracking-wider text-gray-300 uppercase mb-2">
-                        USERNAME
+                        Username atau email
                     </label>
                     <div class="relative flex items-center">
                         <span class="absolute left-3.5 text-gray-400 pointer-events-none">
@@ -86,7 +57,7 @@
                             id="login"
                             name="login"
                             value="{{ old('login') }}"
-                            placeholder="Masukkan username"
+                            placeholder="Username atau email"
                             required
                             autofocus
                             autocomplete="username"
@@ -100,7 +71,7 @@
 
                 <div>
                     <label for="password" class="block text-[11px] font-semibold tracking-wider text-gray-300 uppercase mb-2">
-                        PASSWORD
+                        Kata sandi
                     </label>
                     <div class="relative flex items-center">
                         <span class="absolute left-3.5 text-gray-400 pointer-events-none">
@@ -113,7 +84,7 @@
                             type="password"
                             id="password"
                             name="password"
-                            placeholder="Masukkan password"
+                            placeholder="Masukkan kata sandi"
                             required
                             autocomplete="current-password"
                             class="w-full bg-dark-input border border-dark-border rounded-lg pl-11 pr-14 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold transition duration-200"
@@ -145,14 +116,11 @@
                         type="submit"
                         class="site-button site-button--primary w-full"
                     >
-                        <span>MASUK</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                            <polyline points="12 5 19 12 12 19"></polyline>
-                        </svg>
+                        Masuk
                     </button>
                 </div>
             </form>
+            </div>
 
         </div>
     </main>
@@ -160,6 +128,52 @@
     <div class="h-6"></div>
 
     <script>
+        // A restored login tab can still contain the token from before a password change.
+        const loginForm = document.getElementById('login-form');
+        const loginButton = loginForm.querySelector('button[type="submit"]');
+        window.addEventListener('pageshow', () => {
+            loginButton.disabled = false;
+            if (loginForm.hasAttribute('aria-busy')) {
+                loginForm.removeAttribute('aria-busy');
+                loginForm.elements.password.value = '';
+            }
+        });
+        loginForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (loginButton.disabled) return;
+            loginButton.disabled = true;
+            loginForm.setAttribute('aria-busy', 'true');
+            try {
+                const response = await fetch(loginForm.action, {
+                    headers: { Accept: 'application/json' },
+                    mode: 'same-origin',
+                    cache: 'no-store',
+                    redirect: 'manual',
+                    signal: window.AbortSignal?.timeout?.(10000),
+                });
+                if (response.type === 'opaqueredirect') {
+                    window.location.replace(loginForm.action);
+                    return;
+                }
+                if (!response.ok) throw new Error();
+                const { token } = await response.json();
+                if (!token) throw new Error();
+                loginForm.elements._token.value = token;
+                loginForm.submit();
+            } catch {
+                loginButton.disabled = false;
+                loginForm.removeAttribute('aria-busy');
+                let alert = loginForm.parentElement.querySelector('[role="alert"]');
+                if (!alert) {
+                    alert = document.createElement('div');
+                    alert.className = 'notice notice-error mb-5';
+                    alert.setAttribute('role', 'alert');
+                    loginForm.before(alert);
+                }
+                alert.textContent = 'Sesi belum bisa diperbarui. Periksa koneksi lalu coba masuk lagi.';
+            }
+        });
+
         document.addEventListener('DOMContentLoaded', function () {
             const toggleBtn = document.getElementById('togglePassword');
             const passwordInput = document.getElementById('password');

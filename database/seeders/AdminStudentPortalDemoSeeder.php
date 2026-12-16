@@ -38,7 +38,7 @@ class AdminStudentPortalDemoSeeder extends Seeder
         AdminRecord::firstOrCreate(
             ['section' => 'dues', 'student_id' => $student->id, 'billing_month' => '2026-11-01'],
             [
-                'title' => $student->title.' · iuran November',
+                'title' => $student->title.' · SPP November',
                 'status' => 'unpaid',
                 'amount' => 150000,
                 'date' => '2026-11-01',

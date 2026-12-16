@@ -1,0 +1,590 @@
+@font-face {
+    font-family:Timore;
+    src:url("../../admin/fonts/dm-sans.woff2") format("woff2");
+    font-weight:100 1000;
+    font-display:swap;
+}
+body.academy {
+    --ink:#071a2c;
+    --gold:#ffc53c;
+    --paper:rgb(var(--site-card));
+    --line:rgb(var(--site-border));
+    --sub:rgb(var(--site-muted));
+    --display:"Barlow Condensed",Timore,sans-serif;
+    --site-bg:8 19 32;
+    --site-card:16 33 51;
+    --site-surface:11 26 42;
+    --site-input:11 25 40;
+    --site-border:49 68 87;
+    font-family:Timore,Inter,sans-serif;
+    background-color:rgb(var(--site-bg));
+    color:var(--site-text);
+}
+html[data-theme=light] body.academy {
+    --site-bg:246 248 250;
+    --site-card:255 255 255;
+    --site-surface:236 242 244;
+    --site-input:251 252 253;
+    --site-border:208 218 226;
+}
+.academy :is(.font-display,h1,h2) { font-family:var(--display); }
+.academy header { box-shadow:0 6px 32px #021c3010; }
+.academy :is(a,button):focus-visible { outline:3px solid var(--site-accent-text); outline-offset:4px; }
+body.academy {
+    --glass-tint: 15 35 56;
+    --glass-line: rgb(195 226 255 / .16);
+    --glass-shine: rgb(220 241 255 / .07);
+    --glass-shadow: 0 12px 36px #010d1b26;
+    --glass-depth: .72;
+    --portal-glow: radial-gradient(ellipse at 12% 40%, #13667585, transparent 47%),
+        radial-gradient(ellipse at 85% 100%, #224975ab, transparent 54%),
+        radial-gradient(ellipse at 92% 0%, #7c593646, transparent 40%);
+    --site-muted: 177 197 214;
+    --site-text: #f4f9ff;
+    --site-text-secondary: 208 223 239;
+    --site-accent-text: #ffd16b;
+    --surface-edge: #b6dcff29;
+    --field-accent: #73e3cd;
+    --button-face: #18354d;
+    --button-edge: #86b6d45c;
+    --button-hover: #24536a;
+    --panel-shadow: 0 8px 24px #020c1c29;
+    --feature-bg: linear-gradient(118deg,#0c253e 15%,#123651 58%,#0f5558);
+    isolation: isolate;
+}
+html[data-theme=light] body.academy {
+    --glass-tint: 255 255 255;
+    --glass-line: rgb(255 255 255 / .85);
+    --glass-shine: rgb(255 255 255 / .48);
+    --glass-shadow: 0 10px 30px #1537550e, 0 1px 4px #163f5710;
+    --glass-depth: .59;
+    --portal-glow: radial-gradient(ellipse at 5% 48%, #9adcd982, transparent 50%),
+        radial-gradient(ellipse at 85% 100%, #b1cef6a6, transparent 53%),
+        radial-gradient(ellipse at 90% 5%, #ffe2a4a1, transparent 37%);
+    --site-bg: 235 242 249;
+    --site-muted: 68 91 107;
+    --site-text: #102941;
+    --site-text-secondary: 48 72 94;
+    --site-accent-text: #845000;
+    --surface-edge: #ffffffed;
+    --field-accent: #076961;
+    --button-face: #ffffffd9;
+    --button-edge: #25496a42;
+    --button-hover: #e1f6f2;
+    --panel-shadow: 0 6px 24px #12365a0d, 0 1px 3px #19355014;
+    --feature-bg: linear-gradient(118deg,#0b2139 15%,#163e58 60%,#0b5054);
+}
+.academy::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--portal-glow);
+}
+.academy-home :is(#turnamen,#prestasi-ssb) {
+    background: linear-gradient(140deg, #159e9210, transparent 55%, #fdb62b0c), rgb(var(--site-surface) / .32);
+    border-block: 1px solid rgb(var(--site-border) / .55);
+}
+.academy-home #beranda {
+    background: linear-gradient(105deg,rgb(var(--site-card) / .54),transparent 65%);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .academy :is(.public-bar,.school-footer,#mobileMenu) { --glass-depth: .86; }
+    .academy :is(.public-bar,.school-footer,#mobileMenu,.access-sheet,.join-panel,#daftar-tim,.competition-story),
+    .academy :is(#jadwal-latihan,#turnamen,#profil-pelatih,.academy-list main) :is(.training-slot,.cup-ticket,.coach-profile) {
+        background: linear-gradient(135deg,var(--glass-shine),transparent 62%),
+                    rgb(var(--glass-tint) / var(--glass-depth));
+        border-color: var(--glass-line);
+        box-shadow: inset 0 1px 0 var(--glass-shine),var(--glass-shadow);
+    }
+    .academy :is(.access-sheet,.join-panel,#daftar-tim,.competition-story) {
+        --glass-depth: .8;
+    }
+    .academy .public-bar {
+        -webkit-backdrop-filter: blur(10px) saturate(125%);
+        backdrop-filter: blur(10px) saturate(125%);
+    }
+    .academy :is(#prestasi-ssb,.achievements-grid) .award-story {
+        background: radial-gradient(circle at 105% 102%,transparent 80px,#ffffff0d 81px 82px,transparent 83px),var(--feature-bg);
+        box-shadow: inset 0 1px 0 #ffffff42,var(--glass-shadow);
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .academy::before { display: none; }
+    .academy :is(.public-bar,.school-footer,#mobileMenu,.access-sheet,.join-panel,#daftar-tim,.competition-story),
+    .academy :is(#jadwal-latihan,#turnamen,#profil-pelatih,.academy-list main) :is(.training-slot,.cup-ticket,.coach-profile) {
+        background: var(--paper);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+.academy .match-copy { position:relative; }
+.pitch-lines {
+    position:absolute; inset:0; z-index:-1; opacity:.075; pointer-events:none;
+    background:radial-gradient(circle at 3% 90%,transparent 134px,currentColor 135px 137px,transparent 138px),
+        linear-gradient(90deg,transparent 2.9%,currentColor 3%,transparent 3.12%),
+        linear-gradient(transparent 89.8%,currentColor 90%,transparent 90.25%);
+}
+.academy .match-photo { background:#0b3c46 url(../pitch.svg) center / cover; }
+.academy .match-photo::before { content:none; }
+.match-photo img[hidden] { display:none; }
+.academy .match-copy h1 { letter-spacing:-.018em; line-height:1.015; }
+.academy .match-kicker { font-weight:800; }
+.academy .match-stats {
+    max-width:none; background:linear-gradient(112deg,#07192f 15%,#113448 62%,#10514e);
+    padding:22px max(12px,calc((100% - 1220px)/2));
+}
+.academy .match-stats a { color:#f0f6fa; letter-spacing:.015em; min-height:44px; }
+.academy .match-stats a+a { border-color:#ffffff33; }
+.academy .match-stats strong { color:var(--gold); font-size:42px; }
+.academy .cup-ticket > div:first-child { clip-path:polygon(0 0,100% 0,100% 92%,0 100%); border:0; }
+
+.academy .cup-ticket > div:last-child > div { border-bottom:1px dashed var(--line); padding-bottom:18px; }
+.academy .coach-profile > img { box-shadow:-4px 4px var(--gold),0 12px 24px #02192719; }
+.academy .award-story h3 { text-wrap:balance; }
+.academy-home :is(.training-slot,.cup-ticket,.award-story,.coach-profile) { min-width:0; overflow-wrap:anywhere; }
+.academy-login,.academy-join main {
+    background-image:radial-gradient(ellipse at 0 10%,#159e9221,transparent 50%),radial-gradient(ellipse at 100% 90%,#f5ae2421,transparent 50%);
+}
+
+.access-sheet,.join-panel,.join-intro {
+    border-radius:24px; background:var(--paper); border:1px solid var(--line);
+    box-shadow:0 24px 70px #00172e12; min-width:0;
+}
+.access-sheet { display:grid; grid-template-columns:46% 54%; width:min(100%,920px); overflow:hidden; }
+.access-art,.join-intro {
+    color:#fff; background:linear-gradient(145deg,#0b263e,#105554 55%,#071b32);
+    position:relative; overflow:hidden;
+}
+.access-art { display:flex; flex-direction:column; justify-content:center; gap:22px; padding-bottom:44px; }
+.access-art strong {
+    font:800 clamp(40px,4vw,56px)/.95 var(--display); padding-left:11%; text-transform:uppercase;
+    border-left:7px solid var(--gold);
+}
+.access-art img,.join-intro img { width:100%; display:block; height:auto; }
+.access-panel { min-width:0; padding:clamp(32px,5vw,64px); align-self:center; }
+.access-title { margin-bottom:28px; }
+.access-title h1,.join-intro h1 { font:800 clamp(36px,4vw,48px)/1.05 var(--display); text-transform:uppercase; text-wrap:balance; }
+.access-title p { margin-top:10px; color:var(--sub); font-size:15px; }
+.academy form :is(input,textarea,select) {
+    min-width:0; min-height:48px; border-radius:10px; font-size:16px;
+    border:1px solid var(--line); background:rgb(var(--site-input)); color:var(--site-text);
+    transition:border-color .18s,box-shadow .18s;
+}
+.academy form :is(input,textarea,select):focus {
+    outline:0; border-color:var(--site-accent-text); box-shadow:0 0 0 3px #f6b92633;
+}
+.academy form :is(input,textarea,select)[aria-invalid=true] { border-color:#da5252; }
+.academy form label { font-size:13px; font-weight:650; text-transform:none; letter-spacing:.005em; color:var(--site-text); }
+.academy form button[type=submit] { min-height:50px; font-size:16px; }
+#daftar-online { padding-block:clamp(22px,4vw,60px); }
+.join-wrap { max-width:1140px; margin:auto; }
+.join-layout { display:grid; grid-template-columns:minmax(280px,1fr) minmax(0,2fr); gap:32px; align-items:start; }
+.join-intro { position:sticky; top:104px; }
+.join-intro img { max-height:220px; object-fit:cover; }
+.join-intro > div { padding:26px; }
+.join-intro p { color:#e2eff2; font-size:15px; line-height:1.55; margin-top:18px; }
+.join-intro .join-guidance { color:var(--gold); font-weight:700; margin-top:10px; }
+.join-panel { padding:clamp(20px,3vw,40px); }
+#registrationForm { counter-reset:group; }
+#registrationForm :is(h2,legend) { font:750 20px/1.3 Timore,sans-serif; padding-right:12px; }
+#registrationForm :is(h2,legend)::before {
+    counter-increment:group; content:counter(group,decimal-leading-zero); display:inline-block;
+    margin-right:10px; color:var(--site-accent-text); font-weight:800; font-size:15px; vertical-align:2px;
+}
+#registrationForm fieldset { min-width:0; margin-top:32px; padding-top:20px; }
+#registrationForm div { min-width:0; }
+#registrationForm label { font-size:12px; }
+#registrationForm input[type=file] { border-style:dashed; padding:8px; max-width:100%; font-size:14px; }
+#registrationForm input::file-selector-button {
+    border:0; border-radius:6px; padding:8px 12px; margin-right:10px; cursor:pointer;
+    color:var(--site-text); background:rgb(var(--site-border)/.6); font-weight:650;
+}
+#registrationForm input::file-selector-button:hover { background:var(--gold); color:var(--ink); }
+#registrationForm :is(small,p) { line-height:1.55; font-size:13px; }
+@media(max-width:900px),(max-height:690px) {
+    .join-intro { position:relative; top:auto; }
+}
+@media(max-width:900px) {
+    .join-layout { grid-template-columns:minmax(0,1fr); gap:16px; }
+    .join-intro img { position:absolute; right:-60px; top:-15px; width:260px; opacity:.16; }
+    .join-intro > div { position:relative; padding:22px; }
+    .join-intro p { font-size:14px; margin-top:9px; }
+}
+@media(max-width:767px) {
+    .academy .match-stats strong { font-size:30px; }
+    .academy .match-stats a { font-size:12px; }
+    .access-sheet { grid-template-columns:1fr; max-width:450px; }
+    .access-art { height:120px; padding:0; }
+    .access-art img { height:100%; object-fit:cover; }
+    .access-art strong { display:none; }
+    .access-panel { padding:26px 22px; }
+    .academy-login main { padding-block:22px; }
+    .join-panel { padding:20px 16px; }
+    #registrationForm :is(h2,legend) { font-size:18px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+    @keyframes sheet-in { from { opacity:0; transform:translateY(14px); } }
+    @keyframes tactic-in { from { transform:scale(1.035) rotate(-1deg); } }
+    .access-sheet,.join-panel,.join-intro { animation:sheet-in .32s ease-out; }
+    .access-art img,.join-intro img { animation:tactic-in .42s ease-out; }
+    .academy .site-button { transition:transform .2s,box-shadow .2s,background .2s; }
+    .academy .site-button:hover { transform:translateY(-2px); }
+    .academy .site-button:active { transform:translateY(0); }
+}
+@media(max-width:480px) {
+    .academy form input[type=file] { text-overflow:ellipsis; }
+    .academy .match-links { gap:12px; }
+    .academy .match-links a { font-size:13px; }
+}
+/* Shared public navigation and forms */
+.public-bar #mobileMenu {
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+}
+.public-bar #mobileMenu a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 12px;
+    margin-top: 0;
+    border-radius: 12px;
+}
+.public-bar #mobileMenu a:is([aria-current],:hover,:focus-visible) {
+    background: rgb(255 197 60 / .14);
+    color: var(--site-accent-text);
+}
+.public-bar #mainNav a { padding-block: 12px; }
+.public-bar .nav-indicator { bottom: 3px; }
+.academy .competition-story {
+    padding: clamp(18px,3vw,32px);
+    border-radius: 20px;
+    border: 1px solid var(--glass-line);
+}
+.academy .join-panel { border: 1px solid var(--glass-line); }
+.academy-list .match-heading h1 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: clamp(26px,3vw,46px);
+}
+.academy-list .match-heading h1::before {
+    content: "";
+    width: 7px;
+    height: .8em;
+    background: var(--gold);
+    transform: skew(-14deg);
+    box-shadow: 5px 0 #f6b92650;
+}
+.academy-join .join-intro { box-shadow:inset 0 1px #ffffff40,0 16px 48px #041a3621; }
+.academy-join #registrationForm h2 { margin-top:0; }
+
+.academy .join-school {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    --gold-face: linear-gradient(112deg, #ffde82, #ffc440 54%, #ffb628);
+    letter-spacing: -.01em;
+    text-transform: none;
+    font-weight: 800;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .academy .join-school::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        pointer-events: none;
+        inset: -35% auto -35% 0;
+        width: 55%;
+        background: linear-gradient(90deg, transparent, #fff9, transparent);
+        transform: translateX(-150%) skewX(-22deg);
+        animation: join-gleam 6s ease-in-out infinite;
+    }
+    .academy header .join-school::before { animation-delay: 3s; }
+    @keyframes join-gleam {
+        0%, 8% { transform: translateX(-150%) skewX(-22deg); }
+        28%, 100% { transform: translateX(250%) skewX(-22deg); }
+    }
+}
+@media (max-width: 445px) {
+    .academy .public-bar .site-header-brand-name { display: none; }
+}
+@media (max-width: 480px) {
+    .academy header .join-school { font-size: 13px; padding-inline: 10px; }
+}
+@media (max-width: 359px) {
+    .academy header .join-school { font-size: 12px; padding-inline: 7px; }
+    .academy .public-bar :has(> #mainNav) { padding-inline: 8px; }
+    .academy header div:has(> .join-school) { gap: 4px; }
+}
+
+/* Keep the ball on the seam between the photograph and the hero copy. */
+.academy-home .kickoff {
+    position: absolute;
+    pointer-events: none;
+    width: clamp(68px, 7.6vw, 116px);
+    left: 49%;
+    bottom: 5%;
+    transform: translateX(-31%);
+}
+.kickoff img { display: block; width: 100%; height: auto; }
+.kickoff::before {
+    content: "";
+    position: absolute;
+    inset: auto 7% -5% 7%;
+    height: 18%;
+    background: radial-gradient(ellipse, #00132380, transparent 70%);
+}
+.kickoff-bounce { transform-origin: center bottom; }
+.academy-home .passing-line {
+    flex: 1;
+    min-width: 0;
+    margin-inline: 12px;
+    position: relative;
+    height: 32px;
+    pointer-events: none;
+    background: linear-gradient(90deg, currentColor 45%, transparent 45%) left center / 10px 1px repeat-x;
+    color: rgb(var(--site-muted) / .36);
+}
+.passing-line::before, .passing-line::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    border-radius: 50%;
+}
+.passing-line::before {
+    left: 45%;
+    width: 32px;
+    height: 32px;
+    margin: -16px;
+    border: 1px solid;
+}
+.passing-line::after {
+    left: 45%;
+    width: 22px;
+    height: 22px;
+    margin: -11px;
+    background: url('../football.svg') center / contain no-repeat;
+}
+.academy-home :is(#turnamen,#prestasi-ssb) .passing-line { transform: scaleX(-1); }
+@media (max-width: 767px) {
+    .academy-home .kickoff {
+        width: clamp(48px, 13vw, 76px);
+        inset: clamp(190px, 53vw, 318px) 6% auto auto;
+        transform: translateY(-50%);
+    }
+    .academy-home .passing-line { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .kickoff-bounce { animation: kickoff-bounce 1.05s .08s both; }
+    .kickoff img { animation: kickoff-roll 1.2s .08s cubic-bezier(.2,.6,.28,1) both; }
+    .kickoff::before { animation: kickoff-shadow 1.05s .08s both; }
+    @keyframes kickoff-bounce {
+        0% { transform: translateY(-110%); opacity: 0; animation-timing-function: ease-in; }
+        32%, 65%, 87% { transform: scale(1.025,.975); opacity: 1; animation-timing-function: ease-out; }
+        49% { transform: translateY(-36%); animation-timing-function: ease-in; }
+        76% { transform: translateY(-12%); animation-timing-function: ease-in; }
+        94% { transform: translateY(-3%); }
+        100% { transform: none; }
+    }
+    @keyframes kickoff-roll { from { transform: rotate(-145deg); } }
+    @keyframes kickoff-shadow {
+        0% { opacity: 0; transform: scale(.45); }
+        32%,65%,87%,100% { opacity: 1; transform: scale(1); }
+        49%,76% { opacity: .6; transform: scale(.75); }
+    }
+    .passing-line::after { transition: transform .65s cubic-bezier(.2,.65,.25,1); }
+    .match-heading:is(:hover,:focus-within) .passing-line::after {
+        transform: translateX(42px) rotate(215deg);
+    }
+}
+
+@media (min-width: 551px) {
+    .academy .training-grid .training-slot { grid-template-columns: minmax(138px,26%) minmax(0,1fr); }
+    .academy .session-strip { padding-inline: 12px; }
+    .academy .session-strip strong { font-size: clamp(22px,2vw,26px); overflow-wrap: normal; }
+}
+
+/* Public home controls */
+.academy .school-crest {
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 0 0 2px var(--gold), 0 4px 10px #091d3921;
+}
+.academy .site-button {
+    border-radius: 999px;
+    font-weight: 700;
+    min-height: 44px;
+    letter-spacing: -.012em;
+}
+.academy-home :is(.match-heading,.match-links,.cup-ticket) .site-button .icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+.academy .site-button:not(.site-button--primary), .academy footer.school-footer a {
+    background: var(--button-face);
+    color: var(--site-text);
+    border: 1px solid var(--button-edge);
+    border-radius: 999px;
+    box-shadow: inset 0 1px 0 var(--glass-shine), 0 3px 6px #081d3510;
+}
+body.academy .site-button.site-button--primary {
+    background: var(--gold-face, linear-gradient(110deg,#ffcf55,#ffb71d));
+    border: 1px solid #f3b32d;
+    transform: none;
+    border-radius: 14px 14px 14px 5px;
+    font-weight: 800;
+    color: #101e30;
+    box-shadow: inset 0 1px 0 #ffecaa, 0 4px 12px #ae740b26;
+}
+.academy-home .match-links { gap: 14px; }
+.academy-home .match-links .site-button:not(.site-button--primary) { border-radius: 999px; }
+.academy-home .match-links .site-button {
+    min-height: 50px;
+    font-size: 15px;
+    padding-inline: 22px;
+}
+.academy .site-button:not(.site-button--primary):is(:hover,:focus-visible),
+.academy footer.school-footer a:is(:hover,:focus-visible) {
+    color: var(--field-accent);
+    border-color: var(--field-accent);
+    background: var(--button-hover);
+    box-shadow: 0 5px 16px #06334c1c;
+}
+/* Keep the pointer target still, including when hovering along its edges. */
+@media (prefers-reduced-motion: no-preference) {
+    body.academy .site-button.site-button--primary {
+        transition: box-shadow 180ms ease-out;
+    }
+}
+@media (hover: hover) {
+    .academy .site-button.site-button--primary:not(:disabled, [aria-disabled="true"]):hover {
+        box-shadow: inset 0 1px 0 #ffecaa, 0 0 0 3px #ffc44042, 0 7px 18px #9b620a40;
+    }
+}
+.academy .site-button.site-button--primary:not(:disabled, [aria-disabled="true"]):active {
+    filter: none;
+    box-shadow: inset 0 3px 6px #75480042, 0 1px 3px #9b620a22;
+}
+.academy-home .match-stats {
+    background: var(--feature-bg);
+    box-shadow: inset 0 1px #ffffff2b, 0 8px 22px #0b20321a;
+}
+.academy-home .match-stats a:is(:hover,:focus-visible) strong { color: #fff0ba; }
+.academy-home .match-heading .site-button .icon { color: var(--field-accent); }
+.academy-home .match-heading h2 { letter-spacing: -.018em; }
+.academy-home .match-heading h2::before { border-radius: 2px; }
+.academy-home .match-kicker { color: var(--field-accent); }
+
+/* Training, tournament and team cards */
+.academy :is(#jadwal-latihan,#turnamen,#profil-pelatih,.academy-list main) :is(.training-slot,.cup-ticket,.coach-profile) {
+    border: 1px solid var(--surface-edge);
+    border-radius: 22px;
+    box-shadow: inset 0 1px 0 var(--glass-line), var(--panel-shadow);
+}
+.academy .session-strip {
+    background: radial-gradient(circle at 100% 50%,transparent 37px,#ffffff24 38px 39px,transparent 40px),var(--feature-bg);
+    border-color: var(--gold);
+}
+.academy .session-content h3 { letter-spacing: -.02em; line-height: 1.32; }
+.academy .session-group {
+    margin-block: 6px 10px;
+    color: var(--field-accent);
+    font-size: 13px;
+    font-weight: 700;
+}
+.academy .session-meta { gap: 5px 14px; line-height: 1.45; }
+.academy .session-meta svg { color: var(--field-accent); }
+.academy .session-content img { border-radius: 15px 15px 15px 4px; }
+.academy .cup-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+.academy .cup-meta svg { color: var(--field-accent); width: 17px; height: 17px; }
+.academy .cup-labels { flex-wrap: wrap; max-width: calc(100% - 24px); }
+.academy .cup-labels span, .academy .award-label {
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 10px 10px 10px 3px;
+    box-shadow: 0 2px 10px #07172e2e;
+    line-height: 1.35;
+}
+.academy .cup-labels span:last-child { border-radius: 999px; background: #06192edb; color: #fff; }
+.academy .cup-ticket h3 { letter-spacing: -.035em; line-height: 1.15; }
+.academy .cup-ticket h3 a:hover { text-decoration-color: var(--gold); text-underline-offset: 5px; }
+.academy .cup-ticket > div:last-child > div { padding-bottom: 20px; }
+.academy .cup-ticket > div:last-child > a { font-size: 14px; min-height: 46px; }
+.academy .coach-profile h3 { letter-spacing: -.01em; }
+.academy .coaches-grid .coach-profile > img { object-position: center 24%; }
+.academy .coach-profile > div > span, .academy .award-story > div:last-child > div > span {
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: .25rem .625rem;
+}
+.academy .coach-profile p.text-gold {
+    font-size: 11px;
+    letter-spacing: .08em;
+    color: var(--field-accent);
+}
+.academy .career-mark {
+    display: block;
+    flex: none;
+    width: 4px;
+    height: 12px;
+    transform: skewX(-12deg);
+    margin: 4px 2px;
+    border-radius: 1px;
+    background: var(--gold);
+}
+.academy .coach-profile li { font-size: 14px; line-height: 1.5; }
+.academy .award-story h3 { letter-spacing: -.02em; }
+.academy .award-story p > svg { width: 18px; height: 18px; }
+.academy .award-story p:has(svg) { color: #ffdc86; font-weight: 650; }
+
+@media (min-width: 1050px) {
+    .academy .coaches-grid:has(> :nth-child(2):last-child) {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+    .academy :is(#profil-pelatih,.academy-list main) .coaches-grid:not(:has(> :nth-child(3))) .coach-profile {
+        display: grid;
+        grid-template-columns: 37% minmax(0,1fr);
+    }
+    .academy .coaches-grid:not(:has(> :nth-child(3))) .coach-profile > img {
+        min-height: 300px;
+        align-self: stretch;
+        height: auto;
+        contain: size;
+        clip-path: polygon(0 0,100% 0,100% 88%,78% 100%,0 100%);
+    }
+    .academy .coaches-grid .coach-profile:only-child { grid-column: 1 / -1; max-width: 840px; }
+}
+@media (max-width: 900px) {
+    .academy-home .match-links .site-button { font-size: 14px; padding-inline: 14px; min-height: 46px; }
+    .academy-home .match-links { gap: 10px; }
+}
+@media (max-width: 550px) {
+    .academy-home .match-heading { gap: 8px; }
+    .academy-home .match-heading h2 { font-size: clamp(21px,5.7vw,27px); gap: 9px; }
+    .academy-home .match-heading .site-button { padding-inline: 11px; font-size: 12px; }
+    .academy-home .match-heading .site-button .icon { display: none; }
+    .academy-home .match-links .site-button { padding-inline: 12px; font-size: 13px; }
+    .academy .session-strip { border-left: 0; border-bottom: 3px solid var(--gold); }
+    .academy .coach-profile > div { padding: 16px; }
+    .academy :is(#profil-pelatih,.academy-list main) .coach-profile { display: block; }
+    .academy .coaches-grid .coach-profile > img {
+        width: 100%;
+        height: clamp(210px,70vw,300px);
+        object-position: 50% 25%;
+        clip-path: polygon(0 0,100% 0,100% 92%,0 100%);
+    }
+}
+@media (max-width: 374px) {
+    .academy-home .match-links .site-button .icon { display: none; }
+    .academy-home .match-links .site-button { padding-inline: 9px; }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+    .academy :is(#jadwal-latihan,#turnamen,#profil-pelatih,.academy-list main) :is(.training-slot,.cup-ticket,.coach-profile):hover {
+        border-color: color-mix(in srgb,var(--field-accent) 38%,transparent);
+        box-shadow: 0 12px 30px #02192e20;
+    }
+}

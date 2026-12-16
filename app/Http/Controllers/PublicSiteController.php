@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
 use App\Models\HomeHero;
+use App\Services\PublicImage;
 use App\Services\WhatsAppClickToChat;
 use App\Services\StudentEnrollment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class PublicSiteController extends Controller
@@ -20,38 +20,23 @@ class PublicSiteController extends Controller
         $today = Carbon::today('Asia/Jayapura')->toDateString();
         $schedules = AdminRecord::where('section', 'schedules')
             ->where('status', 'active')
-            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
             ->orderBy('id')
             ->get();
 
-        // Turnamen mendatang lebih dulu (terdekat di depan), lalu yang sudah lewat (terbaru di depan),
-        // supaya turnamen baru yang dipublikasikan admin tidak tergeser oleh turnamen lama.
-        $tournaments = AdminRecord::where('section', 'tournaments')
-            ->where('status', 'published')
-            ->orderByRaw('CASE WHEN date IS NULL THEN 2 WHEN date >= ? THEN 0 ELSE 1 END', [$today])
-            ->orderByRaw('CASE WHEN date >= ? THEN date END ASC', [$today])
-            ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->limit(6)
-            ->get();
+        $tournaments = $this->publishedTournaments()->limit(3)->get();
 
         $coaches = AdminRecord::where('section', 'coaches')
             ->where('status', 'active')
             ->where('payload->content->visibility', 'published')
             ->orderBy('title')
             ->orderBy('id')
-            ->limit(6)
+            ->limit(3)
             ->get();
 
-        $achievements = AdminRecord::where('section', 'achievements')
-            ->where('status', 'published')
-            ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->limit(6)
-            ->get();
+        $achievements = $this->publishedAchievements()->limit(3)->get();
 
         $studentClasses = AdminStudentClass::activeOptions();
-        $hero = HomeHero::findOrFail(HomeHero::ID)->content($studentClasses);
+        $hero = HomeHero::findOrFail(HomeHero::ID)->content();
         $stats = [
             'achievements' => AdminRecord::where('section', 'achievements')->where('status', 'published')->count(),
             'coaches' => AdminRecord::where('section', 'coaches')->where('status', 'active')
@@ -61,7 +46,10 @@ class PublicSiteController extends Controller
                 ->sortBy('weekday')->pluck('day')->unique()->values(),
         ];
 
-        $schedules = $schedules->take(6);
+        $schedules = $schedules->take(6)->load([
+            'scheduleCoach:id,title,status',
+            'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')->limit(1),
+        ]);
 
         return view('home', compact('schedules', 'tournaments', 'coaches', 'achievements', 'studentClasses', 'stats', 'hero'));
     }
@@ -70,28 +58,40 @@ class PublicSiteController extends Controller
     {
         $schedules = AdminRecord::where('section', 'schedules')
             ->where('status', 'active')
-            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', today('Asia/Jayapura')->toDateString())->orderBy('session_date')])
+            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', today('Asia/Jayapura')->toDateString())->orderBy('session_date')->limit(1)])
             ->orderBy('id')
-            ->get();
+            ->paginate(12);
 
         $studentClasses = AdminStudentClass::activeOptions();
-        $coaches = AdminRecord::where('section', 'coaches')->where('status', 'active')
-            ->where('payload->content->visibility', 'published')
-            ->orderBy('title')->orderBy('id')->get();
+        // Legacy sessions without an assigned coach match by age group.
+        $coaches = $schedules->contains(fn ($schedule) => !$schedule->coach_id && $schedule->scheduleGroup())
+            ? AdminRecord::where('section', 'coaches')->where('status', 'active')
+                ->where('payload->content->visibility', 'published')
+                ->orderBy('title')->orderBy('id')->get(['title', 'subtitle', 'payload'])
+            : collect();
 
         return view('public.schedules', ['activeNav' => 'jadwal'], compact('schedules', 'studentClasses', 'coaches'));
     }
 
+    private function publishedTournaments(): \Illuminate\Database\Eloquent\Builder
+    {
+        $status = "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.content.event_status'))";
+        return AdminRecord::where('section', 'tournaments')->where('status', 'published')
+            ->orderByRaw("CASE $status WHEN 'ongoing' THEN 0 WHEN 'finished' THEN 2 WHEN 'cancelled' THEN 3 ELSE 1 END")
+            ->orderByRaw('date IS NULL')
+            ->orderByRaw("CASE WHEN $status IN ('finished', 'cancelled') THEN NULL ELSE date END ASC")
+            ->orderByDesc('date')->orderByDesc('id');
+    }
+
+    private function publishedAchievements(): \Illuminate\Database\Eloquent\Builder
+    {
+        return AdminRecord::where('section', 'achievements')->where('status', 'published')
+            ->orderByDesc('updated_at')->orderByDesc('id');
+    }
+
     public function tournaments()
     {
-        $today = today('Asia/Jayapura')->toDateString();
-        $tournaments = AdminRecord::where('section', 'tournaments')
-            ->where('status', 'published')
-            ->orderByRaw('CASE WHEN date IS NULL THEN 2 WHEN date >= ? THEN 0 ELSE 1 END', [$today])
-            ->orderByRaw('CASE WHEN date >= ? THEN date END ASC', [$today])
-            ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->get();
+        $tournaments = $this->publishedTournaments()->paginate(9);
 
         return view('public.tournaments', ['activeNav' => 'turnamen'], compact('tournaments'));
     }
@@ -102,17 +102,14 @@ class PublicSiteController extends Controller
             ->where('status', 'active')
             ->where('payload->content->visibility', 'published')
             ->orderBy('title')->orderBy('id')
-            ->get();
+            ->paginate(12);
 
         return view('public.coaches', ['activeNav' => 'pelatih'], compact('coaches'));
     }
 
     public function achievements()
     {
-        $achievements = AdminRecord::where('section', 'achievements')
-            ->where('status', 'published')
-            ->orderByDesc('date')->orderByDesc('id')
-            ->get();
+        $achievements = $this->publishedAchievements()->paginate(9);
         $studentClasses = AdminStudentClass::activeOptions();
 
         return view('public.achievements', ['activeNav' => 'prestasi'], compact('achievements', 'studentClasses'));
@@ -199,7 +196,7 @@ class PublicSiteController extends Controller
             ]);
         });
 
-        return redirect(route('public.tournaments.show', $id).'#daftar-tim')->with(
+        return redirect(route('public.tournaments.show', $id).'#daftar-tim')->with('registered_tournament_id', $id)->with(
             'success',
             'Pendaftaran tim sedang diproses. Instruksi pembayaran akan dikirim ke nomor WhatsApp PIC yang didaftarkan.'
         );
@@ -217,23 +214,7 @@ class PublicSiteController extends Controller
 
     public function submitRegistration(Request $request)
     {
-        $studentClasses = AdminStudentClass::activeOptions();
-        $data = StudentEnrollment::validate($request, $studentClasses);
-        $group = $data['program_usia'];
-        StudentEnrollment::withDocuments($request, function ($documents) use ($data, $group, $studentClasses) {
-            DB::transaction(function () use ($data, $group, $studentClasses, $documents) {
-                if (!AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
-                    throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
-                }
-                $registration = new AdminRecord([
-                    'section' => 'registrations', 'title' => $data['nama_siswa'], 'subtitle' => 'Kelas '.$studentClasses[$group],
-                    'status' => 'new', 'amount' => 100000, 'date' => Carbon::today('Asia/Jayapura')->toDateString(),
-                    'payload' => [...StudentEnrollment::profile($data, $documents), 'registration_type' => 'Pendaftaran Siswa Reguler'],
-                ]);
-                \App\Services\StudentFamily::applyRegistrationFee($registration);
-                $registration->save();
-            });
-        });
+        StudentEnrollment::register($request);
 
         return redirect()->route('public.registrations.create')
             ->with('success', 'Terima kasih! Pendaftaran Anda sedang diproses. Informasi selanjutnya akan dikirim ke nomor WhatsApp yang didaftarkan.');
@@ -252,13 +233,10 @@ class PublicSiteController extends Controller
             $query->where('status', 'published');
         }
 
-        $record = $query->findOrFail($id);
+        $record = $query->findOrFail($id, ['payload']);
         $path = data_get($record->payload, 'cover');
-        abort_unless(is_string($path) && str_starts_with($path, 'record-covers/') && Storage::disk('local')->exists($path), 404);
+        abort_unless(is_string($path) && str_starts_with($path, 'record-covers/'), 404);
 
-        return Storage::disk('local')->response($path, headers: [
-            'Cache-Control' => 'public, no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return PublicImage::serve($path);
     }
 }

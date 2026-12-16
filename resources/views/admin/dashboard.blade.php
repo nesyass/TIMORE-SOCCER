@@ -3,15 +3,10 @@
 @section('description', $day->locale('id')->translatedFormat('l, d F Y'))
 @section('content')
     @push('page-styles')
-        <link rel="stylesheet" href="{{ asset('assets/admin/css/overview.css') }}">
+        <link rel="stylesheet" href="{{ asset('assets/admin/css/overview.css').'?v='.filemtime(public_path('assets/admin/css/overview.css')) }}">
     @endpush
     <section class="club-overview" aria-label="Ringkasan sekolah">
-        <svg viewBox="0 0 360 230" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="5" y="5" width="350" height="220" rx="2"/>
-            <path d="M180 5v220 M5 57h56v116H5 M5 89h22v52H5 M355 57h-56v116h56 M355 89h-22v52h22"/>
-            <circle cx="180" cy="115" r="35"/><circle cx="180" cy="115" r="3"/>
-            <path d="M61 92q22 23 0 46 M299 92q-22 23 0 46"/>
-        </svg>
+        <img class="overview-pitch" src="{{ asset('assets/site/pitch.svg') }}" alt="" width="480" height="320">
         <div class="club-caption">Timore Soccer School</div>
         <div class="club-totals">
             <a href="{{ route('admin.index',['section'=>'students','status'=>'active']) }}"><span><x-admin.icon name="users"/>Siswa aktif</span><strong>{{ $students }}</strong></a>
@@ -31,7 +26,7 @@
             <form method="POST" action="{{ route('admin.dues.notices.read') }}" data-submit-once>
                 @csrf
                 <input type="hidden" name="month" value="{{ $duesMonth->format('Y-m') }}">
-                <button class="btn primary" type="submit">Buka iuran</button>
+                <button class="btn primary" type="submit">Buka SPP</button>
             </form>
         </section>
     @endif

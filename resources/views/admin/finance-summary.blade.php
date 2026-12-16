@@ -14,7 +14,7 @@
         @foreach ([
             ['wallet', 'Saldo kas', 'Rp '.\Illuminate\Support\Number::format((float)$finance['balance'], maxPrecision: 2, locale: 'id'), 'Seluruh transaksi tercatat'],
             ['chart', 'Pemasukan bulan terpilih', 'Rp '.\Illuminate\Support\Number::format((float)$finance['income'], maxPrecision: 2, locale: 'id'), 'Penerimaan yang tercatat'],
-            ['file', 'Iuran belum lunas', $finance['unpaid'], 'Jumlah catatan iuran'],
+            ['file', 'SPP belum lunas', $finance['unpaid'], 'Jumlah catatan SPP'],
         ] as [$icon, $label, $value, $hint])
             <div class="stat"><span class="stat-label"><span class="stat-icon"><x-admin.icon :name="$icon" /></span>{{ $label }}</span><strong>{{ $value }}</strong><small>{{ $hint }}</small></div>
         @endforeach

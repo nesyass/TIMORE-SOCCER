@@ -88,31 +88,7 @@ body::after {
     border-color: transparent;
     box-shadow: 0 4px 18px rgb(233 179 59 / 45%);
 }
-.btn.primary::after {
-    content: '';
-    position: absolute;
-    top: 0; left: -60%; width: 40%; height: 100%;
-    background: linear-gradient(100deg, transparent, var(--brand-sheen), transparent);
-    transform: skewX(-18deg);
-    transition: left .5s ease;
-}
-.btn.primary:hover::after { left: 130%; }
 .btn.primary:hover { box-shadow: 0 6px 26px rgb(233 179 59 / 60%); }
-
-/* ---------- Cards: entrance + hover lift ---------- */
-@keyframes rise {
-    from { opacity: 0; transform: translateY(14px) scale(.985); }
-    to { opacity: 1; transform: none; }
-}
-.panel, .stat, .table-wrap, .simple-list { animation: rise .5s cubic-bezier(.22, 1, .36, 1) both; }
-.stat { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
-.stat:hover { transform: translateY(-3px); box-shadow: 0 16px 34px var(--overlay); }
-
-/* Stagger the stat cards on the dashboard */
-.simple-stats .stat:nth-child(1) { animation-delay: .05s; }
-.simple-stats .stat:nth-child(2) { animation-delay: .12s; }
-.simple-stats .stat:nth-child(3) { animation-delay: .19s; }
-.simple-stats .stat:nth-child(4) { animation-delay: .26s; }
 
 /* ---------- Brand accent pulse on the dashboard notice ---------- */
 .dashboard-notice {
@@ -121,9 +97,6 @@ body::after {
     box-shadow: 0 0 0 1px var(--brand-glow-strong), 0 8px 26px var(--overlay);
 }
 .dashboard-notice-icon { color: var(--brand); }
-
-/* ---------- Modal entrance ---------- */
-dialog.modal[open], dialog.student-drawer[open] { animation: rise .25s ease; }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -156,3 +129,6 @@ dialog.modal[open], dialog.student-drawer[open] { animation: rise .25s ease; }
     .brand strong { font-size: 13px; }
     .brand .brand-mark { width: 32px; height: 32px; }
 }
+
+.account-menu .btn.account-logout { color: #fff !important; background: #b4232b !important; margin-top: 5px; }
+.account-menu .btn.account-logout:is(:hover,:focus-visible) { background: #891621 !important; }

@@ -58,7 +58,7 @@ class AdminContentFields
                     'handle' => ['Nama akun', 'text', 100, false],
                     'url' => ['Tautan profil', 'url', 500, true],
                 ], 'Tambah akun'],
-                'visibility' => ['Publikasi profil', 'select', ['draft' => 'Draf', 'published' => 'Siap tampil', 'archived' => 'Arsip']],
+                'visibility' => ['Publikasi profil', 'select', ['archived' => 'Arsip', 'published' => 'Terbit']],
             ],
             default => [],
         };

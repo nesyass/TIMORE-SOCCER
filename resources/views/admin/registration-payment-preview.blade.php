@@ -10,7 +10,7 @@
         : route('admin.registrations.instructions-sent', $registration);
 @endphp
 @section('header-return')
-    <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="Kembali ke pendaftaran baru"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ $returnTo }}" aria-label="Kembali ke pendaftaran baru"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <div class="dashboard-grid registration-payment-grid">

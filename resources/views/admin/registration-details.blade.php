@@ -2,7 +2,7 @@
 @php($studentDetails = $registration->section === 'students')
 @section('title', $studentDetails ? 'Data dan Dokumen Siswa' : 'Detail Pendaftaran')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.index', $studentDetails ? 'students' : 'registrations') }}" aria-label="Kembali ke daftar"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.index', $studentDetails ? 'students' : 'registrations') }}" aria-label="Kembali ke daftar"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <div class="dashboard-grid">

@@ -29,7 +29,8 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         $history->getCollection()->each(fn ($bill) => $bill->setRelation('student', $student));
         $familySummary = StudentDuesBilling::familySummary($history->getCollection());
 
-        return view('admin.dues-history', compact('student', 'history', 'familySummary'));
+        $receiptIds = StudentDuesBilling::receiptSources($history->getCollection())->keys()->flip();
+        return view('admin.dues-history', compact('student', 'history', 'familySummary', 'receiptIds'));
     }
 
     public function index(Request $request)
@@ -99,7 +100,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
             LiteralSearch::contains($roster, 'records.title', trim($term));
         }
 
-        $dues = $roster->orderBy('records.title')->orderBy('records.id')->paginate(20)->withQueryString();
+        $dues = $roster->byClassAndName()->paginate(20)->withQueryString();
         $items = $dues->getCollection();
         $relatedIds = $items->pluck('due_id')->merge($items->pluck('pending_id'))->merge($items->pluck('rejected_id'))->filter()->unique();
         $monthlyBills = StudentDuesBilling::bills()->whereKey($relatedIds->all())->with('student')->get()->keyBy('id');
@@ -143,7 +144,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         ]);
         $settings = DuesSetting::find(1);
         if ($settings && $settings->periodFor(Carbon::parse($data['month'].'-01'))?->format('Y-m') !== $data['month']) {
-            throw ValidationException::withMessages(['month' => 'Pilih bulan awal periode sesuai pengaturan jadwal iuran.']);
+            throw ValidationException::withMessages(['month' => 'Pilih bulan awal periode sesuai pengaturan jadwal SPP.']);
         }
         $amount = $data['amount'] ?? StudentDuesBilling::publishedRate($data['month'].'-01') ?? $settings?->amount ?? DuesSetting::DEFAULT_AMOUNT;
         $count = DB::transaction(function () use ($data, $amount, $settings) {
@@ -160,7 +161,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         }, 3);
 
         return redirect()->route('admin.dues', ['month' => $data['month']])->with('success', $count
-            ? "{$count} tagihan iuran berhasil dibuat."
+            ? "{$count} tagihan SPP berhasil dibuat."
             : 'Tidak ada tagihan baru. Pemberitahuan periode ini sudah diperbarui.');
     }
 
@@ -190,7 +191,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
 
         $returnFilters = array_filter($request->only(['q', 'status', 'class']), 'is_string');
         return redirect()->route('admin.dues', ['month' => $month, ...$returnFilters])
-            ->with('success', $changed ? 'Pembayaran iuran tercatat di Buku Kas.' : 'Pembayaran ini sudah tercatat.');
+            ->with('success', $changed ? 'Pembayaran SPP tercatat di Buku Kas.' : 'Pembayaran ini sudah tercatat.');
     }
 
     public function group(int $id)
@@ -201,7 +202,11 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         $bills = $this->billQuery()->where('status', 'unpaid')->where(function ($query) use ($anchor, $family) {
             $query->where('student_id', $anchor->student_id);
             if ($family) $query->orWhereHas('student', fn ($students) => $students->where('payload->billing_family_id', $family));
-        })->with('student')->orderBy('billing_month')->orderBy('id')->get();
+        })->with('student')->orderBy('billing_month')->orderBy('id')->get()
+            ->sortBy(fn ($bill) => [
+                \App\Services\StudentClassHistory::classAge(data_get($bill->student->payload, 'group')) ?? PHP_INT_MAX,
+                mb_strtolower(trim($bill->student->title)), $bill->billing_month->toDateString(),
+            ]);
 
         return view('admin.dues-payment-group', compact('anchor', 'bills'));
     }
@@ -274,7 +279,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
             }
             if ($familyPayment && $bills->contains(fn ($bill) => $bill->id !== $first->id && $bill->receiptReviewStatus() === 'pending')
                 && $first->receiptReviewStatus() !== 'pending') {
-                throw ValidationException::withMessages(['bills' => 'Ada bukti pembayaran keluarga yang menunggu verifikasi. Tinjau bukti tersebut untuk melunasi iuran.']);
+                throw ValidationException::withMessages(['bills' => 'Ada bukti pembayaran keluarga yang menunggu validasi. Tinjau bukti tersebut untuk melunasi SPP.']);
             }
             $amounts = $bills->map(fn ($bill) => StudentDuesBilling::cents($bill->amount));
             $total = $familyPayment ? $amounts->max() : $amounts->sum();
@@ -282,7 +287,7 @@ class AdminDuesController extends \App\Http\Controllers\Controller
                 throw ValidationException::withMessages(['amount_received' => 'Nominal yang diterima harus sama dengan total tagihan.']);
             }
             $ledger = AdminRecord::create([
-                'section' => 'cashbook', 'title' => Str::substr($familyPayment ? 'SPP keluarga: '.$first->title : ($bills->count() > 1 ? 'Pembayaran '.$bills->count().' tagihan iuran' : 'Iuran '.$first->title), 0, 255),
+                'section' => 'cashbook', 'title' => Str::substr($familyPayment ? 'SPP keluarga: '.$first->title : ($bills->count() > 1 ? 'Pembayaran '.$bills->count().' tagihan SPP' : 'SPP '.$first->title), 0, 255),
                 'subtitle' => 'IURAN-'.$first->id, 'status' => 'income', 'amount' => StudentDuesBilling::decimal($total), 'date' => $data['paid_on'],
                 'payload' => ['dues_id' => $first->id, 'dues_ids' => $bills->modelKeys()],
             ]);
@@ -351,7 +356,9 @@ class AdminDuesController extends \App\Http\Controllers\Controller
     {
         $due = AdminRecord::where('section', 'dues')->findOrFail($id);
 
-        return AdminManualPayment::download($due, 'IURAN', $request->boolean('preview'));
+        $source = StudentDuesBilling::receiptSources(collect([$due]))->get($due->id);
+        abort_unless($source, 404);
+        return AdminManualPayment::download($source, 'SPP', $request->boolean('preview'));
     }
 
     public function reject(Request $request, int $id)

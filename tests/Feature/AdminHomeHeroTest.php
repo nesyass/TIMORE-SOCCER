@@ -32,7 +32,10 @@ class AdminHomeHeroTest extends TestCase
         $this->get('/')->assertOk()->assertSee($fields['title'])->assertSee($fields['description'])
             ->assertSee('/media/hero-beranda?v=');
         $this->assertNotSame($version, $this->getJson('/live/version')->json('version'));
-        $this->get('/media/hero-beranda')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $image = $this->get('/media/hero-beranda')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('ETag')->assertHeaderMissing('Set-Cookie');
+        $headers = ['If-None-Match' => $image->headers->get('ETag')];
+        $this->get('/media/hero-beranda', $headers)->assertStatus(304);
 
         $this->put($url, ['title' => '<em>Timore</em>', 'description' => ''])->assertRedirect($url);
         $this->assertSame($firstPhoto, HomeHero::findOrFail(HomeHero::ID)->photo);
@@ -40,6 +43,7 @@ class AdminHomeHeroTest extends TestCase
         $this->put($url, $fields + ['photo' => UploadedFile::fake()->image('replacement.png')])->assertRedirect($url);
         $newPhoto = HomeHero::findOrFail(HomeHero::ID)->photo;
         Storage::disk('local')->assertMissing($firstPhoto)->assertExists($newPhoto);
+        $this->get('/media/hero-beranda', $headers)->assertOk();
 
         $this->put($url, $fields + ['remove_photo' => '1'])->assertRedirect($url);
         Storage::disk('local')->assertMissing($newPhoto);

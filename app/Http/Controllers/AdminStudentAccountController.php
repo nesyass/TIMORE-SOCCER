@@ -14,6 +14,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -62,15 +63,39 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
             ->with('student_access', Crypt::encrypt($access));
     }
 
-    public function reset(int $id)
+    public function reset(Request $request, int $id)
     {
-        $access = DB::transaction(function () use ($id) {
+        $access = DB::transaction(function () use ($request, $id) {
             $student = AdminRecord::where('section', 'students')->lockForUpdate()->findOrFail($id);
             $existing = $student->account()->exists();
             $verifiedRegistration = data_get($student->payload, 'registration_id');
             if ($verifiedRegistration && AdminRecord::where('section', 'registrations')->whereKey($verifiedRegistration)
                 ->where('status', 'waiting_payment')->whereNotNull('payload->verified_at')->exists()) {
                 throw ValidationException::withMessages(['access' => 'Kelola akses siswa ini melalui tombol Kirim akses portal di daftar pendaftaran.']);
+            }
+            if ($existing) {
+                abort_unless($student->status === 'active', 409);
+                $account = $student->account()->lockForUpdate()->firstOrFail();
+                $data = $request->validate([
+                    'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed', 'different:current_password'],
+                    'password_confirmation' => ['required', 'string'],
+                    'current_password' => ['required', 'string', 'max:255'],
+                ], [
+                    'password.required' => 'Isi sandi baru.',
+                    'password.min' => 'Sandi baru minimal 8 karakter.',
+                    'password.confirmed' => 'Konfirmasi sandi baru belum cocok.',
+                    'password.different' => 'Gunakan sandi yang berbeda dari sandi lama.',
+                    'password_confirmation.required' => 'Ulangi sandi baru.',
+                    'current_password.required' => 'Masukkan sandi lama siswa.',
+                ]);
+                if (!Hash::check($data['current_password'], $account->getAuthPassword())) {
+                    throw ValidationException::withMessages(['current_password' => 'Sandi lama siswa tidak sesuai.']);
+                }
+                if (config('hashing.driver') === 'bcrypt' && strlen($data['password']) > 72) {
+                    throw ValidationException::withMessages(['password' => 'Sandi baru maksimal 72 byte.']);
+                }
+                $account->update(['password' => Hash::make($data['password']), 'must_change_password' => false]);
+                return null;
             }
             $verifiedPayment = $verifiedRegistration
                 && AdminRecord::where('section', 'registrations')->whereKey($verifiedRegistration)->where('status', 'active')->exists()
@@ -80,6 +105,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
             return [...AdminStudentAccount::issueFor($student), 'whatsapp' => RegistrationPaymentSetting::recipientNumber($student)];
         });
 
+        if ($access === null) return back()->with('success', 'Kata sandi siswa berhasil diperbarui.');
         return back()->with('success', 'Akses siswa siap dibagikan.')->with('student_access', Crypt::encrypt($access));
     }
 
@@ -91,7 +117,7 @@ class AdminStudentAccountController extends \App\Http\Controllers\Controller
                 $account = $student->account()->firstOrFail();
                 $data = $request->validate([
                     'username' => ['required', 'string', 'min:3', 'max:32', 'regex:/^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/D',
-                        Rule::unique('student_accounts', 'username')->ignore($account->id)],
+                        Rule::unique('users', 'username'), Rule::unique('student_accounts', 'username')->ignore($account->id)],
                 ], [
                     'username.regex' => 'Gunakan huruf, angka, dan pemisah titik, garis bawah, atau tanda hubung.',
                     'username.unique' => 'Username ini sudah digunakan.',

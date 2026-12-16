@@ -52,6 +52,11 @@ class StudentPortalController extends Controller
             return redirect()->route($account->must_change_password ? 'portal.password.setup' : 'portal.index');
         }
 
+        if ($request->expectsJson()) {
+            return response()->json(['token' => $request->session()->token()])
+                ->header('Cache-Control', 'private, no-store');
+        }
+
         return response()->view('auth.login')->header('Cache-Control', 'private, no-store');
     }
 
@@ -65,8 +70,9 @@ class StudentPortalController extends Controller
         $login = trim($credentials['login']);
         $password = $credentials['password'];
 
-        // Admin (peran super) masuk memakai email + password, lalu diarahkan ke dashboard admin.
-        if (Auth::guard('web')->attempt(['email' => $login, 'password' => $password, 'is_admin' => true])) {
+        // Admin masuk memakai email atau username, lalu diarahkan ke dashboard admin.
+        $identifier = str_contains($login, '@') ? 'email' : 'username';
+        if (Auth::guard('web')->attempt([$identifier => $login, 'password' => $password, 'is_admin' => true])) {
             Auth::guard('student')->logout();
             $guard = Auth::guard('web');
             $request->session()->regenerate(true);
@@ -162,13 +168,16 @@ class StudentPortalController extends Controller
 
         $allSchedules = AdminRecord::where('section', 'schedules')
             ->where('status', 'active')
-            ->with(['scheduleCoach:id,title,status', 'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')])
             ->orderBy('id')
             ->get();
 
         $matchingSchedules = $ageGroup
             ? $allSchedules->filter(fn (AdminRecord $s) => $s->matchesAgeGroup($ageGroup))->values()
             : $allSchedules;
+        $matchingSchedules->load([
+            'scheduleCoach:id,title,status',
+            'scheduleHolidays' => fn ($holidays) => $holidays->where('session_date', '>=', $today)->orderBy('session_date')->limit(10),
+        ]);
 
         // Upcoming holidays set by admin on the student's routine sessions.
         $matchingScheduleChanges = $matchingSchedules
@@ -188,16 +197,16 @@ class StudentPortalController extends Controller
             ->orderByDesc('billing_month')
             ->orderByDesc('id');
 
-        $unpaidDues = (clone $duesQuery)->where('status', 'unpaid')->get();
-        $dues = (clone $duesQuery)->where('status', '!=', 'unpaid')->limit(24)->get()
-            ->concat($unpaidDues)->sortByDesc('billing_month')->values();
+        $dues = $duesQuery->get(['id', 'student_id', 'title', 'status', 'amount', 'date', 'billing_month', 'payload']);
+        $unpaidDues = $dues->where('status', 'unpaid')->values();
         $paidDues = $dues->where('status', 'paid')->values();
-        $unpaidDues->each(fn ($due) => $due->setRelation('student', $student));
+        $dues->each(fn ($due) => $due->setRelation('student', $student));
+        $receiptIds = StudentDuesBilling::receiptSources($dues)->keys()->flip();
         $familySummary = StudentDuesBilling::familySummary($unpaidDues);
         $rejectedIds = $familySummary->pluck('rejected_id')->filter()->unique();
-        $familyRejections = StudentDuesBilling::bills()->whereKey($rejectedIds->all())->get(['id', 'payload'])
+        $familyRejections = $rejectedIds->isEmpty() ? collect() : StudentDuesBilling::bills()->whereKey($rejectedIds->all())->get(['id', 'payload'])
             ->mapWithKeys(fn ($due) => [$due->id => data_get($due->payload, 'receipt_rejection_reason')]);
-        $duesNotices = DB::table('dues_notices')
+        $duesNotices = $unpaidDues->isEmpty() ? collect() : DB::table('dues_notices')
             ->whereIn('billing_month', $unpaidDues->pluck('billing_month')->filter()->map->toDateString())
             ->orderByDesc('published_at')->limit(3)->get();
         $duesSettings = \App\Models\DuesSetting::find(1);
@@ -249,6 +258,7 @@ class StudentPortalController extends Controller
             'dues',
             'unpaidDues',
             'paidDues',
+            'receiptIds',
             'duesSettings',
             'familySummary',
             'familyRejections',
@@ -337,7 +347,7 @@ class StudentPortalController extends Controller
 
         if ($due->status === 'paid') {
             return redirect()->route('portal.index', ['tab' => 'pembayaran'])
-                ->withErrors(['receipt' => 'Tagihan iuran bulan ini sudah tercatat lunas.']);
+                ->withErrors(['receipt' => 'Tagihan SPP bulan ini sudah tercatat lunas.']);
         }
 
         $data = $request->validate([
@@ -364,7 +374,7 @@ class StudentPortalController extends Controller
                     throw ValidationException::withMessages(['receipt' => 'Bukti transfer hanya bisa diunggah untuk tagihan belum lunas.']);
                 }
                 if ($bills->contains(fn ($bill) => $bill->id !== $current->id && $bill->status === 'unpaid' && $bill->receiptReviewStatus() === 'pending')) {
-                    throw ValidationException::withMessages(['receipt' => 'Bukti pembayaran untuk iuran keluarga ini sudah diunggah dan sedang diperiksa admin.']);
+                    throw ValidationException::withMessages(['receipt' => 'Bukti pembayaran untuk SPP keluarga ini sudah diunggah dan sedang diperiksa admin.']);
                 }
 
                 $payload = $current->payload ?? [];
@@ -393,7 +403,7 @@ class StudentPortalController extends Controller
         }
 
         return redirect()->route('portal.index', ['tab' => 'pembayaran'])
-            ->with('success', 'Bukti transfer berhasil diunggah dan menunggu verifikasi admin.');
+            ->with('success', 'Bukti transfer berhasil diunggah dan menunggu validasi admin.');
     }
 
     public function duesReceipt(Request $request, int $id)
@@ -403,7 +413,10 @@ class StudentPortalController extends Controller
             ->where('student_id', $student->id)
             ->findOrFail($id);
 
-        return AdminManualPayment::download($due, 'IURAN');
+        $due->setRelation('student', $student);
+        $source = StudentDuesBilling::receiptSources(collect([$due]))->get($due->id);
+        abort_unless($source, 404);
+        return AdminManualPayment::download($source, 'SPP', true);
     }
 
     public function showPasswordSetup(Request $request)

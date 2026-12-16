@@ -15,6 +15,11 @@ use Illuminate\Validation\ValidationException;
 
 class StudentEnrollment
 {
+    public static function nikKey(string $nik): string
+    {
+        return hash_hmac('sha256', 'student-nik:'.$nik, config('app.key'));
+    }
+
     public const IDENTITY_FIELDS = [
         'nik' => 'NIK siswa', 'nomor_kk' => 'Nomor KK', 'nama_ayah' => 'Nama lengkap ayah',
         'nama_ibu' => 'Nama lengkap ibu', 'tempat_lahir' => 'Tempat lahir', 'alamat' => 'Alamat',
@@ -25,7 +30,7 @@ class StudentEnrollment
         'dokumen_kk' => 'Kartu keluarga', 'dokumen_akta' => 'Akta kelahiran', 'dokumen_ijazah' => 'Ijazah terakhir',
     ];
 
-    public static function validate(Request $request, array $studentClasses, array $fieldNames = []): array
+    public static function validate(Request $request, array $studentClasses, array $fieldNames = [], bool $requireReceipt = false): array
     {
         $rules = [
             'nama_siswa' => ['required', 'string', 'max:255'],
@@ -34,7 +39,12 @@ class StudentEnrollment
             'nama_wali' => ['required', 'string', 'max:120'],
             'no_whatsapp' => WhatsAppClickToChat::numberRules(),
             'catatan' => ['nullable', 'string', 'max:1000'],
-            'nik' => ['required', 'digits:16'],
+            'nik' => ['bail', 'required', 'string', 'digits:16', 'different:nomor_kk',
+                function ($attribute, $value, $fail) {
+                    if (AdminRecord::where('nik_key', self::nikKey($value))->exists()) {
+                        $fail('NIK siswa sudah terdaftar. Periksa nomor atau hubungi admin.');
+                    }
+                }],
             'nomor_kk' => ['required', 'digits:16'],
             'nama_ayah' => ['required', 'string', 'max:120'],
             'nama_ibu' => ['required', 'string', 'max:120'],
@@ -72,6 +82,7 @@ class StudentEnrollment
             'tanggal_lahir.before' => 'Tanggal lahir calon siswa harus sebelum hari ini.',
             'program_usia.in' => 'Pilih kelas usia yang tersedia.',
             'nik.digits' => 'NIK siswa harus terdiri dari 16 digit.',
+            'nik.different' => 'NIK siswa harus berbeda dari nomor KK.',
             'nomor_kk.digits' => 'Nomor KK harus terdiri dari 16 digit.',
             'nama_ayah.required' => 'Isi nama lengkap ayah.',
             'nama_ibu.required' => 'Isi nama lengkap ibu.',
@@ -91,6 +102,10 @@ class StudentEnrollment
             [$field, $rule] = explode('.', $key, 2);
             return [($fieldNames[$field] ?? $field).'.'.$rule => $message];
         })->all();
+        if ($requireReceipt) {
+            $rules['receipt'] = UploadLimits::receipt(required: true);
+            $messages += UploadLimits::receiptMessages();
+        }
         $data = $request->validate($rules, $messages);
         foreach ($fieldNames as $public => $name) {
             $data[$public] = $data[$name];
@@ -127,10 +142,33 @@ class StudentEnrollment
         ];
     }
 
-    public static function withDocuments(Request $request, Closure $save): mixed
+    public static function register(Request $request, bool $admin = false): void
+    {
+        $studentClasses = \App\Models\AdminStudentClass::activeOptions();
+        $data = self::validate($request, $studentClasses, requireReceipt: $admin);
+        $group = $data['program_usia'];
+        self::withDocuments($request, function ($documents, $receipt) use ($data, $group, $studentClasses) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($data, $group, $studentClasses, $documents, $receipt) {
+                if (!\App\Models\AdminStudentClass::whereNull('archived_at')->lockForUpdate()->find((int) substr($group, 2))) {
+                    throw ValidationException::withMessages(['program_usia' => 'Pilih kelas usia yang tersedia.']);
+                }
+                $registration = new AdminRecord([
+                    'section' => 'registrations', 'title' => $data['nama_siswa'], 'subtitle' => 'Kelas '.$studentClasses[$group],
+                    'status' => 'new', 'amount' => 100000, 'date' => \Illuminate\Support\Carbon::today('Asia/Jayapura')->toDateString(),
+                    'payload' => [...self::profile($data, $documents), 'registration_type' => 'Pendaftaran Siswa Reguler',
+                        ...($receipt ? ['payment_receipt' => $receipt] : [])],
+                ]);
+                \App\Services\StudentFamily::applyRegistrationFee($registration);
+                $registration->save();
+            });
+        }, $admin);
+    }
+
+    public static function withDocuments(Request $request, Closure $save, bool $includeReceipt = false): mixed
     {
         $disk = Storage::disk('local');
         $documents = [];
+        $receipt = null;
         try {
             foreach (array_keys(self::DOCUMENTS) as $field) {
                 if (!$request->hasFile($field)) continue;
@@ -140,9 +178,18 @@ class StudentEnrollment
                 $documents[$field] = $path;
             }
 
-            return $save($documents);
+            if ($includeReceipt) {
+                $receipt = $request->file('receipt')->store('payment-receipts', 'local');
+                if (!$receipt) throw ValidationException::withMessages(['receipt' => 'Gagal menyimpan bukti bayar. Silakan coba lagi.']);
+            }
+            return $save($documents, $receipt);
         } catch (\Throwable $error) {
+            if ($receipt) $disk->delete($receipt);
             $disk->delete(array_values($documents));
+            if ($error instanceof \Illuminate\Database\UniqueConstraintViolationException
+                && str_contains($error->getMessage(), 'records_nik_key_unique')) {
+                throw ValidationException::withMessages(['nik' => 'NIK siswa sudah terdaftar. Periksa nomor atau hubungi admin.']);
+            }
             throw $error;
         }
     }

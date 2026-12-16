@@ -1,7 +1,7 @@
 @extends('admin.layouts.admin')
 @section('title', 'Kirim Akses Portal')
 @section('header-return')
-    <a class="btn page-return-button" href="{{ route('admin.index', ['section' => 'registrations', 'status' => $registration->status]) }}" aria-label="Kembali ke daftar pendaftaran"><x-admin.icon name="arrow-left" /></a>
+    <a class="btn page-return-button" href="{{ route('admin.index', ['section' => 'registrations', 'status' => $registration->status]) }}" aria-label="Kembali ke daftar pendaftaran"><x-admin.icon name="chevron" /></a>
 @endsection
 @section('content')
     <section class="panel registration-access-panel" aria-labelledby="registration-access-heading">

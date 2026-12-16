@@ -45,7 +45,7 @@ class RegistrationPaymentSetting extends Model
             $message[] = 'Potongan pendaftaran: Rp'.number_format((float) $discount['discount'], 2, ',', '.').' ('.$discount['reason'].').';
             if ($registration->amount === '0.00') {
                 $message[] = 'Biaya pendaftaran dibebaskan. Admin akan menyiapkan akses portal.';
-                if (data_get($registration->payload, 'family_registration_waiver')) $message[] = 'Iuran SPP mengikuti tagihan keluarga yang sudah terdaftar.';
+                if (data_get($registration->payload, 'family_registration_waiver')) $message[] = 'SPP mengikuti tagihan keluarga yang sudah terdaftar.';
 
                 return implode("\n", $message);
             }

@@ -1,10 +1,10 @@
 .billing-summary {
-    display: grid; grid-template-columns: minmax(180px, 1fr) 2fr;
+    display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
     align-items: center; gap: 32px; border-radius: 18px 18px 0 0;
-    padding: 24px 28px; color: #fff;
+    padding: 24px 28px; color: #fff; color-scheme: dark; box-shadow: inset 0 1px 0 #ffffff38;
     background: linear-gradient(115deg,#101e35 15%,#163952 70%,#12635f);
 }
-.billing-progress h2 { font-size: 18px; margin: 0; }
+.billing-progress h2 { color: inherit; font-size: 18px; margin: 0; }
 .billing-percent { display: flex; gap: 8px; align-items: baseline; color: #e1ebf8; }
 .billing-percent strong { font-size: 34px; color: #ffda7b; letter-spacing: -.04em; }
 .billing-progress progress { display: block; width: 100%; height: 8px; border: none; border-radius: 6px; overflow: hidden; background: #39526b; }
@@ -15,6 +15,7 @@
 .billing-amounts div { border-left: 1px solid #ffffff40; padding-left: 22px; }
 .billing-amounts span { display: block; font-size: 13px; color: #e1ebf8; }
 .billing-amounts strong { font-size: 19px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.academy-admin .billing-summary + .billing-report { border-radius: 0 0 18px 18px; }
 .billing-report { background: var(--surface); padding: 0 24px; border: 1px solid var(--border); border-radius: 0 0 18px 18px; margin-bottom: 20px; }
 .billing-report summary { display: flex; align-items: center; gap: 12px; padding: 15px 0; }
 .billing-report summary span { flex: 1; }
@@ -26,6 +27,37 @@
 .dues-table .dues-student-name { display: inline-flex; align-items: center; gap: 10px; }
 .dues-student-name .player-photo { width: 36px; height: 36px; font-size: 13px; }
 .dues-table .btn.primary { box-shadow: none; }
+/* The payment toolbar occupies the title row on desktop. */
+@media(min-width: 1024px) {
+    .academy-admin .content:has(> .finance-toolbar) > .page-heading {
+        min-height: 0;
+        padding: 0;
+        margin: 0;
+    }
+    .academy-admin .finance-toolbar {
+        min-height: var(--masthead);
+        padding-block: 12px;
+        margin-bottom: var(--gutter);
+    }
+}
+.finance-toolbar .dues-period-form, .dues-filters .field { min-width: 0; }
+.finance-toolbar :is(input[type=month],.dues-settings-link) { min-height: 44px; }
+.dues-roster .dues-filters {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(142px,20%) minmax(162px,22%);
+    align-items: end;
+    gap: 12px;
+}
+.dues-roster .dues-filters :is(input, select) { width: 100%; min-width: 0; min-height: 44px; }
+.dues-table .dues-student-name span:last-child { overflow-wrap: anywhere; }
+.dues-table .player-photo { flex: none; }
+@media(min-width: 768px) {
+    .dues-table { min-width: 0; }
+    .dues-table :is(th,td) { padding-inline: clamp(6px,1vw,14px); }
+    .dues-table .record-name { min-width: 144px; }
+    .dues-table .record-actions { white-space: normal; }
+    .dues-table .btn { white-space: normal; }
+}
 @media(max-width: 767px) {
     .billing-summary { grid-template-columns: 1fr; gap: 16px; padding: 18px; }
     .billing-progress { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
@@ -39,10 +71,18 @@
     .billing-amounts span { font-size: 12px; }
     .billing-report { padding-inline: 14px; font-size: 13px; }
     .billing-report summary { gap: 6px; }
-    .dues-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .dues-roster .dues-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; }
     .dues-filters .field:first-of-type { grid-column: 1/-1; }
     .finance-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end; }
-    .dues-period-form input { width: 100%; min-width: 0; }
+    .finance-toolbar .dues-period-form input { width: 100%; min-width: 0; }
     .finance-toolbar .dues-settings-link { padding-inline: 10px; font-size: 13px; }
     .finance-toolbar > p { grid-column: 1/-1; }
+}
+
+@media(max-width: 374px) {
+    .finance-toolbar, .dues-roster .dues-filters { grid-template-columns: minmax(0,1fr); }
+    .billing-progress { grid-template-columns: 1fr; }
+    .billing-report summary { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
+    .billing-report summary strong { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
+    .billing-report summary svg:last-child { grid-area: 1 / 3 / 3; }
 }

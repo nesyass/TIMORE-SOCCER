@@ -9,7 +9,7 @@
                 ['award','Prestasi sekolah','Foto dan hasil kompetisi',route('admin.index','achievements')],
             ],
             'Pembayaran'=>[
-                ['wallet','Iuran siswa','Tarif SPP dan cara pembayaran',route('admin.dues.settings')],
+                ['wallet','SPP siswa','Tarif SPP dan cara pembayaran',route('admin.dues.settings')],
                 ['receipt','Pembayaran pendaftaran','Petunjuk pembayaran untuk pendaftar',route('admin.registrations.payment-settings')],
             ],
         ] as $heading=>$links)
