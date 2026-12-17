@@ -79,7 +79,7 @@ class AdminDashboardTest extends TestCase
 
         $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('7 pendaftaran dalam proses');
         $this->get('/admin/registrations?status=attention')->assertOk()
-            ->assertViewHas('records', fn ($items) => $items->pluck('title')->all() === array_map(fn ($i) => "Pendaftar $i", range(7,1)));
+            ->assertViewHas('records', fn ($items) => $items->pluck('title')->all() === array_map(fn ($i) => "Pendaftar $i", range(1, 7)));
     }
 
     public function test_search_treats_like_wildcards_and_quotes_as_literal_characters(): void
@@ -183,10 +183,26 @@ class AdminDashboardTest extends TestCase
 
     public function test_overview_and_filtered_lists_count_the_same_registrations(): void
     {
+        \Illuminate\Support\Facades\Storage::fake('local');
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->post('/admin/registrations', ['title' => 'Pendaftar baru', 'group' => 'U-12'])->assertRedirect();
-        $this->post('/admin/registrations', ['title' => 'Pendaftar kedua', 'status' => 'active', 'group' => 'U-12'])->assertRedirect();
+        $base = [
+            'tanggal_lahir' => '2015-05-10', 'program_usia' => 'U-12', 'nama_wali' => 'Wali QA',
+            'no_whatsapp' => '081234567890', 'catatan' => '', 'nomor_kk' => '1234567890123456',
+            'nama_ayah' => 'Ayah QA', 'nama_ibu' => 'Ibu QA', 'tempat_lahir' => 'Tidore',
+            'alamat' => 'Jl. QA', 'hubungan_wali' => 'Ayah', 'asal_sekolah' => 'SD QA',
+            'dokumen_kk' => \Illuminate\Http\UploadedFile::fake()->image('kk.png'),
+            'dokumen_akta' => \Illuminate\Http\UploadedFile::fake()->image('akta.png'),
+            'receipt' => \Illuminate\Http\UploadedFile::fake()->image('bukti.png'),
+        ];
+        $this->actingAs($admin)->post('/admin/registrations', ['nama_siswa' => 'Pendaftar baru', 'nik' => '2234567890123451'] + $base)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/admin/registrations', [
+            'nama_siswa' => 'Pendaftar kedua', 'status' => 'active', 'nik' => '2234567890123452',
+            'dokumen_kk' => \Illuminate\Http\UploadedFile::fake()->image('kk2.png'),
+            'dokumen_akta' => \Illuminate\Http\UploadedFile::fake()->image('akta2.png'),
+            'receipt' => \Illuminate\Http\UploadedFile::fake()->image('bukti2.png'),
+        ] + $base)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('records', ['title' => 'Pendaftar kedua', 'status' => 'new']);
         AdminRecord::create(['section' => 'registrations', 'title' => 'Sudah aktif', 'status' => 'active']);
 

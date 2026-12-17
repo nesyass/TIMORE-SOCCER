@@ -59,7 +59,7 @@ class PublicAndPortalTest extends TestCase
         $this->assertNotNull(data_get($registration->payload, 'family_registration_waiver'));
         $this->actingAs(User::factory()->create(['is_admin' => true]))
             ->get(route('admin.registrations.payment-instructions', $registration))->assertOk()
-            ->assertSee('Biaya pendaftaran dibebaskan')->assertSee('Iuran SPP mengikuti tagihan keluarga');
+            ->assertSee('Biaya pendaftaran dibebaskan')->assertSee('SPP mengikuti tagihan keluarga');
         $this->get('/admin/registrations')->assertOk()->assertSee('Konfirmasi pendaftaran')->assertDontSee('Siapkan WhatsApp');
         $path = route('admin.registrations.verify', $registration);
         $this->post($path, ['confirmed' => 1, 'amount' => 100000])->assertSessionHasErrors('amount');
@@ -111,8 +111,8 @@ class PublicAndPortalTest extends TestCase
             ->assertSee('Persiter Ternate')
             ->assertDontSee('Coach Draf')
             ->assertSee('Juara 1 Nasional')
-            ->assertSee('KANAL RESMI')
-            ->assertSee('SEKRETARIAT &amp; LAPANGAN', false)
+            ->assertSee('Jl. Kemakmuran No. 869 Tidore')
+            ->assertSee('&#64;timoresoccerschool', false)
             ->assertDontSee('PROGRAM PELATIHAN')
             ->assertDontSee('Kode Etik Atlet')
             ->assertDontSee('FREE TRIAL')
@@ -547,7 +547,7 @@ class PublicAndPortalTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('DAFTAR SISWA')
+            ->assertSee('Daftar Jadi Siswa')
             ->assertSee('href="'.route('public.tournaments.show', $tournament).'#daftar-tim"', false)
             ->assertSee('href="'.route('public.tournaments.show', $upcoming).'"', false)
             ->assertDontSee(route('public.tournaments.show', $upcoming).'#daftar-tim');
@@ -560,7 +560,7 @@ class PublicAndPortalTest extends TestCase
             ->assertDontSee('IKUTI TURNAMEN BERSAMA TIMORE')->assertDontSee('Lihat poster')
             ->assertSee('BERLANGSUNG')
             ->assertDontSee('DAFTAR TURNAMEN')->assertSee('id="daftar-tim"', false)
-            ->assertSee('KANAL RESMI')
+            ->assertSee('&#64;timoresoccerschool', false)
             ->assertDontSee('JADWAL & AGENDA TURNAMEN')
             ->assertDontSee('Rahasia PIC')
             ->assertDontSee('+628111111111');

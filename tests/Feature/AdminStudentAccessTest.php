@@ -40,9 +40,9 @@ class AdminStudentAccessTest extends TestCase
     public function test_admin_must_assign_a_class_and_can_repair_existing_students(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $this->get('/admin/registrations')->assertOk()->assertSee('id="create-group" name="group" required', false);
+        $this->get('/admin/registrations')->assertOk()->assertSee('id="program_usia"', false)->assertSee('name="program_usia"', false);
         $this->get('/admin/students')->assertOk()->assertSee('id="create-group" name="group" required', false);
-        $this->post('/admin/registrations', ['title' => 'Pendaftar QA'])->assertSessionHasErrors('group');
+        $this->post('/admin/registrations', ['nama_siswa' => 'Pendaftar QA'])->assertSessionHasErrors('program_usia');
         $registration = AdminRecord::create(['section' => 'registrations', 'title' => 'Pendaftar QA', 'status' => 'waiting_payment']);
         $this->post("/admin/registrations/{$registration->id}/verify")->assertSessionHasErrors('group');
         $this->assertSame('waiting_payment', $registration->refresh()->status);
@@ -99,7 +99,8 @@ class AdminStudentAccessTest extends TestCase
         foreach (['registrations', 'dues'] as $section) {
             $this->assertDatabaseMissing('records', ['section' => $section]);
         }
-        $this->post($url, $fields)->assertSessionHasErrors('title');
+        $this->post($url, $fields)->assertSessionHasErrors('nik');
+        $this->post($url, ['nik' => '1234567890123457'] + $fields)->assertSessionHasErrors('title');
         $this->assertDatabaseCount('student_accounts', 1);
         $this->assertDatabaseCount('records', 1);
         $this->assertSame('Ibu QA', \Illuminate\Support\Facades\Crypt::decrypt($student->payload['identity_details'])['nama_ibu']);
@@ -211,15 +212,23 @@ class AdminStudentAccessTest extends TestCase
 
     public function test_timely_confirmation_issues_access_that_can_be_reset(): void
     {
+        Storage::fake('local');
         $this->travelTo(Carbon::parse('2026-11-23 12:00:00', 'UTC'));
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $profile = [
             'group' => 'U-12', 'whatsapp' => '+1 202 555 0100', 'birth_date' => '2015-08-19',
             'guardian_name' => 'Wali QA', 'notes' => 'Hubungi wali sebelum latihan.',
         ];
-        $this->post('/admin/registrations', ['title' => 'Siswa QA', 'birth_date' => '2027-01-01'] + $profile)
-            ->assertSessionHasErrors('birth_date');
-        $this->post('/admin/registrations', ['title' => 'Siswa QA'] + $profile)->assertSessionHasNoErrors();
+        $registrationPayload = [
+            'nama_siswa' => 'Siswa QA', 'program_usia' => $profile['group'], 'no_whatsapp' => $profile['whatsapp'],
+            'tanggal_lahir' => $profile['birth_date'], 'nama_wali' => $profile['guardian_name'], 'catatan' => $profile['notes'],
+            'nik' => '3234567890123456', 'nomor_kk' => '3234567890123457', 'nama_ayah' => 'Ayah QA', 'nama_ibu' => 'Ibu QA',
+            'tempat_lahir' => 'Tidore', 'alamat' => 'Jl. QA', 'hubungan_wali' => 'Ayah', 'asal_sekolah' => 'SD QA',
+            'dokumen_kk' => UploadedFile::fake()->image('kk.png'), 'dokumen_akta' => UploadedFile::fake()->image('akta.png'),
+        ];
+        $this->post('/pendaftaran', ['tanggal_lahir' => '2027-01-01'] + $registrationPayload)
+            ->assertSessionHasErrors('tanggal_lahir');
+        $this->post('/pendaftaran', $registrationPayload)->assertSessionHasNoErrors();
         $record = AdminRecord::where('section', 'registrations')->sole();
         $record->forceFill(['created_at' => now()->subHours(167)])->save();
         $url = "/admin/registrations/{$record->id}/verify";

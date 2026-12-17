@@ -37,10 +37,24 @@ class AdminStudentClassTest extends TestCase
         $this->post("/admin/students/{$student->id}/class", ['from_group' => 'U-14', 'age' => 12])->assertSessionHasErrors('age');
         $this->post("/admin/students/{$student->id}/class", ['from_group' => 'U-17', 'age' => 12])->assertSessionHasNoErrors();
         $this->post('/admin/students/classes/17/archive')->assertSessionHasNoErrors();
-        $this->post('/admin/registrations', ['title' => 'Calon siswa QA', 'group' => 'U-17'])->assertSessionHasErrors('group');
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $registrationPayload = [
+            'nama_siswa' => 'Calon siswa QA', 'tanggal_lahir' => '2010-05-10', 'program_usia' => 'U-17',
+            'nama_wali' => 'Wali QA', 'no_whatsapp' => '081234567890', 'catatan' => '',
+            'nik' => '4234567890123456', 'nomor_kk' => '4234567890123457', 'nama_ayah' => 'Ayah QA', 'nama_ibu' => 'Ibu QA',
+            'tempat_lahir' => 'Tidore', 'alamat' => 'Jl. QA', 'hubungan_wali' => 'Ayah', 'asal_sekolah' => 'SMA QA',
+            'dokumen_kk' => \Illuminate\Http\UploadedFile::fake()->image('kk.png'),
+            'dokumen_akta' => \Illuminate\Http\UploadedFile::fake()->image('akta.png'),
+            'receipt' => \Illuminate\Http\UploadedFile::fake()->image('bukti.png'),
+        ];
+        $this->post('/admin/registrations', $registrationPayload)->assertSessionHasErrors('program_usia');
         $this->post("/admin/students/{$student->id}/class", ['from_group' => 'U-12', 'age' => 17])->assertSessionHasErrors('age');
         $this->post('/admin/students/classes/17/restore')->assertSessionHasNoErrors();
-        $this->post('/admin/registrations', ['title' => 'Calon siswa QA', 'group' => 'U-17'])->assertSessionHasNoErrors();
+        $this->post('/admin/registrations', [
+            'dokumen_kk' => \Illuminate\Http\UploadedFile::fake()->image('kk2.png'),
+            'dokumen_akta' => \Illuminate\Http\UploadedFile::fake()->image('akta2.png'),
+            'receipt' => \Illuminate\Http\UploadedFile::fake()->image('bukti2.png'),
+        ] + $registrationPayload)->assertSessionHasNoErrors();
         $this->post('/admin/students/classes/17/archive')->assertSessionHasErrors('class');
     }
 }

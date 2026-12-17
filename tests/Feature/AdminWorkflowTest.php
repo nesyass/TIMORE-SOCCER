@@ -214,7 +214,7 @@ class AdminWorkflowTest extends TestCase
             'created_at' => $now, 'updated_at' => $now,
         ], range(1, 201)));
 
-        $this->post('/admin/dues/generate', ['month' => '2026-11', 'amount' => '150000'])->assertSessionHas('success', '201 tagihan iuran berhasil dibuat.');
+        $this->post('/admin/dues/generate', ['month' => '2026-11', 'amount' => '150000'])->assertSessionHas('success', '201 tagihan SPP berhasil dibuat.');
         $this->post('/admin/dues/generate', ['month' => '2026-11', 'amount' => '200000'])->assertSessionHasNoErrors();
         $this->assertSame(201, AdminRecord::where('section', 'dues')->where('amount', 150000)->count());
         $this->assertSame(201, AdminRecord::where('section', 'dues')->count());

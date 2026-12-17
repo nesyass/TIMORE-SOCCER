@@ -16,13 +16,15 @@ class AdminProfilePublicationTest extends TestCase
         $this->get('/admin/profile')->assertForbidden();
         $admin = User::factory()->create(['is_admin' => true, 'password' => 'old-password']);
         $this->actingAs($admin)->get('/admin/profile')->assertOk();
-        $fields = ['username' => 'admin.qa', 'password' => 'new-password-123', 'password_confirmation' => 'new-password-123'];
-        $this->put('/admin/profile', $fields + ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+        $usernameFields = ['change' => 'username', 'username' => 'admin.qa'];
+        $passwordFields = ['change' => 'password', 'password' => 'new-password-123', 'password_confirmation' => 'new-password-123'];
+        $this->put('/admin/profile', $usernameFields + ['current_password' => 'wrong'])->assertSessionHasErrors('current_password');
         $this->assertNull($admin->refresh()->username);
-        $this->put('/admin/profile', $fields + ['current_password' => 'old-password'])->assertSessionHasNoErrors();
+        $this->put('/admin/profile', $usernameFields + ['current_password' => 'old-password'])->assertSessionHasNoErrors();
+        $this->put('/admin/profile', $passwordFields + ['current_password' => 'old-password'])->assertSessionHasNoErrors();
         $this->get('/admin/profile')->assertOk();
         $this->post('/admin/logout');
-        $this->post('/login', ['login' => 'admin.qa', 'password' => $fields['password']])->assertRedirect(route('admin.dashboard'));
+        $this->post('/login', ['login' => 'admin.qa', 'password' => $passwordFields['password']])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($admin, 'web');
     }
 
