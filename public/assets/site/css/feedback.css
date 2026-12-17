@@ -48,6 +48,30 @@ body :is(.field-error,.password-setup-error,.text-red-400[role=status],#profile-
     display: block; color: var(--feedback-error) !important; background: var(--feedback-error-bg);
     font-size: 14px; font-weight: 600; line-height: 1.5; margin-top: 6px; padding: 7px 10px; border-radius: 8px;
 }
+body .required-mark { color: var(--feedback-error); font-weight: 800; margin-left: 2px; }
+body .form-required-note { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-muted, #9ca3af); }
+body .enrollment-fields [data-enrollment-validation] { display: grid; gap: 20px; min-width: 0; }
+body .enrollment-fields [data-enrollment-validation] > div:first-child h2 { margin-bottom: 6px; }
+body .enrollment-fields .form-required-note { margin: 0; }
+body :is(input,select,textarea)[aria-invalid="true"] {
+    border-color: var(--feedback-error) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--feedback-error) 35%, transparent);
+}
+body :is(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
+    text-align: left;
+    justify-content: flex-start;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+body :is(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"])::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+    width: 100%;
+}
+.modal :is(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]) {
+    width: 100%;
+    min-width: 0;
+}
 body :is(.password-setup-form,.password-setup-logout,.password-change,.password-actions) :is(button[type=submit],a.btn) {
     display: inline-flex; align-items: center; justify-content: center; min-height: 46px;
     height: auto; padding: 12px 20px; line-height: 1.35; font-size: 15px; font-weight: 700;
@@ -61,7 +85,7 @@ body :is(.password-setup-form,.password-change) button[type=submit]:hover { back
 body.password-setup main form button[type=submit] { width: 100%; }
 body .password-setup-logout button[type=submit] { color: var(--site-text); background: rgb(var(--site-input)); border: 1px solid rgb(var(--site-muted)); }
 body .password-setup-logout button[type=submit]:hover { color: var(--feedback-error); background: var(--feedback-error-bg); }
-body .password-change { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+body .password-change { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 body .password-change > div:last-child { grid-column:1/-1; display:flex; justify-content:flex-end; }
 body .password-change > div { min-width:0; }
 body .password-change input { box-sizing:border-box; width:100%; min-height:44px; }

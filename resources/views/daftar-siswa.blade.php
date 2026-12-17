@@ -57,7 +57,7 @@
                         </div>
                     </aside>
                     <div class="join-panel">
-                        <form id="registrationForm" action="{{ route('public.registrations.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                        <form id="registrationForm" action="{{ route('public.registrations.store') }}" method="POST" enctype="multipart/form-data" novalidate class="space-y-4">
                             @csrf
                             @include('partials.enrollment-fields', ['adminRegistration' => false])
                             <button
@@ -90,6 +90,7 @@
             // Kunci tombol setelah dikirim agar pendaftaran tidak terkirim dua kali saat koneksi lambat.
             const registrationForm = document.getElementById('registrationForm');
             registrationForm?.addEventListener('submit', event => {
+                if (event.defaultPrevented) return;
                 const button = registrationForm.querySelector('[type="submit"]');
                 if (registrationForm.dataset.submitting === '1') {
                     event.preventDefault();

@@ -14,7 +14,7 @@
         <header>
             <div>
                 <h2 id="training-heading">{{ $day->locale('id')->translatedFormat('l, d F Y') }}</h2>
-                <small>{{ $sessions->count() }} sesi &middot; {{ $day->timezoneName }}</small>
+                <small>{{ $sessions->count() }} sesi</small>
             </div>
             <form data-auto-filter action="{{ route('admin.index','schedules') }}" class="training-picker">
                 @unless($todayLocal->isSameDay($day))

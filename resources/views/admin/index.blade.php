@@ -13,7 +13,9 @@
     $filterStatuses = array_intersect_key($statuses, array_flip($allowedStatuses));
     if ($statusTabs) $filterStatuses = array_intersect_key($statuses, $statusTabs);
     if ($section === 'registrations') $filterStatuses['attention'] = 'Dalam proses';
-    if ($section === 'tournaments') $filterStatuses['upcoming'] = 'Akan datang';
+    $tournamentEventStatuses = $section === 'tournaments' ? \App\Models\AdminRecord::EVENT_STATUS_LABELS : [];
+    $selectedStatus = $section === 'tournaments' && request('status') === 'upcoming' ? 'published' : request('status');
+    $selectedEventStatus = $eventStatus ?? ($section === 'tournaments' && request('status') === 'upcoming' ? 'upcoming' : null);
     $addLabel = match ($section) {
         'registrations' => 'Tambah pendaftaran', 'students' => 'Tambah siswa', 'coaches' => 'Tambah pelatih',
         'schedules' => 'Tambah jadwal', 'tournaments' => 'Buat turnamen',
@@ -29,7 +31,7 @@
         'team-registrations' => ['Belum ada tim mendaftar', 'Tim dari SSB lain akan muncul setelah mengirim formulir.'],
         default => ['Belum ada data', 'Tambahkan data untuk mengisi daftar ini.'],
     };
-    $hasFilters = ($section === 'registrations' && request('status') === 'new') ? request()->filled('q') : request()->anyFilled(['q', 'status', 'period']);
+    $hasFilters = ($section === 'registrations' && request('status') === 'new') ? request()->filled('q') : request()->anyFilled(['q', 'status', 'event_status', 'period']);
     $filtering = $hasFilters || $studentClass !== null;
     $classLabels = ['' => 'Semua kelas', ...$studentClasses];
     $isStudents = $section === 'students';
@@ -69,7 +71,7 @@
     @endif
     @if($scheduleDate)
         @push('page-styles')
-            <link rel="stylesheet" href="{{ asset('assets/admin/css/training.css') }}">
+            <link rel="stylesheet" href="{{ asset('assets/admin/css/training.css').'?v='.filemtime(public_path('assets/admin/css/training.css')) }}">
         @endpush
         @include('admin.training-calendar')
     @endif
@@ -103,13 +105,23 @@
             @unless($statusTabs)
             @if(!$isStudents)
             <div class="field ">
-                <label for="record-status" class="sr-only">{{ match ($section) { 'students' => 'Status siswa', 'schedules' => 'Status tanggal ini', default => 'Status' } }}</label>
+                <label for="record-status" class="sr-only">{{ match ($section) { 'students' => 'Status siswa', 'schedules' => 'Status tanggal ini', 'tournaments' => 'Status publikasi', default => 'Status' } }}</label>
                 <select id="record-status" name="status">
-                <option value="">Semua status</option>
+                <option value="">{{ $section === 'tournaments' ? 'Semua publikasi' : 'Semua status' }}</option>
                 @foreach ($filterStatuses as $state => $name)
-                    <option value="{{ $state }}" @selected(request('status') === $state)>{{ $name }}</option>
+                    <option value="{{ $state }}" @selected($selectedStatus === $state)>{{ $name }}</option>
                 @endforeach
             </select></div>
+            @if($tournamentEventStatuses)
+            <div class="field ">
+                <label for="record-event-status" class="sr-only">Status kegiatan</label>
+                <select id="record-event-status" name="event_status">
+                <option value="">Semua kegiatan</option>
+                @foreach ($tournamentEventStatuses as $state => $name)
+                    <option value="{{ $state }}" @selected($selectedEventStatus === $state)>{{ $name }}</option>
+                @endforeach
+            </select></div>
+            @endif
             @endif
             @endunless
             @if($statusTabs && is_string(request("status")))<input type="hidden" name="status" value="{{ request("status") }}">@endif
@@ -151,7 +163,7 @@
             @include('admin.pagination',['items'=>$records])
         @else
             <div class="table-wrap">
-                <table @class(['records-table', 'registration-table' => $section === 'registrations']) aria-labelledby="page-title">
+                <table @class(['records-table', 'registration-table' => $section === 'registrations', 'tournament-table' => $section === 'tournaments']) aria-labelledby="page-title">
                     <thead><tr>@unless(in_array($section,['registrations','coaches','achievements','tournaments','schedules']))<th scope="col">ID</th>@endunless<th scope="col">{{ $meta[2] }}</th><th scope="col">{{ $section === 'tournaments' ? 'Pendaftaran' : 'Status' }}</th>
                         @if($scheduleDate)<th scope="col">Hari &amp; jam (WIT)</th><th scope="col">Lapangan</th>@endif
                         @unless($scheduleDate)
@@ -190,7 +202,7 @@
                                     @php($nextHoliday = $record->scheduleHolidays->first())
                                     @php($onHoliday = $nextHoliday?->session_date->toDateString() === $scheduleDate)
                                     <td data-label="Status">
-                                        <div>
+                                        <div class="schedule-status-stack">
                                             <x-admin.status-badge :status="$record->status === 'active' ? ($onHoliday ? 'holiday' : 'regular') : $record->status" />
                                             @if($nextHoliday)
                                                 <small class="subtitle">{{ $onHoliday ? $nextHoliday->reason : 'Libur '. $nextHoliday->session_date->locale('id')->translatedFormat('d M Y') }}</small>
@@ -199,22 +211,27 @@
                                     </td>
                                     @php($routineSlot = $record->scheduleSlot())
                                     <td data-label="Hari &amp; jam (WIT)">
-                                        <strong>{{ $routineSlot['day'] }}</strong>
-                                        <small class="subtitle">{{ $routineSlot['time'] }}</small>
-                                        @if($record->date && $record->date->toDateString() > today('Asia/Jayapura')->toDateString())
-                                            <small class="subtitle">Mulai {{ $record->date->locale('id')->translatedFormat('d M Y') }}</small>
-                                        @endif
+                                        <div class="schedule-slot-stack">
+                                            <strong>{{ $routineSlot['day'] }}</strong>
+                                            <small class="subtitle">{{ $routineSlot['time'] }}</small>
+                                            @if($record->date && $record->date->toDateString() > today('Asia/Jayapura')->toDateString())
+                                                <small class="subtitle">Mulai {{ $record->date->locale('id')->translatedFormat('d M Y') }}</small>
+                                            @endif
+                                        </div>
                                     </td>
                                     <td data-label="Lapangan">{{ $routineSlot['location'] ?: 'Belum diatur' }}</td>
                                 @else
                                 <td data-label="{{ $section === 'tournaments' ? 'Pendaftaran' : 'Status' }}">@if($section === 'tournaments')
-                                    @if($record->status !== 'published')
-                                        <x-admin.status-badge :status="$record->status"/>
-                                    @elseif($record->canOpenTeamRegistration())
-                                        <span class="pill pill-success">Terbuka</span>
-                                    @else
-                                        <span class="pill pill-neutral">Tertutup</span>
-                                    @endif
+                                    <div class="tournament-status-stack">
+                                        @if($record->status !== 'published')
+                                            <x-admin.status-badge :status="$record->status"/>
+                                        @elseif($record->canOpenTeamRegistration())
+                                            <span class="pill pill-success">Terbuka</span>
+                                        @else
+                                            <span class="pill pill-neutral">Tertutup</span>
+                                        @endif
+                                        <small class="subtitle">{{ $record->status === 'published' ? 'Terbit · ' : '' }}{{ $record->eventStatusLabel() }}</small>
+                                    </div>
                                 @elseif($section === 'registrations' && $record->status === 'waiting_payment' && data_get($record->payload, 'family_registration_waiver') && !$waitingForAccess)<span class="pill pill-info">Perlu konfirmasi</span>@else<x-admin.status-badge :status="$record->status" />@endif</td>
                                 @if($section === 'registrations')
                                     <td data-label="Batas bayar">@if(data_get($record->payload, 'family_registration_waiver'))Bebas biaya keluarga @else{{ data_get($record->payload, 'verified_at') ? 'Pembayaran terverifikasi' : $record->registrationDeadline()->timezone('Asia/Jayapura')->locale('id')->translatedFormat('d M Y, H.i') }}@endif</td>
@@ -224,8 +241,11 @@
                                 @if($section === 'students')
                                     <td data-label="Username">{{ $record->account?->username ?? 'Belum punya akun' }}</td>
                                 @elseif($section === 'tournaments')
-                                    <td data-label="Tim terdaftar">{{ $record->team_entries_count }}
-                                        @if($record->waiting_teams)<small class="subtitle">{{ $record->waiting_teams }} dalam proses</small>@endif
+                                    <td data-label="Tim terdaftar">
+                                        <div class="tournament-metric">
+                                            <strong>{{ $record->team_entries_count }}</strong>
+                                            @if($record->waiting_teams)<small class="subtitle">{{ $record->waiting_teams }} dalam proses</small>@endif
+                                        </div>
                                     </td>
                                     @php($fee = data_get($record->payload, 'content.entry_fee') ?? $record->amount)
                                     <td data-label="Biaya per tim" class="money">{{ is_numeric($fee) ? 'Rp '.\Illuminate\Support\Number::format((float) $fee, maxPrecision: 2, locale: 'id') : 'Belum diatur' }}</td>
@@ -273,6 +293,16 @@
                                             <a class="btn mini" href="{{ route('admin.tournaments.show', $record->tournament) }}">Buka turnamen</a>
                                         @else
                                             <button class="btn mini" type="button" data-open-dialog="edit-{{ $record->id }}">Edit</button>
+                                        @endif
+                                        @if($section === 'tournaments')
+                                            @php([$stateAction, $stateLabel, $stateConfirm] = $record->status === 'published'
+                                                ? ['archive', 'Arsipkan', 'Publikasi dan pendaftaran tim baru akan ditutup. Data tim tetap tersimpan.']
+                                                : ['publish', 'Terbitkan', null])
+                                            <form method="POST" action="{{ route('admin.tournaments.state', $record) }}"
+                                                @if($stateConfirm) data-confirm-title="{{ $stateLabel }} turnamen?" data-confirm-text="{{ $stateConfirm }}" data-confirm-action="{{ $stateLabel }}" @endif>
+                                                @csrf <input type="hidden" name="action" value="{{ $stateAction }}">
+                                                <button class="btn mini" type="submit">{{ $stateLabel }}</button>
+                                            </form>
                                         @endif
                                         @unless (in_array($section, ['registrations', 'team-registrations'], true) || ($section === 'tournaments' && $record->team_entries_count) || ($section === 'students' && $record->account))
                                             <form method="POST" action="{{ route('admin.destroy', [$section, $record->id]) }}" data-confirm-title="Hapus catatan ini?" data-confirm-text="{{ $section === 'tournaments' ? 'Turnamen akan dihapus dari daftar.' : 'Catatan akan dihapus dari daftar.' }}" data-confirm-action="Hapus" data-confirm-danger>

@@ -101,4 +101,66 @@
     .modal .form-actions.wide { position: static; }
     .tournament-teams .filters .field, .filters .field { flex: 1 1 100%; }
     .records-table .record-actions .actions { justify-content: flex-start; }
+    .tournament-table tbody { gap: 14px; }
+    .tournament-table tr {
+        padding: 16px;
+        gap: 0;
+        border-radius: 14px;
+        background: var(--surface-soft);
+    }
+    .tournament-table .record-name {
+        padding: 0 0 12px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid var(--border);
+    }
+    .tournament-table .record-name strong { font-size: 16px; line-height: 1.3; }
+    .tournament-table [data-label]:not(.record-id) {
+        display: grid;
+        grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
+        align-items: start;
+        gap: 4px 12px;
+        padding: 9px 0;
+        border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    .tournament-table .record-name + [data-label] { border-top: 0; }
+    .tournament-table [data-label]:not(.record-id)::before {
+        min-width: 0;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 550;
+        line-height: 1.5;
+        padding-top: 1px;
+    }
+    .tournament-table .tournament-status-stack,
+    .tournament-table .tournament-metric {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 3px;
+        min-width: 0;
+    }
+    .tournament-table .tournament-status-stack .subtitle,
+    .tournament-table .tournament-metric .subtitle {
+        margin: 0;
+        text-align: right;
+        font-size: 12px;
+    }
+    .tournament-table .record-actions {
+        margin-top: 6px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+    }
+    .tournament-table .record-actions .actions {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+        width: 100%;
+    }
+    .tournament-table .record-actions .actions > .btn.primary {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+    .tournament-table .record-actions .action-menu { flex: 0 0 auto; }
 }

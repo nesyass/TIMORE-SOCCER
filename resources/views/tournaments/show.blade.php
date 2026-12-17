@@ -69,8 +69,8 @@
         <div @class(['competition-body', 'with-entry' => $regState === 'open'])>
             <section class="competition-story">
                 <h2>Tentang turnamen</h2>
-                @if(!empty($content['summary']))<p>{{ $content['summary'] }}</p>@endif
-                @if(data_get($tournament->payload, 'notes'))<p>{{ data_get($tournament->payload, 'notes') }}</p>@endif
+                @php($tournamentDescription = data_get($tournament->payload, 'notes') ?: ($content['summary'] ?? null))
+                @if($tournamentDescription)<p>{{ $tournamentDescription }}</p>@endif
                 <dl class="organizer">
                     <div><dt>Penyelenggara</dt><dd>{{ ($content['organizer'] ?? null) ?: 'Timore Soccer School' }}</dd></div>
                     @if (!empty($content['contact']))

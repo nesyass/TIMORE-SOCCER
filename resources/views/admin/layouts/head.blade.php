@@ -15,5 +15,5 @@
 <link rel="stylesheet" href="{{ asset('assets/admin/css/enhancements.css').'?v='.filemtime(public_path('assets/admin/css/enhancements.css')) }}">
 <link rel="stylesheet" href="{{ asset('assets/admin/css/brand.css').'?v='.filemtime(public_path('assets/admin/css/brand.css')) }}">
 @if(in_array(request()->route('section'), ['tournaments','achievements','coaches']) || request()->routeIs('admin.tournaments.*','admin.settings','admin.home-hero.*','admin.dues.settings','admin.registrations.payment-settings'))
-    <link rel="stylesheet" href="{{ asset('assets/admin/css/club.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/admin/css/club.css').'?v='.filemtime(public_path('assets/admin/css/club.css')) }}">
 @endif

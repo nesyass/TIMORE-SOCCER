@@ -114,13 +114,49 @@ class AdminReleaseRegressionTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $record = ['section' => 'tournaments', 'status' => 'published', 'date' => today('Asia/Jayapura')->addDays(2)->toDateString()];
         AdminRecord::create($record + ['title' => 'Turnamen Berikutnya']);
-        foreach (['cancelled', 'finished'] as $status) {
+        foreach (['ongoing', 'cancelled', 'finished'] as $status) {
             AdminRecord::create($record + ['title' => 'Turnamen '.$status, 'payload' => ['content' => ['event_status' => $status]]]);
         }
+        AdminRecord::create(['section' => 'tournaments', 'status' => 'archived', 'date' => today('Asia/Jayapura')->addDays(2)->toDateString(),
+            'title' => 'Turnamen Arsip', 'payload' => ['content' => ['event_status' => 'upcoming']]]);
 
         $this->get('/admin')->assertOk()->assertSee(route('admin.index','tournaments'));
         $this->get('/admin/tournaments?status=upcoming')->assertOk()
-            ->assertSee('Turnamen Berikutnya')->assertDontSee('Turnamen cancelled')->assertDontSee('Turnamen finished');
+            ->assertSee('Turnamen Berikutnya')
+            ->assertDontSee('Turnamen ongoing')
+            ->assertDontSee('Turnamen cancelled')
+            ->assertDontSee('Turnamen finished')
+            ->assertDontSee('Turnamen Arsip');
+
+        $this->get('/admin/tournaments?status=published')->assertOk()
+            ->assertSee('Turnamen Berikutnya')
+            ->assertSee('Turnamen ongoing')
+            ->assertDontSee('Turnamen Arsip');
+
+        $this->get('/admin/tournaments?status=published&event_status=upcoming')->assertOk()
+            ->assertSee('Turnamen Berikutnya')
+            ->assertDontSee('Turnamen ongoing')
+            ->assertDontSee('Turnamen Arsip');
+
+        $this->get('/admin/tournaments?event_status=ongoing')->assertOk()
+            ->assertSee('Turnamen ongoing')
+            ->assertDontSee('Turnamen Berikutnya')
+            ->assertDontSee('Turnamen Arsip');
+
+        $this->get('/admin/tournaments?event_status[]=bad')->assertOk();
+
+        // Action menu offers Archive/Publish directly; Delete is only shown when no teams are registered.
+        $registered = AdminRecord::create($record + ['title' => 'Turnamen Ada Tim']);
+        $registered->teamEntries()->create([
+            'section' => 'team-registrations', 'team_entry_key' => $registered->teamEntryKey('SSB A', 'Tim A', 'U-10'),
+            'title' => 'Tim A', 'subtitle' => 'SSB A', 'status' => 'new', 'date' => today('Asia/Jayapura')->toDateString(),
+        ]);
+        $this->get('/admin/tournaments?q=Turnamen+Ada+Tim')->assertOk()
+            ->assertSee('Arsipkan')
+            ->assertDontSee('<button class="btn mini danger" type="submit">Hapus</button>', false);
+        $this->get('/admin/tournaments?q=Turnamen+Arsip')->assertOk()
+            ->assertSee('Terbitkan')
+            ->assertSee('<button class="btn mini danger" type="submit">Hapus</button>', false);
     }
 
 }

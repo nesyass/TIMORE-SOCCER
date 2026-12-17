@@ -40,10 +40,20 @@
                 <button type="button" class="btn" data-open-dialog="username-{{ $record->id }}">Ganti username</button>
             @endif
             @if($record->status === 'active' && $hasAccount)
-                <button type="button" class="btn" data-open-dialog="password-{{ $record->id }}">Reset sandi</button>
+                <form method="post" action="{{ route('admin.students.account.reset', $record) }}"
+                    data-confirm-title="Reset kata sandi {{ $record->title }}?"
+                    data-confirm-text="Sistem akan membuat kata sandi sementara baru. Sesi login lama siswa akan keluar dan siswa wajib mengganti sandi saat masuk kembali."
+                    data-confirm-action="Reset sandi">
+                    @csrf
+                    <button type="submit" class="btn">Reset sandi</button>
+                </form>
             @elseif($record->status === 'active' && data_get($record->payload, 'registration_id'))
-                <form method="post" action="{{ route('admin.students.account.reset',$record) }}" data-confirm-title="Buat kata sandi baru?" data-confirm-text="Kata sandi lama akan berhenti berlaku.">
-                    @csrf<button class="btn">Terbitkan akses</button>
+                <form method="post" action="{{ route('admin.students.account.reset', $record) }}"
+                    data-confirm-title="Terbitkan akses untuk {{ $record->title }}?"
+                    data-confirm-text="Sistem akan membuat akun dan kata sandi sementara baru untuk dibagikan ke siswa atau wali."
+                    data-confirm-action="Terbitkan akses">
+                    @csrf
+                    <button type="submit" class="btn">Terbitkan akses</button>
                 </form>
             @endif
             <button type="button" class="btn primary" data-open-dialog="edit-{{ $record->id }}">{{ \App\Models\AdminStudentClass::activeCode($group, $studentClasses) ? 'Edit profil' : 'Pilih kelas' }}</button>
@@ -73,37 +83,6 @@
                     @if($usernameRetry)<small class="field-error">{{ $errors->first('username') }}</small>@endif
                 </div>
                 <div class="form-actions wide"><button type="button" class="btn" data-close-dialog>Batal</button><button type="submit" class="btn primary">Simpan username</button></div>
-            </form>
-        </div>
-    </dialog>
-@endif
-
-@if($record->account && $record->status === 'active')
-    @php
-        $passwordForm = 'password-'.$record->id;
-        $retryPassword = $errors->any() && old('_form') === $passwordForm;
-    @endphp
-    <dialog class="modal student-password" id="{{ $passwordForm }}" aria-labelledby="{{ $passwordForm }}-heading" @if($retryPassword) data-restore-form @endif>
-        <div class="modal-content">
-            <h2 id="{{ $passwordForm }}-heading">Reset sandi {{ $record->title }}</h2>
-            <form method="post" action="{{ route('admin.students.account.reset', $record) }}" class="data-form">
-                @csrf
-                <input type="hidden" name="_form" value="{{ $passwordForm }}">
-                @foreach(['password'=>'Sandi baru', 'password_confirmation'=>'Konfirmasi sandi baru', 'current_password'=>'Sandi lama siswa'] as $key=>$label)
-                    <div class="field wide">
-                        <label for="{{ $passwordForm }}-{{ $key }}">{{ $label }}</label>
-                        <input type="password" id="{{ $passwordForm }}-{{ $key }}" name="{{ $key }}" required
-                            @if($key === 'current_password') autocomplete="current-password" @else autocomplete="new-password" minlength="8" maxlength="72" @endif
-                            @if($retryPassword && $errors->has($key)) aria-invalid="true" @endif>
-                        @if($key === 'password')<small>Minimal 8 karakter.</small>@endif
-                        @if($retryPassword && $errors->has($key))<small class="field-error" role="alert">{{ $errors->first($key) }}</small>@endif
-                    </div>
-                @endforeach
-                @if($retryPassword && $errors->has('access'))<div class="alert error wide" role="alert">{{ $errors->first('access') }}</div>@endif
-                <div class="form-actions wide password-actions">
-                    <button class="btn" type="button" data-close-dialog>Batal</button>
-                    <button class="btn primary" type="submit">Oke</button>
-                </div>
             </form>
         </div>
     </dialog>

@@ -435,7 +435,6 @@ class StudentPortalController extends Controller
         $oldHash = $account->getAuthPassword();
 
         $data = $request->validate([
-            'current_password' => $setup ? ['exclude'] : ['required', 'string', 'current_password:student'],
             'password' => ['bail', 'required', 'string', 'min:8', 'max:255', 'confirmed',
                 function (string $attribute, string $value, \Closure $fail) use ($oldHash): void {
                     if (config('hashing.driver') === 'bcrypt' && strlen($value) > 72) {
@@ -445,7 +444,6 @@ class StudentPortalController extends Controller
                     }
                 }],
         ], [
-            'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
             'password.required' => 'Isi kata sandi baru.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',

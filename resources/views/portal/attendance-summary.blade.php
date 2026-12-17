@@ -1,9 +1,19 @@
+@php
+    $ringPercent = max(0, min(100, (int) ($attendanceRate ?? 0)));
+@endphp
 <div class="portal-attendance-content">
     <div class="attendance-rate">
-        <strong class="attendance-ring" style="--rate: {{ $attendanceRate ?? 0 }}%" aria-label="Tingkat kehadiran">
-            {{ $attendanceRate !== null ? $attendanceRate.'%' : '—' }}
-        </strong>
-        <div>
+        <div class="attendance-ring" role="img" aria-label="Tingkat kehadiran {{ $attendanceRate !== null ? $ringPercent.' persen' : 'belum tersedia' }}">
+            <svg class="attendance-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+                <circle class="attendance-ring-track" cx="42" cy="42" r="35" pathLength="100" />
+                @if ($attendanceRate !== null && $ringPercent > 0)
+                    <circle class="attendance-ring-fill" cx="42" cy="42" r="35" pathLength="100"
+                        stroke-dasharray="100" stroke-dashoffset="{{ 100 - $ringPercent }}" />
+                @endif
+            </svg>
+            <strong class="attendance-ring-value">{{ $attendanceRate !== null ? $ringPercent.'%' : '—' }}</strong>
+        </div>
+        <div class="min-w-0">
             <strong>Kehadiran</strong>
             <p class="portal-row-meta">{{ $attendanceRate === null ? 'Belum ada sesi tercatat' : $attendanceSummary['present'].' dari '.$attendanceSummary['total'].' sesi latihan' }}</p>
         </div>

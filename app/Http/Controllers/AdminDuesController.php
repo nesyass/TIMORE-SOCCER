@@ -8,6 +8,7 @@ use App\Models\AdminRecord;
 use App\Models\AdminStudentClass;
 use App\Models\DuesSetting;
 use App\Services\AdminManualPayment;
+use App\Services\FinanceReportExporter;
 use App\Services\StudentDuesBilling;
 use App\Support\UploadLimits;
 use Illuminate\Http\Request;
@@ -34,6 +35,86 @@ class AdminDuesController extends \App\Http\Controllers\Controller
     }
 
     public function index(Request $request)
+    {
+        $report = $this->buildReportQuery($request);
+        $dues = $report['roster']->byClassAndName()->paginate(20)->withQueryString();
+        $items = $dues->getCollection();
+        $relatedIds = $items->pluck('due_id')->merge($items->pluck('pending_id'))->merge($items->pluck('rejected_id'))->filter()->unique();
+        $monthlyBills = StudentDuesBilling::bills()->whereKey($relatedIds->all())->with('student')->get()->keyBy('id');
+        $familySummary = StudentDuesBilling::familySummary($monthlyBills);
+        $reviews = $items->where('payment_status', 'review')->map(function ($student) use ($monthlyBills) {
+            $own = $monthlyBills->get($student->due_id);
+            return $own?->receiptReviewStatus() === 'pending' ? $own : $monthlyBills->get($student->pending_id);
+        })->filter()->unique('id');
+
+        $scheduled = DB::table('dues_publications')->where('billing_month', $report['start'])->whereNull('published_at')->first();
+
+        return view('admin.dues', [
+            'income' => $report['income'],
+            'scheduled' => $scheduled,
+            'month' => $report['month'],
+            'dues' => $dues,
+            'stats' => $report['stats'],
+            'studentClasses' => $report['studentClasses'],
+            'selectedClass' => $report['selectedClass'],
+            'monthlyBills' => $monthlyBills,
+            'familySummary' => $familySummary,
+            'reviews' => $reviews,
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $format = $request->query('format', 'xlsx');
+        if (!is_string($format) || !in_array($format, ['xlsx', 'csv', 'print'], true)) {
+            abort(422, 'Format ekspor tidak didukung.');
+        }
+
+        $report = $this->buildReportQuery($request);
+        $students = $report['roster']->byClassAndName()->get();
+        $relatedIds = $students->pluck('due_id')->merge($students->pluck('pending_id'))->merge($students->pluck('rejected_id'))->filter()->unique();
+        $monthlyBills = StudentDuesBilling::bills()->whereKey($relatedIds->all())->with('student')->get()->keyBy('id');
+        $familySummary = StudentDuesBilling::familySummary($monthlyBills);
+        $cashbook = StudentDuesBilling::income(Carbon::parse($report['start']))
+            ->orderBy('date')
+            ->orderBy('id')
+            ->get(['id', 'date', 'title', 'subtitle', 'amount', 'cash_payment_source']);
+
+        $dataset = FinanceReportExporter::buildDataset([
+            ...$report,
+            'students' => $students,
+            'monthlyBills' => $monthlyBills,
+            'familySummary' => $familySummary,
+            'cashbook' => $cashbook,
+        ]);
+
+        $filename = 'laporan-keuangan-timore-'.$report['month'];
+        $securityHeaders = [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        if ($format === 'print') {
+            return response()->view('admin.dues-report-print', ['dataset' => $dataset])
+                ->withHeaders($securityHeaders);
+        }
+
+        if ($format === 'csv') {
+            return response(FinanceReportExporter::toCsv($dataset), 200, [
+                ...$securityHeaders,
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'.csv"',
+            ]);
+        }
+
+        return response(FinanceReportExporter::toXlsx($dataset), 200, [
+            ...$securityHeaders,
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'.xlsx"',
+        ]);
+    }
+
+    private function buildReportQuery(Request $request): array
     {
         $current = Carbon::now('Asia/Jayapura');
         $month = $request->query('month');
@@ -87,36 +168,26 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         if ($selectedClass !== null) {
             $roster->whereIn('records.payload->group', [$selectedClass, $studentClasses[$selectedClass]]);
         }
-        if ($status === 'review') {
+        $selectedStatus = is_string($status) && in_array($status, ['unpaid', 'review', 'paid'], true) ? $status : null;
+        if ($selectedStatus === 'review') {
             $roster->where('bill.status', 'unpaid')->whereRaw("(({$pending}) OR family.pending_id IS NOT NULL)");
-        } elseif ($status === 'paid') {
+        } elseif ($selectedStatus === 'paid') {
             $roster->whereIn('bill.status', ['paid', 'waived']);
-        } elseif ($status === 'unpaid') {
+        } elseif ($selectedStatus === 'unpaid') {
             $roster->whereRaw("(bill.id IS NULL OR (bill.status = 'unpaid'
                 AND NOT COALESCE(({$pending}), FALSE) AND family.pending_id IS NULL))");
         }
         $term = $request->query('q');
-        if (is_string($term) && trim($term) !== '') {
-            LiteralSearch::contains($roster, 'records.title', trim($term));
+        $searchTerm = is_string($term) && trim($term) !== '' ? trim($term) : null;
+        if ($searchTerm !== null) {
+            LiteralSearch::contains($roster, 'records.title', $searchTerm);
         }
-
-        $dues = $roster->byClassAndName()->paginate(20)->withQueryString();
-        $items = $dues->getCollection();
-        $relatedIds = $items->pluck('due_id')->merge($items->pluck('pending_id'))->merge($items->pluck('rejected_id'))->filter()->unique();
-        $monthlyBills = StudentDuesBilling::bills()->whereKey($relatedIds->all())->with('student')->get()->keyBy('id');
-        $familySummary = StudentDuesBilling::familySummary($monthlyBills);
-        $reviews = $items->where('payment_status', 'review')->map(function ($student) use ($monthlyBills) {
-            $own = $monthlyBills->get($student->due_id);
-            return $own?->receiptReviewStatus() === 'pending' ? $own : $monthlyBills->get($student->pending_id);
-        })->filter()->unique('id');
-
-        $scheduled = DB::table('dues_publications')->where('billing_month', $start)->whereNull('published_at')->first();
 
         $income = StudentDuesBilling::income(Carbon::parse($start))
             ->selectRaw("SUBSTRING_INDEX(cash_payment_source, '-', 1) as source, SUM(amount) as total")
             ->groupBy('source')->pluck('total', 'source');
 
-        return view('admin.dues', compact('income', 'scheduled', 'month', 'dues', 'stats', 'studentClasses', 'selectedClass', 'monthlyBills', 'familySummary', 'reviews'));
+        return compact('month', 'start', 'roster', 'stats', 'studentClasses', 'selectedClass', 'selectedStatus', 'searchTerm', 'income');
     }
 
     public function readNotice(Request $request)

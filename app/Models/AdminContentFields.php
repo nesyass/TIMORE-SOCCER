@@ -23,7 +23,6 @@ class AdminContentFields
     public static function for(string $section): array
     {
         $event = [
-            'summary' => ['Ringkasan untuk kartu', 'textarea', 180],
             'event_status' => ['Status kegiatan', 'select', ['upcoming' => 'Akan datang', 'ongoing' => 'Berlangsung', 'finished' => 'Selesai', 'cancelled' => 'Dibatalkan']],
             'address' => ['Alamat lengkap', 'textarea', 300],
             'maps_url' => ['Tautan peta', 'url', 500],

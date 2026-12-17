@@ -45,7 +45,7 @@
                             @endif
                         </h3>
                         <p class="text-xs text-gray-400 leading-relaxed mt-2">
-                            {{ $content['summary'] ?? data_get($tournament->payload, 'notes') ?: 'Turnamen resmi Timore Soccer School.' }}
+                            {{ \Illuminate\Support\Str::limit(data_get($tournament->payload, 'notes') ?: ($content['summary'] ?? 'Turnamen resmi Timore Soccer School.'), 180) }}
                         </p>
                         <div class="cup-meta mt-4 text-gray-300">
                             @if ($tournament->date)

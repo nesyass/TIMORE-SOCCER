@@ -32,7 +32,7 @@
     @endif
     <div class="overview-grid">
     <section class="panel simple-list training-today">
-        <div class="panel-head"><div><h2>Latihan hari ini</h2><small>{{ $day->timezoneName }}</small></div><a class="btn mini" href="{{ route('admin.index','schedules') }}">Jadwal</a></div>
+        <div class="panel-head"><h2>Latihan hari ini</h2><a class="btn mini" href="{{ route('admin.index','schedules') }}">Jadwal</a></div>
         @include('admin.sessions')
     </section>
     <section class="panel simple-list">

@@ -5,7 +5,7 @@
 @endsection
 @section('content')
     <section class="panel" aria-labelledby="page-title">
-        <form method="GET" data-auto-filter action="{{ route('admin.attendances.index') }}" class="filters" aria-label="Pilih kelas dan tanggal">
+        <form method="GET" data-auto-filter action="{{ route('admin.attendances.index') }}" class="filters attendance-filters" aria-label="Pilih kelas dan tanggal">
             <div class="field">
                 <label for="attendance-class">Kelas</label>
                 <select id="attendance-class" name="class" required>
@@ -23,6 +23,17 @@
                     @endforeach
                 </select>
             </div>
+            @if($activeSessions->count() > 1)
+            <div class="field">
+                <label for="attendance-schedule">Sesi latihan</label>
+                <select id="attendance-schedule" name="schedule" required>
+                    @foreach($activeSessions as $sessionOption)
+                        @php $optTime = $sessionOption->scheduleSlot()['time']; @endphp
+                        <option value="{{ $sessionOption->id }}" @selected($selectedSchedule?->id === $sessionOption->id)>{{ $sessionOption->title }}{{ $optTime ? ' ('.$optTime.')' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
             <noscript><button class="btn" type="submit">Lihat siswa</button></noscript>
         </form>
 
@@ -35,12 +46,13 @@
         @elseif($students->isNotEmpty())
             @php
                 $readOnly = $submitted && !$editing;
-                $sessionParams = ['class' => $selected->code(), 'date' => $date];
-                $retry = old('date') === $date && old('class') === $selected->code() && !$readOnly;
+                $sessionParams = ['class' => $selected->code(), 'date' => $date, ...($selectedSchedule ? ['schedule' => $selectedSchedule->id] : [])];
+                $selectedSlotTime = $selectedSchedule?->scheduleSlot()['time'];
+                $retry = old('date') === $date && old('class') === $selected->code() && (string) old('schedule', $selectedSchedule?->id) === (string) $selectedSchedule?->id && !$readOnly;
             @endphp
             <div data-attendance-search>
                 <div class="panel-head">
-                    <h2 id="attendance-roster">{{ $selected->label() }} · {{ $day }}</h2>
+                    <h2 id="attendance-roster">{{ $selected->label() }}{{ $selectedSchedule ? ' · '.$selectedSchedule->title.($selectedSlotTime ? ' ('.$selectedSlotTime.')' : '') : '' }} · {{ $day }}</h2>
                     <span class="meta-count">{{ $saved->count() }} dari {{ $students->count() }} tercatat</span>
                 </div>
                 <form class="filters" data-attendance-search-form hidden role="search">
@@ -54,6 +66,7 @@
                     @csrf
                     <input type="hidden" name="class" value="{{ $selected->code() }}">
                     <input type="hidden" name="date" value="{{ $date }}">
+                    @if($selectedSchedule)<input type="hidden" name="schedule" value="{{ $selectedSchedule->id }}">@endif
                     <div class="wide table-wrap">
                         <table class="records-table" aria-labelledby="attendance-roster">
                             <thead><tr><th scope="col">Nama siswa</th><th scope="col">Status kehadiran</th></tr></thead>

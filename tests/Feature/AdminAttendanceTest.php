@@ -291,6 +291,92 @@ class AdminAttendanceTest extends TestCase
         }
     }
 
+    public function test_multiple_sessions_for_same_class_and_day_are_independent_and_synced_to_portal(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-16 12:00', 'Asia/Jayapura'));
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        DB::table('student_classes')->insertOrIgnore(['age' => 8]);
+
+        $aca = $this->student('Aca', 'U-8');
+        $date = '2026-12-16';
+        $first = AdminRecord::create([
+            'section' => 'schedules', 'title' => 'Latihan U8', 'status' => 'active', 'date' => $date,
+            'payload' => ['group' => 'U-8', 'start_time' => '15:00', 'end_time' => '16:00', 'location' => 'Lapangan A'],
+        ]);
+        $second = AdminRecord::create([
+            'section' => 'schedules', 'title' => 'Kiper Time', 'status' => 'active', 'date' => $date,
+            'payload' => ['group' => 'U-8', 'start_time' => '17:00', 'end_time' => '18:00', 'location' => 'Lapangan B'],
+        ]);
+
+        // Both sessions appear independently on the training day overview.
+        $this->get('/admin/schedules?date='.$date)->assertOk()
+            ->assertViewHas('sessions', fn ($rows) => $rows->count() === 2 && $rows[0][2] === 0 && $rows[1][2] === 0)
+            ->assertSee('schedule='.$first->id, false)
+            ->assertSee('schedule='.$second->id, false);
+
+        // Mark session 1 as excused (Izin).
+        $this->post('/admin/attendances', [
+            'class' => 'U-8', 'date' => $date, 'schedule' => $first->id, 'statuses' => [$aca->id => 'excused'],
+        ])->assertSessionHasNoErrors();
+
+        // Session 1 shows 1 marked; session 2 is still unmarked and open for entry.
+        $this->get('/admin/schedules?date='.$date)->assertOk()
+            ->assertViewHas('sessions', fn ($rows) => $rows->count() === 2 && $rows[0][2] === 1 && $rows[1][2] === 0);
+        $this->get("/admin/attendances?class=U-8&date={$date}&schedule={$first->id}")->assertOk()
+            ->assertSee('Edit presensi')->assertSee('value="excused" checked', false)
+            ->assertSee('name="schedule"', false);
+        $this->get("/admin/attendances?class=U-8&date={$date}&schedule={$second->id}")->assertOk()
+            ->assertSee('Simpan presensi')->assertDontSee('Edit presensi')
+            ->assertSee('Kiper Time');
+
+        // Mark session 2 as present (Hadir).
+        $this->post('/admin/attendances', [
+            'class' => 'U-8', 'date' => $date, 'schedule' => $second->id, 'statuses' => [$aca->id => 'present'],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(2, AdminRecord::where('section', 'attendances')->where('student_id', $aca->id)->count());
+        $this->assertDatabaseHas('records', [
+            'section' => 'attendances', 'student_id' => $aca->id, 'date' => $date,
+            'daily_attendance_schedule_id' => $first->id, 'status' => 'excused', 'title' => 'Latihan U8',
+        ]);
+        $this->assertDatabaseHas('records', [
+            'section' => 'attendances', 'student_id' => $aca->id, 'date' => $date,
+            'daily_attendance_schedule_id' => $second->id, 'status' => 'present', 'title' => 'Kiper Time',
+        ]);
+
+        // Student portal dashboard & absensi tab reflect both sessions (1 of 2 present = 50%).
+        AdminStudentAccount::issueFor($aca);
+        $aca->account()->update(['must_change_password' => false]);
+        $account = $aca->account()->sole();
+
+        $versionBefore = $this->actingAs($account, 'student')->get('/portal/live/version')->assertOk()->json('version');
+        $this->actingAs($account, 'student')->get('/portal')->assertOk()
+            ->assertSee('1 dari 2 sesi latihan')
+            ->assertSee('50%')
+            ->assertViewHas('attendanceSummary', fn ($summary) => $summary['total'] === 2 && $summary['present'] === 1 && $summary['excused'] === 1);
+        $this->actingAs($account, 'student')->get('/portal?tab=absensi')->assertOk()
+            ->assertSee('Latihan U8')->assertSee('15.00–16.00 WIT')
+            ->assertSee('Kiper Time')->assertSee('17.00–18.00 WIT')
+            ->assertViewHas('attendances', fn ($rows) => $rows->count() === 2);
+
+        // Editing session 1 does not alter session 2 and updates portal live version.
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post('/admin/attendances', [
+                'class' => 'U-8', 'date' => $date, 'schedule' => $first->id, 'statuses' => [$aca->id => 'absent'],
+            ])->assertSessionHasNoErrors();
+
+        $versionAfter = $this->actingAs($account, 'student')->get('/portal/live/version')->assertOk()->json('version');
+        $this->assertNotSame($versionBefore, $versionAfter);
+        $this->actingAs($account, 'student')->get('/portal?tab=absensi')->assertOk()
+            ->assertViewHas('attendanceSummary', fn ($summary) => $summary['total'] === 2 && $summary['present'] === 1 && $summary['absent'] === 1 && $summary['excused'] === 0);
+
+        // Moving to a class with only 1 session on that day aligns cleanly without unique-key collision.
+        $this->schedule('U-10', $date);
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.students.class.move', $aca), ['age' => 10, 'from_group' => 'U-8'])
+            ->assertSessionHasNoErrors();
+    }
+
     private function schedule(string $group, string $date): AdminRecord
     {
         return AdminRecord::create(['section' => 'schedules', 'title' => 'Latihan '.$group, 'status' => 'active',

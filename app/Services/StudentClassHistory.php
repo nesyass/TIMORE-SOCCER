@@ -74,18 +74,30 @@ class StudentClassHistory
 
         $sessions = AdminRecord::where('section', 'schedules')->where('status', 'active')
             ->with(['scheduleHolidays' => fn ($query) => $query->whereBetween('session_date', [$from, $today])])
-            ->get()->filter(fn ($schedule) => self::classAge($schedule->scheduleGroup()) === $age);
+            ->orderBy('id')
+            ->get()
+            ->filter(fn ($schedule) => self::classAge($schedule->scheduleGroup()) === $age)
+            ->sortBy(fn ($schedule) => [$schedule->scheduleFormValues()['start_time'] ?? '99:99', $schedule->id])
+            ->values();
+        $usedByDate = [];
         foreach ($marks as $mark) {
-            // Never create attendance for a holiday or a day without training.
-            if (!$sessions->contains(fn ($session) => $session->runsOn($mark->date)
-                && !$session->scheduleHolidays->contains(fn ($holiday) => $holiday->session_date->isSameDay($mark->date)))) {
+            $dayKey = $mark->date->toDateString();
+            $daySessions = $sessions->filter(fn ($session) => $session->runsOn($mark->date)
+                && !$session->scheduleHolidays->contains(fn ($holiday) => $holiday->session_date->isSameDay($mark->date)))
+                ->values();
+            $target = $daySessions->first(fn ($session) => !isset($usedByDate[$dayKey][$session->id]));
+            // Never create attendance for a holiday or a day without training, and never collide on a target session.
+            if (!$target) {
                 $mark->update(['payload' => [...$mark->payload, 'history_only' => true]]);
                 continue;
             }
+            $usedByDate[$dayKey][$target->id] = true;
+            $sessionTitle = trim((string) $target->title) !== '' ? trim((string) $target->title) : 'Latihan U'.$age;
             $mark->update([
                 'attendance_class_age' => $age,
-                'title' => 'Latihan U'.$age,
-                'payload' => [...$mark->payload, 'group' => 'U-'.$age,
+                'title' => $sessionTitle,
+                'subtitle' => $target->scheduleSlot()['time'],
+                'payload' => [...$mark->payload, 'schedule_id' => $target->id, 'group' => 'U-'.$age,
                     'history_only' => false, 'original_class_age' => $mark->payload['original_class_age'] ?? $mark->attendance_class_age],
             ]);
         }

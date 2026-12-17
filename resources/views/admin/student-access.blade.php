@@ -4,8 +4,11 @@
 @endphp
 @if($access)
     @php
+        $isReset = !empty($access['is_reset']);
         $message = implode("\n", [
-            "Halo, akses portal siswa Timore Soccer School untuk {$access['name']} sudah siap.",
+            $isReset
+                ? "Halo, kata sandi portal siswa Timore Soccer School untuk {$access['name']} sudah direset."
+                : "Halo, akses portal siswa Timore Soccer School untuk {$access['name']} sudah siap.",
             '',
             'Login: '.route('login'),
             'Username: '.$access['username'],
@@ -15,8 +18,8 @@
         ]);
     @endphp
     <section class="panel access-card" data-student-access aria-labelledby="access-heading">
-        <div class="panel-head"><h2 id="access-heading">Akses siswa siap dibagikan</h2><x-admin.icon name="check" /></div>
-        <p>Bagikan akses secara pribadi kepada siswa atau wali. Kata sandi sementara ini hanya tampil sekali.</p>
+        <div class="panel-head"><h2 id="access-heading">{{ $isReset ? 'Kata sandi sementara siap dibagikan' : 'Akses siswa siap dibagikan' }}</h2><x-admin.icon name="check" /></div>
+        <p>Bagikan akses secara pribadi kepada siswa atau wali. Kata sandi sementara ini hanya tampil sekali dan siswa wajib menggantinya saat masuk.</p>
         <label for="student-access-message">Pesan akses siswa</label>
         <textarea id="student-access-message" rows="7" readonly spellcheck="false">{{ $message }}</textarea>
         <div class="access-actions">

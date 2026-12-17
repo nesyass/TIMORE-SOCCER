@@ -132,7 +132,6 @@
         @foreach([
             'Kegiatan dan lokasi'=>['event_status','organizer','address','maps_url','contact'],
             'Pendaftaran tim'=>['opens_on','closes_on','categories','entry_fee','rules'],
-            'Informasi di website'=>['summary'],
         ] as $groupTitle=>$keys)
             @include('admin.content-fields', ['fieldGroup'=>$groupTitle, 'contentFields'=>array_replace(array_fill_keys($keys, null), array_intersect_key($contentFields,array_flip($keys)))])
         @endforeach
@@ -159,7 +158,7 @@
 @unless($section === 'coaches')
 <div class="field wide">
     <label for="{{ $prefix }}-notes">{{ match ($section) { 'registrations', 'students' => 'Catatan khusus', 'achievements', 'tournaments' => 'Deskripsi', default => 'Catatan' } }} @if($studentIntake || in_array($section, ['registrations', 'schedules'], true))<span>(opsional)</span>@endif</label>
-    <textarea id="{{ $prefix }}-notes" name="notes" rows="3" maxlength="{{ $studentIntake ? 1000 : 3000 }}" @if($recover && $errors->has('notes')) aria-invalid="true" aria-describedby="{{ $prefix }}-notes-error" @endif>{{ $value('notes', $section === 'achievements' ? $record?->achievementDescription() : data_get($record ?? null, 'payload.notes')) }}</textarea>
+    <textarea id="{{ $prefix }}-notes" name="notes" rows="3" maxlength="{{ $studentIntake ? 1000 : 3000 }}" @if($recover && $errors->has('notes')) aria-invalid="true" aria-describedby="{{ $prefix }}-notes-error" @endif>{{ $value('notes', $section === 'achievements' ? $record?->achievementDescription() : (data_get($record ?? null, 'payload.notes') ?: ($section === 'tournaments' ? data_get($record ?? null, 'payload.content.summary') : null))) }}</textarea>
     @if($recover && $errors->has('notes'))<small class="field-error" id="{{ $prefix }}-notes-error">{{ $errors->first('notes') }}</small>@endif
 </div>
 @endunless

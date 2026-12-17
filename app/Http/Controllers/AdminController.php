@@ -88,13 +88,18 @@ class AdminController extends \App\Http\Controllers\Controller
         $range = [$first->toDateString(), $last->toDateString()];
         $marked = AdminRecord::where('section','attendances')->whereBetween('date', $range)
             ->where(fn ($q) => $q->whereNull('payload->history_only')->orWhere('payload->history_only', false))
-            ->whereNotNull('attendance_class_age')->selectRaw('date, attendance_class_age, count(distinct student_id) as total')
-            ->groupBy('date','attendance_class_age')->get()->keyBy(fn ($row) => $row->date->toDateString().':'.$row->attendance_class_age);
+            ->whereNotNull('attendance_class_age')
+            ->selectRaw('date, attendance_class_age, COALESCE(daily_attendance_schedule_id, 0) as schedule_key, count(distinct student_id) as total')
+            ->groupBy('date', 'attendance_class_age', DB::raw('COALESCE(daily_attendance_schedule_id, 0)'))
+            ->get()->keyBy(fn ($row) => $row->date->toDateString().':'.$row->attendance_class_age.':'.$row->schedule_key);
         $classes = AdminStudentClass::activeOptions();
         $schedules = AdminRecord::where('section','schedules')->where('status','active')
             ->with(['scheduleCoach:id,title','scheduleHolidays' => fn ($q) => $q->whereBetween('session_date',$range)])
-            ->get();
+            ->orderBy('id')
+            ->get()
+            ->sortBy(fn (AdminRecord $item) => [$item->scheduleFormValues()['start_time'] ?? '99:99', $item->id]);
         $rows = collect();
+        $claimedLegacy = [];
         for ($school = $first->copy(); $school->lte($last); $school->addDay()) {
             foreach ($schedules as $item) {
                 if (!$item->runsOn($school)) continue;
@@ -105,7 +110,13 @@ class AdminController extends \App\Http\Controllers\Controller
                 $time = $slot['start_time'] ? $start->format('H:i').($end ? ' - '.$end->format('H:i') : '') : '';
                 $code = AdminStudentClass::activeCode($item->scheduleGroup(), $classes);
                 $date = $school->toDateString();
-                $count = $marked->get($date.':'.(int) substr((string) $code, 2))?->total ?? 0;
+                $age = (int) substr((string) $code, 2);
+                $legacyKey = $date.':'.$age.':0';
+                $count = $marked->get($date.':'.$age.':'.$item->id)?->total ?? 0;
+                if ($count === 0 && !isset($claimedLegacy[$legacyKey])) {
+                    $count = $marked->get($legacyKey)?->total ?? 0;
+                }
+                $claimedLegacy[$legacyKey] = true;
                 $holiday = $item->scheduleHolidays->first(fn ($h) => $h->session_date->toDateString() === $date);
                 $rows->push([$item, $code, $count, $date, $time, $holiday]);
             }
@@ -217,6 +228,13 @@ class AdminController extends \App\Http\Controllers\Controller
                 default => $status,
             };
         }
+        $eventStatus = null;
+        if ($section === 'tournaments') {
+            $rawEventStatus = $request->query('event_status');
+            if (is_string($rawEventStatus) && array_key_exists($rawEventStatus, AdminRecord::EVENT_STATUS_LABELS)) {
+                $eventStatus = $rawEventStatus;
+            }
+        }
         if ($section === 'registrations' && $status === 'attention') {
             $query->whereIn('status', AdminRecord::OPEN_REGISTRATION_STATUSES);
         } elseif ($scheduleDate && in_array($status, ['regular', 'holiday'], true)) {
@@ -225,9 +243,19 @@ class AdminController extends \App\Http\Controllers\Controller
             if ($status === 'holiday') $query->whereHas('scheduleHolidays', $onDate);
             else $query->whereDoesntHave('scheduleHolidays', $onDate);
         } elseif ($section === 'tournaments' && $status === 'upcoming') {
-            $query->upcomingEvents(Carbon::today('Asia/Jayapura')->toDateString());
+            $query->where('status', 'published')
+                ->where(fn ($events) => $events->whereNull('payload->content->event_status')
+                    ->orWhere('payload->content->event_status', 'upcoming'));
         } elseif (is_string($status) && $status !== '') {
             $query->where('status', $status);
+        }
+        if ($section === 'tournaments' && $eventStatus !== null) {
+            if ($eventStatus === 'upcoming') {
+                $query->where(fn ($events) => $events->whereNull('payload->content->event_status')
+                    ->orWhere('payload->content->event_status', 'upcoming'));
+            } else {
+                $query->where('payload->content->event_status', $eventStatus);
+            }
         }
         if (in_array($section, ['students', 'registrations'], true)) {
             $query->byClassAndName();
@@ -260,7 +288,7 @@ class AdminController extends \App\Http\Controllers\Controller
         $allowedStatuses = self::SECTION_STATUSES[$section] ?? [];
         $covers = in_array($section, AdminRecord::COVER_SECTIONS, true);
         $contentFields = AdminContentFields::for($section);
-        return view('admin.index',compact('day','sessions','newCount','section','meta','records','statusTabs','allowedStatuses','covers','studentClass','studentClasses','contentFields','scheduleDate','scheduleCoaches'));
+        return view('admin.index',compact('day','sessions','newCount','section','meta','records','statusTabs','allowedStatuses','covers','studentClass','studentClasses','contentFields','scheduleDate','scheduleCoaches','eventStatus'));
     }
     public function store(Request $request, string $section)
     {

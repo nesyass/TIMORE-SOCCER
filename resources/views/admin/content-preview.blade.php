@@ -2,7 +2,7 @@
     $previewId = ($overview ?? false ? 'spotlight-' : 'poster-').$record->id;
     $info = data_get($record->payload, 'content', []);
     $isAchievement = $record->section === 'achievements';
-    $story = $isAchievement ? $record->achievementDescription() : data_get($record->payload, 'notes');
+    $story = $isAchievement ? $record->achievementDescription() : (data_get($record->payload, 'notes') ?: ($info['summary'] ?? null));
 @endphp
 <dialog class="modal content-preview" id="{{ $previewId }}" aria-labelledby="{{ $previewId }}-heading">
     <div class="modal-content">
@@ -13,7 +13,6 @@
         @if(data_get($record->payload, 'cover'))
             <img class="preview-poster" src="{{ route('admin.cover', [$record->section, $record]) }}" alt="{{ $info['image_alt'] ?? '' }}" loading="lazy">
         @endif
-        @if(!$isAchievement && !empty($info['summary']))<p>{{ $info['summary'] }}</p>@endif
         <dl class="student-details">
             @if($record->subtitle)<div><dt>{{ match ($record->section) { 'coaches' => 'Jabatan', 'achievements' => 'Kompetisi', default => 'Lokasi' } }}</dt><dd>{{ $record->subtitle }}</dd></div>@endif
             @if($record->date)<div><dt>Tanggal</dt><dd>{{ $record->date->locale('id')->translatedFormat('d M Y') }}</dd></div>@endif

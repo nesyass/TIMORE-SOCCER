@@ -320,30 +320,30 @@
                         <x-admin.icon name="student-card" />
                         <span>Perbarui data<small>Data pribadi, kontak, dan foto</small></span>
                     </summary>
-                    <form method="POST" action="{{ route('portal.profile.update') }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <form method="POST" action="{{ route('portal.profile.update') }}" enctype="multipart/form-data" class="profile-update-form grid grid-cols-1 sm:grid-cols-2 gap-4">
                         @csrf
-                        <div>
+                        <div class="min-w-0">
                             <label for="profile_birth_date" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">TANGGAL LAHIR</label>
-                            <input id="profile_birth_date" type="date" name="birth_date" value="{{ old('birth_date', $birthDateValue) }}" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-gray-200 focus:outline-none focus:border-gold [color-scheme:dark]">
+                            <input id="profile_birth_date" type="date" name="birth_date" value="{{ old('birth_date', $birthDateValue) }}" class="w-full max-w-full box-border bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-gray-200 focus:outline-none focus:border-gold [color-scheme:dark]">
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <label for="profile_whatsapp" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">NOMOR WHATSAPP AKTIF</label>
-                            <input id="profile_whatsapp" type="tel" name="whatsapp" value="{{ old('whatsapp', data_get($student->payload, 'whatsapp')) }}" maxlength="22" placeholder="0812-xxxx-xxxx" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label for="profile_address" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">ALAMAT LENGKAP</label>
-                            <textarea id="profile_address" name="address" rows="2" maxlength="500" placeholder="Alamat domisili siswa saat ini" class="w-full bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">{{ old('address', $addressValue) }}</textarea>
+                            <input id="profile_whatsapp" type="tel" name="whatsapp" value="{{ old('whatsapp', data_get($student->payload, 'whatsapp')) }}" maxlength="22" placeholder="0812-xxxx-xxxx" class="w-full max-w-full box-border bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">
                         </div>
                         <div class="sm:col-span-2 min-w-0">
-                            <button type="button" data-profile-photo-open class="site-button">Atur foto profil</button>
+                            <label for="profile_address" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">ALAMAT LENGKAP</label>
+                            <textarea id="profile_address" name="address" rows="2" maxlength="500" placeholder="Alamat domisili siswa saat ini" class="w-full max-w-full box-border bg-dark-input border border-dark-border rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">{{ old('address', $addressValue) }}</textarea>
+                        </div>
+                        <div class="sm:col-span-2 min-w-0 profile-photo-actions">
+                            <button type="button" data-profile-photo-open class="site-button w-full sm:w-auto">Atur foto profil</button>
                             @if ($hasPhoto)
-                                <label class="inline-flex items-center gap-2 text-xs text-gray-400 mt-2">
+                                <label class="inline-flex items-center gap-2 text-xs text-gray-400">
                                     <input type="checkbox" name="remove_photo" value="1" class="rounded bg-dark-input border-dark-border">
                                     <span>Hapus foto profil saat menyimpan</span>
                                 </label>
                             @endif
                         </div>
-                        <div class="sm:col-span-2 flex justify-end">
+                        <div class="sm:col-span-2 min-w-0 flex justify-end">
                             <button type="submit" class="site-button site-button--primary w-full sm:w-auto">
                                 Simpan perubahan
                             </button>
@@ -352,27 +352,24 @@
                 </details>
 
                 <!-- Ganti Kata Sandi -->
-                <details class="portal-panel profile-option" name="profile-settings" @if($errors->hasAny(['current_password','password','password_confirmation'])) open @endif>
+                <details class="portal-panel profile-option" name="profile-settings" @if($errors->hasAny(['password','password_confirmation'])) open @endif>
                     <summary>
                         <span class="profile-return"><x-admin.icon name="chevron"/><span class="sr-only">Kembali ke profil</span></span>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>
                         <span>Ubah kata sandi<small>Atur kata sandi untuk masuk ke akun</small></span>
                     </summary>
-                    <form method="POST" action="{{ route('portal.password') }}" class="password-change grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <form method="POST" action="{{ route('portal.password') }}" class="password-change grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                         @csrf
                         <div>
-                            <label for="current_password" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Sandi Saat Ini</label>
-                            <input id="current_password" type="password" name="current_password" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-gold">
-                        </div>
-                        <div>
                             <label for="password" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Sandi Baru (min 8)</label>
-                            <input id="password" type="password" name="password" required minlength="8" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-gold">
+                            <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password" @error('password') aria-invalid="true" @enderror class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-gold">
+                            @error('password')<p class="text-xs text-red-400" role="status">{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label for="password_confirmation" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">Konfirmasi Sandi</label>
-                            <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-gold">
+                            <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-gold">
                         </div>
-                        <div class="sm:col-span-3 flex justify-end">
+                        <div class="sm:col-span-2 flex justify-end">
                             <button type="submit" class="site-button w-full sm:w-auto">
                                 Simpan kata sandi
                             </button>
@@ -520,27 +517,27 @@
                         @if ($pendingInFamily)
                             <p class="text-sm text-gray-300">Bukti pembayaran keluarga sudah diunggah dan sedang diperiksa admin.</p>
                         @else
-                            <form method="POST" action="{{ route('portal.dues.receipt', $due) }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-dark-border/70 items-end">
+                            <form method="POST" action="{{ route('portal.dues.receipt', $due) }}" enctype="multipart/form-data" class="dues-receipt-form">
                                 @csrf
-                                <div class="sm:col-span-3">
-                                    <label for="method-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">METODE PEMBAYARAN</label>
-                                    <select id="method-{{ $due->id }}" name="payment_method" required class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-gold">
+                                <div class="dues-receipt-field">
+                                    <label for="method-{{ $due->id }}" class="dues-receipt-label">Metode pembayaran</label>
+                                    <select id="method-{{ $due->id }}" name="payment_method" required class="dues-receipt-control bg-dark-input border border-dark-border rounded-lg px-3 text-sm text-white focus:outline-none focus:border-gold">
                                         @foreach ($paymentMethods as $method)
                                             <option value="{{ $method }}" @selected($dueMethod === $method)>{{ $method }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="sm:col-span-3">
-                                    <label for="note-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">NAMA PENGIRIM / CATATAN</label>
-                                    <input id="note-{{ $due->id }}" type="text" name="transfer_note" value="{{ $dueNote }}" maxlength="120" placeholder="Nama rekening pengirim" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-gold">
+                                <div class="dues-receipt-field">
+                                    <label for="note-{{ $due->id }}" class="dues-receipt-label">Nama pengirim / catatan</label>
+                                    <input id="note-{{ $due->id }}" type="text" name="transfer_note" value="{{ $dueNote }}" maxlength="120" placeholder="Nama rekening pengirim" class="dues-receipt-control bg-dark-input border border-dark-border rounded-lg px-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-gold">
                                 </div>
-                                <div class="sm:col-span-4">
-                                    <label for="receipt-{{ $due->id }}" class="block text-[10px] font-bold tracking-wider text-gray-300 uppercase mb-1.5">BUKTI TRANSFER · MAKS. 2 MB</label>
-                                    <input id="receipt-{{ $due->id }}" type="file" name="receipt" required data-receipt-kb="{{ \App\Support\UploadLimits::STORED_KB }}" aria-describedby="receipt-hint-{{ $due->id }} receipt-feedback-{{ $due->id }}" accept="image/jpeg,image/png,image/webp,application/pdf" class="w-full bg-dark-input border border-dark-border rounded-lg px-2.5 py-1.5 text-xs text-gray-300 file:mr-2.5 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-gold/15 file:text-gold file:font-semibold">
-                                    <small id="receipt-hint-{{ $due->id }}" class="text-xs text-gray-400">JPG, PNG, WebP, atau PDF.</small>
+                                <div class="dues-receipt-field dues-receipt-file">
+                                    <label for="receipt-{{ $due->id }}" class="dues-receipt-label">Bukti transfer · maks. 2 MB</label>
+                                    <input id="receipt-{{ $due->id }}" type="file" name="receipt" required data-receipt-kb="{{ \App\Support\UploadLimits::STORED_KB }}" aria-describedby="receipt-hint-{{ $due->id }} receipt-feedback-{{ $due->id }}" accept="image/jpeg,image/png,image/webp,application/pdf" class="dues-receipt-control dues-receipt-file-input bg-dark-input border border-dark-border rounded-lg text-xs text-gray-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-gold/15 file:text-gold file:font-semibold">
+                                    <small id="receipt-hint-{{ $due->id }}" class="dues-receipt-hint">Format JPG, PNG, WebP, atau PDF.</small>
                                     <p id="receipt-feedback-{{ $due->id }}" class="text-xs text-red-400 mt-1" role="status"></p>
                                 </div>
-                                <div class="sm:col-span-2">
+                                <div class="dues-receipt-submit">
                                     <button type="submit" class="site-button site-button--primary w-full">
                                         {{ $dueProof ? 'Kirim Ulang' : 'Unggah Bukti' }}
                                     </button>

@@ -9,7 +9,7 @@
         @if($holiday)
             <span>Libur &middot; {{ $holiday->reason }}</span>
         @elseif($code && $schoolDate <= today('Asia/Jayapura')->toDateString())
-            <a class="btn {{ $marked ? '' : 'primary' }}" href="{{ route('admin.attendances.index',['date'=>$schoolDate,'class'=>$code]) }}">{{ $marked ? 'Lihat presensi' : 'Isi presensi' }}</a>
+            <a class="btn {{ $marked ? '' : 'primary' }}" href="{{ route('admin.attendances.index',['date'=>$schoolDate,'class'=>$code,'schedule'=>$session->id]) }}">{{ $marked ? 'Lihat presensi' : 'Isi presensi' }}</a>
         @elseif(!$code)<span>Periksa kelas</span>
         @else<span>Terjadwal</span>@endif
     </div>

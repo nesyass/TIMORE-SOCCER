@@ -38,6 +38,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/attendances', [AdminAttendanceController::class, 'index'])->name('attendances.index');
         Route::post('/attendances', [AdminAttendanceController::class, 'store'])->name('attendances.store');
         Route::get('/dues', [AdminDuesController::class, 'index'])->name('dues');
+        Route::get('/dues/export', [AdminDuesController::class, 'export'])->name('dues.export');
         Route::get('/dues/students/{studentId}/history', [AdminDuesController::class, 'history'])->whereNumber('studentId')->name('dues.history');
         Route::post('/dues/notices/read', [AdminDuesController::class, 'readNotice'])->name('dues.notices.read');
         Route::put('/dues/monthly', [AdminDuesSettingsController::class, 'monthly'])->name('dues.monthly');

@@ -286,4 +286,42 @@ class AdminStudentAccessTest extends TestCase
         $this->assertTrue(Hash::check(\Illuminate\Support\Facades\Crypt::decrypt(session('student_access'))['password'], $account->password));
         $this->assertDatabaseCount('student_accounts', 1);
     }
+
+    public function test_admin_can_reset_forgotten_student_password_without_knowing_old_password(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $student = AdminRecord::create([
+            'section' => 'students', 'title' => 'Aca Lupa Sandi', 'status' => 'active',
+            'payload' => ['group' => 'U-8', 'whatsapp' => '081234567890'],
+        ]);
+        $initial = AdminStudentAccount::issueFor($student);
+        $account = $student->account()->sole();
+        $account->update(['must_change_password' => false]);
+
+        $this->actingAs($admin, 'web')
+            ->from('/admin/students')
+            ->post("/admin/students/{$student->id}/account/reset")
+            ->assertRedirect('/admin/students')
+            ->assertSessionHas('student_access');
+
+        $access = \Illuminate\Support\Facades\Crypt::decrypt(session('student_access'));
+        $this->assertTrue($access['is_reset']);
+        $this->assertNotSame($initial['password'], $access['password']);
+        $this->assertTrue($account->fresh()->must_change_password);
+        $this->assertTrue(Hash::check($access['password'], $account->fresh()->password));
+
+        $this->actingAs($admin, 'web')->get('/admin/students')->assertOk()
+            ->assertSee('Kata sandi sementara siap dibagikan')
+            ->assertSee('https://wa.me/6281234567890?text=')
+            ->assertSee($access['password']);
+
+        // One-time display: disappears on next page load.
+        $this->actingAs($admin, 'web')->get('/admin/students')->assertOk()
+            ->assertDontSee($access['password']);
+
+        // Student logs in with temporary password and is forced to create a new private password.
+        $this->post('/admin/logout');
+        $this->post('/login', ['login' => $access['username'], 'password' => $access['password']])
+            ->assertRedirect('/portal/password');
+    }
 }

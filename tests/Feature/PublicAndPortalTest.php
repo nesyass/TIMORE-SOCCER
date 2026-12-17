@@ -481,15 +481,21 @@ class PublicAndPortalTest extends TestCase
         // Student session must not grant admin access.
         $this->get('/admin')->assertForbidden();
 
-        // Subsequent password changes still require the current password.
+        // Logged-in student can update password directly without re-entering the old password,
+        // but reusing the exact same password is still rejected.
+        $this->post('/portal/password', [
+            'password' => 'NewStudentPass123!',
+            'password_confirmation' => 'NewStudentPass123!',
+        ])->assertSessionHasErrors('password');
+
         $this->post('/portal/password', [
             'password' => 'SecondStudentPass123!',
             'password_confirmation' => 'SecondStudentPass123!',
-        ])->assertSessionHasErrors('current_password');
+        ])->assertRedirect(route('portal.index', ['tab' => 'profil']))->assertSessionHasNoErrors();
 
         $account = AdminStudentAccount::where('student_id', $student->id)->sole();
         $this->assertFalse($account->must_change_password);
-        $this->assertTrue(Hash::check('NewStudentPass123!', $account->password));
+        $this->assertTrue(Hash::check('SecondStudentPass123!', $account->password));
         $this->get('/portal')->assertOk();
 
         // Inactive student cannot access portal.

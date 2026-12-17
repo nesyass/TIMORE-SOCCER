@@ -8,6 +8,12 @@
         $formatMonth = \Illuminate\Support\Carbon::parse($month.'-01')->locale('id')->translatedFormat('F Y');
         $rupiah = fn ($amount) => 'Rp '.\Illuminate\Support\Number::format((float) $amount, maxPrecision: 2, locale: 'id');
         $familyFor = fn ($student) => $familySummary->get($student->kk_key.':'.$month.'-01');
+        $exportParams = array_filter([
+            'month' => $month,
+            'q' => is_string(request('q')) ? request('q') : null,
+            'class' => is_string(request('class')) ? request('class') : null,
+            'status' => is_string(request('status')) ? request('status') : null,
+        ], fn ($value) => is_string($value) && $value !== '');
     @endphp
     <div class="finance-toolbar">
         <form method="GET" action="{{ route('admin.dues') }}" class="dues-period-form" aria-label="Pilih periode SPP" data-auto-filter>
@@ -18,7 +24,32 @@
             @endforeach
             <noscript><button class="btn" type="submit">Lihat bulan</button></noscript>
         </form>
-        <a class="btn dues-settings-link" href="{{ route('admin.dues.settings', ['month' => $month]) }}"><x-admin.icon name="settings"/>Pengaturan SPP</a>
+        <div class="finance-toolbar-actions">
+            <details class="action-menu finance-export-menu" data-admin-menu>
+                <summary class="btn menu-trigger finance-export-trigger" aria-label="Ekspor laporan keuangan">
+                    <x-admin.icon name="download"/><span>Ekspor laporan</span><x-admin.icon name="chevron" class="menu-caret"/>
+                </summary>
+                <div class="action-menu-panel finance-export-panel">
+                    <div class="finance-export-head">
+                        <strong>Laporan {{ $formatMonth }}</strong>
+                        <small>Mengikuti filter aktif</small>
+                    </div>
+                    <a class="btn ghost finance-export-item" href="{{ route('admin.dues.export', [...$exportParams, 'format' => 'xlsx']) }}" download>
+                        <x-admin.icon name="file"/>
+                        <span class="finance-export-copy"><span>Excel (.xlsx)</span><small>3 sheet: Ringkasan, SPP, Kas</small></span>
+                    </a>
+                    <a class="btn ghost finance-export-item" href="{{ route('admin.dues.export', [...$exportParams, 'format' => 'csv']) }}" download>
+                        <x-admin.icon name="ledger"/>
+                        <span class="finance-export-copy"><span>CSV (.csv)</span><small>Siap buka di Excel &amp; Sheets</small></span>
+                    </a>
+                    <a class="btn ghost finance-export-item" href="{{ route('admin.dues.export', [...$exportParams, 'format' => 'print']) }}" target="_blank" rel="noopener noreferrer">
+                        <x-admin.icon name="printer"/>
+                        <span class="finance-export-copy"><span>Cetak / Simpan PDF</span><small>Tampilan siap cetak A4</small></span>
+                    </a>
+                </div>
+            </details>
+            <a class="btn dues-settings-link" href="{{ route('admin.dues.settings', ['month' => $month]) }}"><x-admin.icon name="settings"/>Pengaturan SPP</a>
+        </div>
         @if($scheduled)
             <p class="meta-count">Tagihan dijadwalkan terbit {{ \Illuminate\Support\Carbon::parse($scheduled->publish_on)->locale('id')->translatedFormat('d F Y') }}.</p>
         @endif

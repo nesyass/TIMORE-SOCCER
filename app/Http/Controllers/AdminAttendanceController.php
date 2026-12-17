@@ -31,15 +31,21 @@ class AdminAttendanceController extends Controller
         $sessionDay = Carbon::parse($date, 'Asia/Jayapura')->locale('id');
         $weeklyDates = [];
         $today = today('Asia/Jayapura');
-        // Recenter the list after navigation so even older weeks remain reachable.
-        for ($week = 26; $week >= -52; $week--) {
+        // Show recent 8 weeks by default; selecting an older week recenters the window.
+        for ($week = 4; $week >= -8; $week--) {
             $candidate = $sessionDay->copy()->addWeeks($week);
             if ($candidate->gt($today) || $candidate->year < 1000) continue;
             $weeklyDates[$candidate->toDateString()] = $candidate->translatedFormat('l, d M Y');
         }
-        $hasTraining = $selected && $this->hasTraining($selected, $date);
+        $activeSessions = $selected ? $this->activeSessions($selected, $date) : collect();
+        $hasTraining = $activeSessions->isNotEmpty();
+        $requestedSchedule = $request->query('schedule');
+        $selectedSchedule = $hasTraining
+            ? ($activeSessions->firstWhere('id', is_scalar($requestedSchedule) && ctype_digit((string) $requestedSchedule) ? (int) $requestedSchedule : 0) ?? $activeSessions->first())
+            : null;
+        $allowLegacyFallback = $selectedSchedule && $selectedSchedule->is($activeSessions->first());
         $students = $selected ? $this->roster($selected, $date)->with('account:id,student_id,username')->orderByRaw('LOWER(TRIM(records.title))')->orderBy('id')->get() : collect();
-        $saved = $hasTraining ? $this->marks($date, $students->modelKeys())->get()->unique('student_id')->keyBy('student_id') : collect();
+        $saved = $selectedSchedule ? $this->marks($date, $students->modelKeys(), $selectedSchedule->id, $allowLegacyFallback)->get()->unique('student_id')->keyBy('student_id') : collect();
         $submitted = $saved->contains(fn ($mark) => $mark->daily_attendance_student_id && !data_get($mark->payload, 'history_only'));
         $editing = $submitted && $request->boolean('edit');
         $legacy = $selected ? AdminRecord::where('section', 'attendances')
@@ -51,7 +57,7 @@ class AdminAttendanceController extends Controller
             })
             ->with('student')->orderBy('id')->get() : collect();
 
-        return view('admin.attendances', compact('weeklyDates', 'submitted', 'editing', 'classes', 'selected', 'date', 'day', 'statuses', 'students', 'saved', 'legacy', 'hasTraining'));
+        return view('admin.attendances', compact('weeklyDates', 'submitted', 'editing', 'classes', 'selected', 'date', 'day', 'statuses', 'students', 'saved', 'legacy', 'hasTraining', 'activeSessions', 'selectedSchedule'));
     }
 
     public function store(Request $request)
@@ -59,6 +65,7 @@ class AdminAttendanceController extends Controller
         $data = $request->validate([
             'class' => ['required', 'string', 'regex:/^U-[1-9]\d{0,4}$/'],
             'date' => $this->dateRules(),
+            'schedule' => ['nullable', 'integer', 'min:1'],
             'statuses' => ['required', 'array'],
             'statuses.*' => ['nullable', Rule::in(array_keys(self::STATUSES))],
         ]);
@@ -70,36 +77,52 @@ class AdminAttendanceController extends Controller
             }
         }
 
-        DB::transaction(function () use ($data, $marks, $request): void {
+        $scheduleId = DB::transaction(function () use ($data, $marks, $request): int {
             $class = AdminStudentClass::lockForUpdate()->find((int) substr($data['class'], 2));
             if (!$class) throw ValidationException::withMessages(['class' => 'Kelas tidak tersedia.']);
-            if (!$this->hasTraining($class, $data['date'], lock: true)) {
+            $activeSessions = $this->activeSessions($class, $data['date'], lock: true);
+            if ($activeSessions->isEmpty()) {
                 throw ValidationException::withMessages(['date' => 'Tidak ada sesi latihan aktif untuk kelas ini pada tanggal yang dipilih.']);
             }
+            $schedule = isset($data['schedule'])
+                ? $activeSessions->firstWhere('id', (int) $data['schedule'])
+                : $activeSessions->first();
+            if (!$schedule) {
+                throw ValidationException::withMessages(['schedule' => 'Sesi latihan tidak tersedia pada tanggal yang dipilih.']);
+            }
+            $allowLegacyFallback = $schedule->is($activeSessions->first());
             $students = $this->roster($class, $data['date'])->whereKey(array_keys($marks))->orderBy('id')->lockForUpdate()->get();
             if ($students->count() !== count($marks)) {
                 throw ValidationException::withMessages(['statuses' => 'Daftar siswa berubah. Muat ulang kelas sebelum menyimpan.']);
             }
-            $existing = $this->marks($data['date'], $students->modelKeys())->lockForUpdate()->get()->unique('student_id')->keyBy('student_id');
+            $existing = $this->marks($data['date'], $students->modelKeys(), $schedule->id, $allowLegacyFallback)->lockForUpdate()->get()->unique('student_id')->keyBy('student_id');
+            $sessionTitle = trim((string) $schedule->title) !== '' ? trim((string) $schedule->title) : 'Latihan '.$class->label();
+            $sessionTime = $schedule->scheduleSlot()['time'];
 
             foreach ($students as $student) {
                 $record = $existing->get($student->id) ?? new AdminRecord([
                     'section' => 'attendances', 'student_id' => $student->id, 'date' => $data['date'],
-                    'title' => 'Latihan '.$class->label(), 'attendance_class_age' => $class->age, 'payload' => ['daily' => true, 'group' => $class->code()],
+                    'title' => $sessionTitle, 'subtitle' => $sessionTime,
+                    'attendance_class_age' => $class->age, 'payload' => ['daily' => true, 'schedule_id' => $schedule->id, 'group' => $class->code()],
                 ]);
                 $status = $marks[$student->id];
-                if ($record->exists && !data_get($record->payload, 'history_only') && $record->daily_attendance_student_id && $record->status === $status
-                    && (int) $record->attendance_class_age === $class->age) continue;
+                if ($record->exists && !data_get($record->payload, 'history_only') && $record->daily_attendance_student_id
+                    && (int) $record->daily_attendance_schedule_id === (int) $schedule->id
+                    && $record->status === $status && (int) $record->attendance_class_age === $class->age
+                    && $record->title === $sessionTitle && $record->subtitle === $sessionTime) continue;
                 $record->fill([
                     'attendance_class_age' => $class->age,
                     'status' => $status,
-                    'title' => 'Latihan '.$class->label(),
-                    'payload' => [...($record->payload ?? []), 'daily' => true, 'history_only' => false, 'group' => $class->code(), 'recorded_by' => $request->user('web')->id],
+                    'title' => $sessionTitle,
+                    'subtitle' => $sessionTime,
+                    'payload' => [...($record->payload ?? []), 'daily' => true, 'schedule_id' => $schedule->id, 'history_only' => false, 'group' => $class->code(), 'recorded_by' => $request->user('web')->id],
                 ])->save();
             }
+
+            return (int) $schedule->id;
         }, 3);
 
-        return redirect()->route('admin.attendances.index', ['class' => $data['class'], 'date' => $data['date']])
+        return redirect()->route('admin.attendances.index', ['class' => $data['class'], 'date' => $data['date'], 'schedule' => $scheduleId])
             ->with('success', 'Presensi berhasil disimpan.');
     }
 
@@ -109,13 +132,15 @@ class AdminAttendanceController extends Controller
             'before_or_equal:'.today('Asia/Jayapura')->toDateString()];
     }
 
-    private function hasTraining(AdminStudentClass $class, string $date, bool $lock = false): bool
+    private function activeSessions(AdminStudentClass $class, string $date, bool $lock = false): \Illuminate\Support\Collection
     {
         $session = Carbon::parse($date, 'Asia/Jayapura');
         $schedules = AdminRecord::where('section', 'schedules')->where('status', 'active')
             ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->orderBy('id')
             ->get();
 
+        $active = collect();
         foreach ($schedules as $schedule) {
             if (!in_array($schedule->scheduleGroup(), [$class->code(), $class->label()], true)
                 || !$schedule->runsOn($session)) {
@@ -124,16 +149,28 @@ class AdminAttendanceController extends Controller
 
             $holiday = $schedule->scheduleHolidays()->where('session_date', $date)
                 ->when($lock, fn ($query) => $query->lockForUpdate())->first(['id']);
-            if (!$holiday) return true;
+            if (!$holiday) $active->push($schedule);
         }
 
-        return false;
+        return $active->sortBy(fn (AdminRecord $schedule) => [
+            $schedule->scheduleFormValues()['start_time'] ?? '99:99',
+            $schedule->id,
+        ])->values();
     }
 
-    private function marks(string $date, array $students): Builder
+    private function marks(string $date, array $students, int $scheduleId, bool $allowLegacyFallback = true): Builder
     {
         return AdminRecord::where('section', 'attendances')->where('date', $date)->whereIn('student_id', $students)
-            ->orderByRaw('daily_attendance_student_id IS NOT NULL DESC')->orderByDesc('id');
+            ->where(function (Builder $query) use ($scheduleId, $allowLegacyFallback): void {
+                $query->where('daily_attendance_schedule_id', $scheduleId);
+                if ($allowLegacyFallback) {
+                    $query->orWhere('daily_attendance_schedule_id', 0)
+                        ->orWhereNull('daily_attendance_student_id');
+                }
+            })
+            ->orderByRaw('daily_attendance_schedule_id = ? DESC', [$scheduleId])
+            ->orderByRaw('daily_attendance_student_id IS NOT NULL DESC')
+            ->orderByDesc('id');
     }
 
     private function daily(string $date): Builder

@@ -49,10 +49,10 @@ class AdminWorkflowTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $date = now('Asia/Jayapura')->addDays(10)->toDateString();
         $tournament = ['title' => 'Piala TSS', 'subtitle' => 'Lapangan A', 'status' => 'published', 'date' => $date];
-        $this->post('/admin/tournaments', $tournament + ['content' => ['summary' => 'Tanpa kategori dan biaya.']])
+        $this->post('/admin/tournaments', $tournament + ['notes' => 'Tanpa kategori dan biaya.'])
             ->assertSessionHasErrors(['content.categories', 'content.entry_fee']);
-        $this->post('/admin/tournaments', $tournament + ['content' => [
-            'summary' => 'Turnamen sepak bola kelompok usia.', 'categories' => ['U-10', 'U-12'], 'entry_fee' => '250000',
+        $this->post('/admin/tournaments', $tournament + ['notes' => 'Turnamen sepak bola kelompok usia.', 'content' => [
+            'categories' => ['U-10', 'U-12'], 'entry_fee' => '250000',
         ]])->assertSessionHasNoErrors();
         $this->post('/admin/coaches', ['title' => 'Pelatih QA', 'status' => 'active', 'content' => [
             'visibility' => 'published', 'career' => [['role' => 'Asisten pelatih', 'organization' => 'Klub QA', 'period' => '2026']],
