@@ -15,6 +15,7 @@ use App\Services\WhatsAppClickToChat;
 use Illuminate\Http\Request;
 use App\Support\UploadLimits;
 use App\Support\LiteralSearch;
+use App\Support\MediaStorage;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +130,7 @@ class AdminController extends \App\Http\Controllers\Controller
         $student = AdminRecord::where('section', 'students')->findOrFail($id);
         $path = data_get($student->payload, 'photo');
         abort_unless(is_string($path) && preg_match('~^student-photos/[a-zA-Z0-9_-]+[.](jpe?g|png|webp)$~iD', $path), 404);
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
         abort_unless($disk->exists($path), 404);
 
         return $disk->response($path, headers: [
@@ -455,7 +456,7 @@ class AdminController extends \App\Http\Controllers\Controller
                     $this->validateTournamentDates($date, $payload['content'] ?? []);
                 }
                 if ($request->hasFile('cover')) {
-                    $newCover = $request->file('cover')->store('record-covers', 'local');
+                    $newCover = $request->file('cover')->store('record-covers', MediaStorage::diskName());
                     if ($newCover === false) {
                         throw ValidationException::withMessages(['cover' => 'Foto gagal disimpan. Silakan unggah ulang.']);
                     }
@@ -515,7 +516,7 @@ class AdminController extends \App\Http\Controllers\Controller
                 }
             });
         } catch (\Throwable $error) {
-            if ($newCover) Storage::disk('local')->delete($newCover);
+            if ($newCover) MediaStorage::disk()->delete($newCover);
             throw $error;
         }
         $this->deleteUnusedCover($oldCover);
@@ -549,8 +550,9 @@ class AdminController extends \App\Http\Controllers\Controller
     {
         abort_unless(in_array($section, AdminRecord::COVER_SECTIONS, true), 404);
         $path = data_get(AdminRecord::where('section', $section)->findOrFail($id)->payload, 'cover');
-        abort_unless(is_string($path) && str_starts_with($path, 'record-covers/') && Storage::disk('local')->exists($path), 404);
-        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        $disk = MediaStorage::disk();
+        abort_unless(is_string($path) && str_starts_with($path, 'record-covers/') && $disk->exists($path), 404);
+        return $disk->response($path, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function destroy(string $section, int $id)
@@ -586,7 +588,7 @@ class AdminController extends \App\Http\Controllers\Controller
 
         // Older records can share an upload across sections, including archived items.
         if (!AdminRecord::where('payload->cover', $path)->exists()) {
-            Storage::disk('local')->delete($path);
+            MediaStorage::disk()->delete($path);
         }
     }
 
@@ -640,7 +642,7 @@ class AdminController extends \App\Http\Controllers\Controller
     private function downloadEnrollmentDocument(AdminRecord $registration, string $document)
     {
         $path = data_get($registration->payload, 'registration_documents.'.$document);
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
         abort_unless(is_string($path) && str_starts_with($path, 'registration-documents/') && $disk->exists($path), 404);
 
         return $disk->download($path, str_replace('_', '-', $document).'.'.pathinfo($path, PATHINFO_EXTENSION), [
@@ -706,7 +708,7 @@ class AdminController extends \App\Http\Controllers\Controller
                 return 'paid';
             });
         } catch (\Throwable $error) {
-            if ($receiptPath) Storage::disk('local')->delete($receiptPath);
+            if ($receiptPath) MediaStorage::disk()->delete($receiptPath);
             throw $error;
         }
 

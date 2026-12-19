@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdminRecord;
 use App\Models\RegistrationPaymentSetting;
 use Illuminate\Http\Request;
+use App\Support\MediaStorage;
 use App\Support\UploadLimits;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -39,7 +40,7 @@ class AdminManualPayment
             'verified_at' => now()->toIso8601String(), 'verified_by' => $request->user('web')->id];
         if (isset($data['payment_method'])) $payload['payment_method'] = $data['payment_method'];
         if ($request->hasFile('receipt')) {
-            $receiptPath = $request->file('receipt')->store('payment-receipts', 'local') ?: null;
+            $receiptPath = $request->file('receipt')->store('payment-receipts', MediaStorage::diskName()) ?: null;
             if (!$receiptPath) {
                 throw ValidationException::withMessages(['receipt' => 'Bukti bayar gagal disimpan. Pilih ulang file dan coba lagi.']);
             }
@@ -52,7 +53,7 @@ class AdminManualPayment
     public static function download(AdminRecord $record, string $prefix, bool $inline = false)
     {
         $path = data_get($record->payload, 'payment_receipt');
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
         abort_unless(is_string($path) && str_starts_with($path, 'payment-receipts/') && $disk->exists($path), 404);
 
         $name = 'bukti-bayar-'.$prefix.'-'.$record->id.'.'.pathinfo($path, PATHINFO_EXTENSION);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AdminRecord;
+use App\Support\MediaStorage;
 use App\Support\UploadLimits;
 use Closure;
 use Illuminate\Http\Request;
@@ -166,20 +167,21 @@ class StudentEnrollment
 
     public static function withDocuments(Request $request, Closure $save, bool $includeReceipt = false): mixed
     {
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
+        $diskName = MediaStorage::diskName();
         $documents = [];
         $receipt = null;
         try {
             foreach (array_keys(self::DOCUMENTS) as $field) {
                 if (!$request->hasFile($field)) continue;
                 $file = $request->file($field);
-                $path = $file->storeAs('registration-documents', Str::uuid().'.'.$file->extension(), 'local');
+                $path = $file->storeAs('registration-documents', Str::uuid().'.'.$file->extension(), $diskName);
                 if (!$path) throw ValidationException::withMessages([$field => 'Dokumen gagal disimpan. Coba unggah kembali.']);
                 $documents[$field] = $path;
             }
 
             if ($includeReceipt) {
-                $receipt = $request->file('receipt')->store('payment-receipts', 'local');
+                $receipt = $request->file('receipt')->store('payment-receipts', $diskName);
                 if (!$receipt) throw ValidationException::withMessages(['receipt' => 'Gagal menyimpan bukti bayar. Silakan coba lagi.']);
             }
             return $save($documents, $receipt);

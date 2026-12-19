@@ -8,6 +8,7 @@ use App\Services\StudentEnrollment;
 use App\Services\WhatsAppClickToChat;
 use App\Services\AdminManualPayment;
 use Illuminate\Http\Request;
+use App\Support\MediaStorage;
 use App\Support\UploadLimits;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -290,7 +291,7 @@ class StudentPortalController extends Controller
         $newPhoto = null;
 
         if ($request->hasFile('photo')) {
-            $newPhoto = $request->file('photo')->store('student-photos', 'local') ?: null;
+            $newPhoto = $request->file('photo')->store('student-photos', MediaStorage::diskName()) ?: null;
             if (!$newPhoto) {
                 return back()->withErrors(['photo' => 'Foto profil gagal disimpan. Silakan coba lagi.']);
             }
@@ -314,13 +315,13 @@ class StudentPortalController extends Controller
             });
         } catch (\Throwable $error) {
             if ($newPhoto) {
-                Storage::disk('local')->delete($newPhoto);
+                MediaStorage::disk()->delete($newPhoto);
             }
             throw $error;
         }
 
         if (($newPhoto || $request->boolean('remove_photo')) && is_string($oldPhoto) && str_starts_with($oldPhoto, 'student-photos/')) {
-            Storage::disk('local')->delete($oldPhoto);
+            MediaStorage::disk()->delete($oldPhoto);
         }
 
         return redirect()->route('portal.index', ['tab' => 'profil'])->with('success', 'Profil siswa berhasil diperbarui.');
@@ -330,9 +331,10 @@ class StudentPortalController extends Controller
     {
         $student = $request->user('student')->student;
         $path = data_get($student->payload, 'photo');
-        abort_unless(is_string($path) && str_starts_with($path, 'student-photos/') && Storage::disk('local')->exists($path), 404);
+        $disk = MediaStorage::disk();
+        abort_unless(is_string($path) && str_starts_with($path, 'student-photos/') && $disk->exists($path), 404);
 
-        return Storage::disk('local')->response($path, headers: [
+        return $disk->response($path, headers: [
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -356,7 +358,7 @@ class StudentPortalController extends Controller
             'receipt' => UploadLimits::receipt(required: true),
         ], UploadLimits::receiptMessages());
 
-        $newReceipt = $request->file('receipt')->store('payment-receipts', 'local') ?: null;
+        $newReceipt = $request->file('receipt')->store('payment-receipts', MediaStorage::diskName()) ?: null;
         if (!$newReceipt) {
             return back()->withErrors(['receipt' => 'Bukti transfer gagal disimpan. Silakan coba lagi.']);
         }
@@ -394,12 +396,12 @@ class StudentPortalController extends Controller
                 return $oldReceipt;
             }, 3);
         } catch (\Throwable $error) {
-            Storage::disk('local')->delete($newReceipt);
+            MediaStorage::disk()->delete($newReceipt);
             throw $error;
         }
 
         if (is_string($oldReceipt) && $oldReceipt !== $newReceipt && str_starts_with($oldReceipt, 'payment-receipts/')) {
-            Storage::disk('local')->delete($oldReceipt);
+            MediaStorage::disk()->delete($oldReceipt);
         }
 
         return redirect()->route('portal.index', ['tab' => 'pembayaran'])

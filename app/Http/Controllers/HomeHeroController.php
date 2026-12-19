@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\HomeHero;
 use App\Services\PublicImage;
 use Illuminate\Http\Request;
+use App\Support\MediaStorage;
 use App\Support\UploadLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -27,11 +28,11 @@ class HomeHeroController extends Controller
             'photo' => UploadLimits::photo(UploadLimits::HERO_EDGE),
             'remove_photo' => ['sometimes', 'boolean'],
         ], UploadLimits::photoMessages('photo', UploadLimits::HERO_EDGE));
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
         $removePhoto = $request->boolean('remove_photo');
         $photo = null;
         if ($request->hasFile('photo')) {
-            $photo = $request->file('photo')->store('home-hero', 'local');
+            $photo = $request->file('photo')->store('home-hero', MediaStorage::diskName());
             if ($photo === false) throw ValidationException::withMessages(['photo' => 'Foto gagal disimpan.']);
         }
 

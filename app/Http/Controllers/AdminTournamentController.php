@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\LiteralSearch;
+use App\Support\MediaStorage;
 
 use App\Models\AdminContentFields;
 use App\Models\AdminRecord;
@@ -149,7 +150,7 @@ class AdminTournamentController extends \App\Http\Controllers\Controller
                 return true;
             });
         } catch (\Throwable $error) {
-            if ($receiptPath) Storage::disk('local')->delete($receiptPath);
+            if ($receiptPath) MediaStorage::disk()->delete($receiptPath);
             throw $error;
         }
         abort_if($created === null, 409, 'Batas waktu konfirmasi pendaftaran tim sudah habis.');

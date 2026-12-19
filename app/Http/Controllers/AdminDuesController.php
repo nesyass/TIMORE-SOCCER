@@ -10,6 +10,7 @@ use App\Models\DuesSetting;
 use App\Services\AdminManualPayment;
 use App\Services\FinanceReportExporter;
 use App\Services\StudentDuesBilling;
+use App\Support\MediaStorage;
 use App\Support\UploadLimits;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -250,14 +251,14 @@ class AdminDuesController extends \App\Http\Controllers\Controller
         $changed = false;
         try {
             if ($request->hasFile('receipt')) {
-                $receiptPath = $request->file('receipt')->store('payment-receipts', 'local');
+                $receiptPath = $request->file('receipt')->store('payment-receipts', MediaStorage::diskName());
                 if (!$receiptPath) {
                     throw ValidationException::withMessages(['receipt' => 'Bukti pembayaran gagal disimpan. Silakan unggah ulang.']);
                 }
             }
             [$month, $changed] = $this->settle($request, [$id], $id, receiptPath: $receiptPath);
         } finally {
-            if ($receiptPath && !$changed) Storage::disk('local')->delete($receiptPath);
+            if ($receiptPath && !$changed) MediaStorage::disk()->delete($receiptPath);
         }
 
         $returnFilters = array_filter($request->only(['q', 'status', 'class']), 'is_string');
